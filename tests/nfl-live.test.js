@@ -83,10 +83,12 @@ test('provisional forecasts reach browser and collector with identical values an
  assert.ok(e.candidate.provisional);assert.ok(p);assert.ok(browser.provisional);assert.equal(p.margin,browser.projMargin);assert.equal(p.p,browser.probHome);assert.equal(p.features.football.candidate.availabilityPolicy,'provisional-v1');assert.match(browser.notes.join(' '),/Questionable/);
 });
 test('v342/v343 owner QB override names the starter, projects a flagged low sample, and expires',()=>{
- const ids=Object.keys(history.qbIdentities),
-  deep=ids.find(k=>state.qbs[history.qbIdentities[k].id]?.n>=25&&history.qbIdentities[k].id!==state.teams[home].lastQB);
+ const ids=Object.keys(history.qbIdentities);
  const list=id=>({overrides:[{season:g.season,team:home,eventId:g.id,name:'Owner QB',athleteId:id,setAt:at,until:new Date(Date.parse(at)+864e5).toISOString()}]});
- const base=L.evidence(g,inputs,at),o=L.evidence(g,{...inputs,overrides:list(deep)},at);
+ const base=L.evidence(g,inputs,at);
+ // The fixture data refreshes on a schedule and margins round to 0.1, so pick a deep QB whose projection really differs.
+ const deep=ids.find(k=>state.qbs[history.qbIdentities[k].id]?.n>=25&&history.qbIdentities[k].id!==state.teams[home].lastQB&&L.evidence(g,{...inputs,overrides:list(k)},at).candidate.margin!==base.candidate.margin);
+ assert.ok(deep,'some deep QB must move the projection');const o=L.evidence(g,{...inputs,overrides:list(deep)},at);
  assert.equal(o.qb.home.name,'Owner QB');assert.equal(o.qb.home.athleteId,deep);assert.equal(o.qb.home.source,L.OVERRIDE_SOURCE);
  assert.equal(o.qb.home.confirmedStarter,true);assert.equal(o.qb.home.override.listedName,base.qb.home.name);
  assert.equal(o.qb.away.name,base.qb.away.name);assert.equal(o.candidate.available,true);assert.notEqual(o.candidate.margin,base.candidate.margin);
