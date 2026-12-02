@@ -4,7 +4,7 @@
 .ph-top,.ph-section-head { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
 .ph-top { margin:8px 0 18px; }
 .ph-top h2 { font-size:clamp(23px,3vw,34px); line-height:1.12; margin:4px 0; letter-spacing:-.7px; }
-.ph-eyebrow { font-size:10px; font-weight:800; letter-spacing:1.6px; color:#126b53; }
+.ph-eyebrow { font-size:11px; font-weight:800; letter-spacing:1.6px; color:#126b53; }
 .ph-saved,.ph-caption { font-size:12px; color:var(--gy,#657571); line-height:1.5; }
 .ph-filters { display:flex; flex-wrap:wrap; gap:10px; padding:12px; background:#eaf0ec; border:1px solid #d8e2db; border-radius:12px; margin-bottom:16px; }
 .ph-filters label { display:grid; flex:1 1 150px; gap:5px; font-size:11px; font-weight:750; }
@@ -39,7 +39,7 @@
 .ph-table-wrap { overflow-x:auto; max-width:100%; padding:0 12px 12px; }
 .ph-table-wrap table { border-collapse:collapse; width:100%; font-size:12px; text-align:left; }
 .ph-table-wrap th,.ph-table-wrap td { padding:10px 12px; border-bottom:1px solid #e4eae3; white-space:nowrap; }
-.ph-table-wrap thead { color:#64736b; font-size:10px; text-transform:uppercase; letter-spacing:.7px; }
+.ph-table-wrap thead { color:#64736b; font-size:11px; text-transform:uppercase; letter-spacing:.7px; }
 .ph-game>summary { display:flex; justify-content:space-between; gap:12px; padding:15px; align-items:center; cursor:pointer; list-style:none; }
 .ph-game>summary::-webkit-details-marker { display:none; }
 .ph-game>summary:after { content:'+'; color:#126b53; font-weight:800; }
@@ -52,7 +52,7 @@
 .ph-pick { padding:8px 0 14px; border-bottom:1px solid #e1e8df; } .ph-pick:last-child { border:0; }
 .ph-pick h4 { font-size:14px; margin:12px 0 7px; } .ph-pick p { font-size:12px; line-height:1.6; }
 .ph-pick dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; }
-.ph-pick dt { font-size:10px; color:#657571; } .ph-pick dd { margin:4px 0; font-size:13px; font-weight:750; }
+.ph-pick dt { font-size:11px; color:#657571; } .ph-pick dd { margin:4px 0; font-size:13px; font-weight:750; }
 .ph-pick details summary { font-size:12px; cursor:pointer; padding:8px 0; }
 .ph-pick pre { font-size:11px; line-height:1.5; max-height:300px; overflow:auto; background:#f1f5ef; padding:12px; border-radius:7px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .ph-link,.ph-more,.ph-research-shortcuts button { font:inherit; font-size:12px; font-weight:750; color:#126b53; background:#f2f6ee; border:1px solid #cedccc; border-radius:7px; padding:10px 13px; cursor:pointer; min-height:42px; }
@@ -84,7 +84,7 @@
 .bs-side-sample h5 { margin:4px 0 10px; font-size:13px; }
 .bs-side-sample table { width:100%; min-width:0; }
 .bs-side-sample th,.bs-side-sample td { white-space:normal; }
-.bs-side-sample td small { display:block; font-size:10px; color:var(--gy,#657571); margin-top:4px; }
+.bs-side-sample td small { display:block; font-size:11px; color:var(--gy,#657571); margin-top:4px; }
 @media(max-width:600px) { .bs-side-sample th,.bs-side-sample td { padding:8px 5px; font-size:11px; } }
 
 /* Underdog flips: book has them plus money, model has them favored. */
@@ -99,7 +99,7 @@
 .ph-flip-odds { display:flex; align-items:center; gap:8px; text-align:center; }
 .ph-flip-odds>span { min-width:48px; padding:5px 6px; border-radius:8px; background:#f3f6f1; }
 .ph-flip-odds>span:last-child { background:#e3efd9; }
-.ph-flip-odds small { margin:0 0 2px; font-size:9px; text-transform:uppercase; letter-spacing:.4px; }
+.ph-flip-odds small { margin:0 0 2px; font-size:11px; text-transform:uppercase; letter-spacing:.4px; }
 .ph-flip-odds b { font-size:14px; font-variant-numeric:tabular-nums; } .ph-flip-odds i { font-style:normal; color:#7a8a83; }
 .ph-flip-res { text-align:right; } .ph-flip-res b { font-size:13px; } .ph-flip-res small { margin-top:2px; }
 .ph-flip-win { box-shadow:inset 3px 0 #126b53; } .ph-flip-loss { box-shadow:inset 3px 0 #b43845; } .ph-flip-push { box-shadow:inset 3px 0 #b48a2c; }
@@ -122,7 +122,7 @@ button.ph-sys { cursor:pointer; } button.ph-sys:hover { background:#f6faf3; }
 .ph-sys-title small { font-size:11.5px; color:#657571; margin-top:3px; }
 .ph-sys-stats { display:flex; gap:14px; flex:0 0 auto; text-align:right; }
 .ph-sys-stats > span { display:flex; flex-direction:column; font-size:20px; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
-.ph-sys-stats small { font-size:10.5px; font-weight:750; letter-spacing:.5px; text-transform:uppercase; color:#657571; margin-top:4px; }
+.ph-sys-stats small { font-size:11px; font-weight:750; letter-spacing:.5px; text-transform:uppercase; color:#657571; margin-top:4px; }
 .ph-sys-foot { display:flex; align-items:center; gap:8px 12px; flex-wrap:wrap; min-width:0; }
 .ph-sys-active { font-size:12.5px; color:#657571; }
 .ph-sys-active b { display:inline-block; min-width:20px; padding:1px 6px; margin-right:4px; border-radius:6px; background:#126b53; color:#fff; font-weight:800; text-align:center; }

@@ -742,7 +742,28 @@ claim a deployment is live merely because the branch update succeeded.
 Commit messages describe the change. Do not add a model identifier or a stale
 session attribution.
 
-Current version as of this writing: **v392** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+Current version as of this writing: **v393** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+
+### v393 — Apple iPhone size minimums (text >= 11px, 44px hit areas)
+
+Jack approved applying Apple HIG minimums (11pt text, 44pt controls). Sizing only: no
+feature, wording, data, model, rule, schedule or prompt changed.
+
+- **Text:** every live `font-size` below 11px (px, rem, `font:` shorthand, SVG `font-size`
+  attributes and inline style strings; 351 declarations incl. 10px/10.5px and `.65-.68rem`) is
+  now 11px. Relative `em` sizes in `app.js` are floored with `max(11px, Nem)`. Sizes >= 11px
+  untouched. `font-size:0` (icon-only `.desk-refresh` label) is intentional and unchanged.
+- **Taps:** invisible `::after` hit areas (`position:absolute; inset:-Npx 0`) appended to
+  `desk.css` extend small buttons/chips/summaries to >= 44px; visuals unchanged. (Kept out of
+  `duo.css`, whose test requires every rule there to be pose-keyed.) Skipped, because they
+  already use `::after`/`::before`, are replaced elements, or sit in a clipping parent:
+  `nav.tabs` buttons (43px, `::after` indicator), `.gr-more>summary` and `.fc-method>summary`
+  (marker pseudo-elements), `select`/`input` controls (cannot have pseudo-elements), inline text
+  links (`.muted a`, `.desk-external`), `.desk-research-promo button` (43px) and
+  `.desk-model-guide>summary` (42px; `overflow:hidden` parent), `.lrc-dia` (positioned).
+- **Test:** `tests/apple-size-minimums.test.js` fails on any live font-size < 11px, bare `em`
+  size or SVG `font-size` < 11. `service-worker-cache-isolation` fixtures moved to v393.
+- Physical iPhone Duo not verified.
 
 ### v392 — Matchup Lab data from a daily ESPN job (DraftKings retired)
 
