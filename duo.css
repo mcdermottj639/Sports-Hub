@@ -118,7 +118,7 @@
   .desk-shell #home .desk-result { padding:7px 0; gap:8px; align-items:center; }
   .desk-shell #home .desk-result b { font-size:12px; }
   .desk-shell #home .desk-result strong { font-size:20px; line-height:1.15; }
-  .desk-shell #home .desk-result small { font-size:10px; line-height:1.35; margin-top:2px; }
+  .desk-shell #home .desk-result small { font-size:11px; line-height:1.35; margin-top:2px; }
   .desk-shell #home .desk-record-caution { margin:7px 0 0; font-size:11px; line-height:1.4; }
   .desk-shell #home .desk-record-details > summary { font-size:11px; }
   .desk-shell #home .desk-results-card > .desk-link { min-height:44px; margin:0; padding:7px 0 0; font-size:12px; }
@@ -147,7 +147,7 @@
   :root[data-palette] body.desk-shell nav.tabs .desk-sidebar-title,
   :root[data-palette] body.desk-shell nav.tabs .desk-sidebar-bottom,
   :root[data-palette] body.desk-shell nav.tabs .desk-nav-count { display:none!important; }
-  :root[data-palette] body.desk-shell nav.tabs button { flex-direction:column!important; justify-content:center!important; align-items:center!important; gap:3px!important; min-height:52px!important; padding:5px 2px!important; text-align:center!important; font-size:9.5px!important; line-height:1.15; border-radius:10px; }
+  :root[data-palette] body.desk-shell nav.tabs button { flex-direction:column!important; justify-content:center!important; align-items:center!important; gap:3px!important; min-height:52px!important; padding:5px 2px!important; text-align:center!important; font-size:11px!important; line-height:1.15; border-radius:10px; }
   :root[data-palette] body.desk-shell nav.tabs button.active { box-shadow:none!important; }
   :root[data-palette] body.desk-shell nav.tabs .ic { width:22px!important; height:22px!important; justify-content:center; }
   :root[data-palette] body.desk-shell nav.tabs .lb { flex:none!important; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -308,7 +308,7 @@ html:not(.duo-big):not([data-duo-pose]) #duo-toggle { display:none!important; }
   :root[data-duo-pose="seated"] .desk-mobile-dock button {
     display:flex; flex-direction:column; align-items:center; justify-content:center;
     gap:3px; min-height:46px; min-width:0; padding:3px 1px; border:0; border-radius:9px;
-    background:none; color:#6b817c; font-size:9px; font-weight:500;
+    background:none; color:#6b817c; font-size:11px; font-weight:500;
   }
   :root[data-duo-pose="seated"] .desk-mobile-dock button svg { width:18px; height:18px; }
   :root[data-duo-pose="seated"] .desk-mobile-dock button.active { background:#edf5f0; color:var(--ac); font-weight:700; }

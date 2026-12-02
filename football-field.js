@@ -91,7 +91,7 @@
         + `<text x="${bx}" y="${by + 3}" text-anchor="middle" font-size="${(m.possAbbr || '').length > 3 ? 6.5 : 8}" font-weight="700" fill="#1f2a28">${esc(m.possAbbr || '●')}</text>`);
       if (m.dir) { const ax = bx + m.dir * 15; parts.push(`<path d="M${ax - m.dir * 4} ${by - 4} L${ax} ${by} L${ax - m.dir * 4} ${by + 4}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>`); }
     }
-    const nums = [10, 20, 30, 40, 50, 40, 30, 20, 10].map((n, i) => `<text x="${px((i + 1) * 10)}" y="${y + h + 13}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.6">${n}</text>`).join('');
+    const nums = [10, 20, 30, 40, 50, 40, 30, 20, 10].map((n, i) => `<text x="${px((i + 1) * 10)}" y="${y + h + 13}" text-anchor="middle" font-size="11" fill="currentColor" opacity="0.6">${n}</text>`).join('');
     const label = [m.possAbbr ? `${m.possAbbr} ball` : null, m.ballOn ? `at ${m.ballOn}` : null, m.dir ? `going ${m.dir > 0 ? 'right' : 'left'}` : null].filter(Boolean).join(' ');
     return `<svg class="ffx-svg" viewBox="0 0 340 ${y + h + 18}" width="100%" role="img" aria-label="Field: ${esc(label || 'ball position')}">${parts.join('')}${nums}</svg>`;
   }

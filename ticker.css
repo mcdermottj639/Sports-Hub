@@ -48,7 +48,7 @@ body.desk-shell { padding-top: var(--tk-h); }
 @keyframes tk-pulse { 50% { opacity: .3; } }
 .ticker .tk-final { color: #8fa7a2; font-size: 13px; }
 .ticker .tk-when { color: var(--club-lime, #d6f66a); font-size: 13px; }
-.ticker .tk-tier { font-size: 10px; font-weight: 800; letter-spacing: .6px; padding: 0 5px; border-radius: 3px;
+.ticker .tk-tier { font-size: 11px; font-weight: 800; letter-spacing: .6px; padding: 0 5px; border-radius: 3px;
   line-height: 16px; border: 1px solid currentColor; color: #f2c94c; }
 .ticker .tk-t-alert { color: #ff6b5e; }
 .ticker .tk-t-lean { color: #c9d6d4; }
@@ -74,7 +74,7 @@ body.desk-shell { padding-top: var(--tk-h); }
 .tk-filter .tkf-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
 .tk-filter .tkf-head b { font-size: 15px; }
 .tk-filter .tkf-x { border: 0; background: #eef3e6; color: #2f4f3e; width: 36px; height: 36px; border-radius: 9px; font-size: 14px; }
-.tk-filter .tkf-lbl { font-size: 10px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #667e82; margin: 10px 0 6px; }
+.tk-filter .tkf-lbl { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: #667e82; margin: 10px 0 6px; }
 .tk-filter .tkf-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .tk-filter .tkf-pill { border: 1px solid #c5d4b8; background: #fff; color: #3c624b; border-radius: 8px; min-height: 36px; padding: 0 12px; font-size: 12px; font-weight: 700; }
 .tk-filter .tkf-pill.on { background: #103f36; border-color: #103f36; color: #efffc8; }

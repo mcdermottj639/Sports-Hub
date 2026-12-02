@@ -25,7 +25,7 @@ body.ds-body {
 .ds-top .ds-brand { display: flex; align-items: center; gap: 10px; }
 .ds-top .ds-shield { font-size: 26px; filter: drop-shadow(0 1px 2px rgba(0,0,0,.5)); }
 .ds-top h1 { margin: 0; font-size: 20px; letter-spacing: 1.5px; text-transform: uppercase; font-weight: 900; color: #fff; line-height: 1; }
-.ds-top h1 small { display: block; font-size: 10px; letter-spacing: 3px; color: var(--gold); font-weight: 700; margin-top: 2px; }
+.ds-top h1 small { display: block; font-size: 11px; letter-spacing: 3px; color: var(--gold); font-weight: 700; margin-top: 2px; }
 .ds-back { color: #cdd7e5; text-decoration: none; font-size: 13px; font-weight: 700; border: 1px solid var(--nfl-line); padding: 8px 12px; border-radius: 999px; white-space: nowrap; }
 .ds-back:hover { background: rgba(255,255,255,.08); color: #fff; }
 
@@ -46,7 +46,7 @@ main.ds-main { max-width: 780px; margin: 0 auto; padding: 18px 16px 60px; }
 .stat-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
 .stat { background: var(--card); border: 1px solid var(--nfl-line); border-radius: 12px; padding: 12px 8px; text-align: center; }
 .stat-n { display: block; font-size: 20px; font-weight: 900; color: #fff; }
-.stat-l { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin-top: 3px; }
+.stat-l { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin-top: 3px; }
 
 /* daily challenge card */
 .daily-card { background: linear-gradient(135deg, rgba(1,51,105,.55), rgba(213,10,10,.25)); border: 1px solid var(--nfl-line); border-left: 4px solid var(--nfl-red); border-radius: 16px; padding: 18px; }
@@ -67,7 +67,7 @@ main.ds-main { max-width: 780px; margin: 0 auto; padding: 18px 16px 60px; }
 .cat-card.gk { position: relative; background: linear-gradient(180deg, rgba(160,120,255,.14), var(--card)); }
 .cat-card.gk:hover { border-color: #a078ff; }
 .cat-card.gk .cat-live-badge { background: #a078ff; color: #1a1030; }
-.cat-live-badge { position: absolute; top: 8px; right: 8px; font-size: 9px; font-weight: 900; letter-spacing: 1px; color: #032; background: var(--accent); padding: 2px 6px; border-radius: 999px; }
+.cat-live-badge { position: absolute; top: 8px; right: 8px; font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #032; background: var(--accent); padding: 2px 6px; border-radius: 999px; }
 .cat-live-badge.red { color: #fff; background: var(--nfl-red); }
 .cat-emoji { font-size: 30px; }
 .cat-name { font-weight: 900; font-size: 15px; color: #fff; text-transform: uppercase; letter-spacing: .5px; }
@@ -100,7 +100,7 @@ main.ds-main { max-width: 780px; margin: 0 auto; padding: 18px 16px 60px; }
 .q-streak.hot { color: var(--nfl-red); }
 .q-card { background: var(--card); border: 1px solid var(--nfl-line); border-radius: 16px; padding: 20px; }
 .q-cat { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 800; margin-bottom: 8px; }
-.q-diff { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; letter-spacing: .5px; }
+.q-diff { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; letter-spacing: .5px; }
 .q-diff.d1 { background: rgba(58,210,159,.18); color: #7fe6c2; }
 .q-diff.d2 { background: rgba(1,51,105,.5); color: #a9c6e6; }
 .q-diff.d3 { background: rgba(213,10,10,.2); color: #ff9a9a; }

@@ -1,7 +1,7 @@
 // Sports-Hub — static browser UI. Live cards come straight from ESPN; durable
 // AI Picks history is read from the scheduled Supabase collector.
 
-const APP_VERSION = 'v392';
+const APP_VERSION = 'v393';
 // UI-only releases must not reset the model's evaluation cohort.
 const AI_MODEL_VERSION = 'v239'; // Other leagues and the archived NFL baseline.
 function modelVersionFor(sport) { return globalThis.SportsHubNFLLive.versionFor(sport); }
@@ -6907,7 +6907,7 @@ function renderFantasyFootball() {
     const body = !t.team
       ? '<span style="font-size:11.5px;color:var(--muted)">keepers not reported yet</span>'
       : ks.length
-        ? ks.map((k) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;margin:2px 3px 2px 0;border:1px solid var(--line);border-radius:999px;font-size:12px;background:var(--card)"><b>${esc(k.n)}</b><span style="color:var(--muted);font-size:10.5px">${esc(k.p)} · R${k.r}</span></span>`).join('')
+        ? ks.map((k) => `<span style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;margin:2px 3px 2px 0;border:1px solid var(--line);border-radius:999px;font-size:12px;background:var(--card)"><b>${esc(k.n)}</b><span style="color:var(--muted);font-size:11px">${esc(k.p)} · R${k.r}</span></span>`).join('')
         : '<span style="font-size:11.5px;color:var(--muted)">no keepers</span>';
     return `
       <div style="display:flex;gap:9px;padding:9px 10px;margin:4px 0;border:1px solid ${t.you ? 'var(--accent)' : 'var(--line)'};border-radius:10px;background:var(--card);align-items:flex-start">
@@ -7467,7 +7467,7 @@ function draftPlanHTML(name, pos) {
   return `<div style="border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;margin-bottom:4px">
     ${pills ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">${pills}</div>` : ''}
     ${body}
-    <div style="font-size:10.5px;color:var(--muted);font-weight:700;margin-top:7px">Saved on this device with your Fantasy → Football draft board.</div>
+    <div style="font-size:11px;color:var(--muted);font-weight:700;margin-top:7px">Saved on this device with your Fantasy → Football draft board.</div>
   </div>`;
 }
 
@@ -8076,7 +8076,7 @@ function renderMockDraft() {
       angles.forEach((a) => noteRows.push({ ...a, name: pk.player.name, round: pk.round }));
       const badges = angles.length
         ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:3px">${angles.map((a) =>
-            `<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid ${a.color};color:${a.color}">${a.icon} ${esc(a.kind)}</span>`).join('')}</div>`
+            `<span style="font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;border:1px solid ${a.color};color:${a.color}">${a.icon} ${esc(a.kind)}</span>`).join('')}</div>`
         : '';
       return `<div class="mk-pick"><span class="mk-pk-slot">R${pk.round} · #${slot}</span><span class="mk-pk-name">${esc(pk.player.name)} <span class="mk-meta">${esc(pk.player.pos)}·${esc(pk.player.team || '')}</span>${badges}</span><span class="mk-pk-val ${cls}">${txt}</span></div>`;
     }).join('');
@@ -8992,7 +8992,7 @@ function fbWeeklyHTML(season) {
   const medPts = medians.map((v, i) => (v == null ? null : `${(step * i + step / 2).toFixed(1)},${y(v).toFixed(1)}`)).filter(Boolean).join(' ');
   const medLine = medPts.split(' ').length > 1
     ? `<polyline points="${medPts}" fill="none" stroke="var(--mu2)" stroke-width="2" stroke-dasharray="4 3" stroke-linecap="round"/>` : '';
-  const labels = played.map((v, i) => `<text x="${(step * i + step / 2).toFixed(1)}" y="${H - 2}" text-anchor="middle" font-size="9" fill="var(--gy)">${i + 1}</text>`).join('');
+  const labels = played.map((v, i) => `<text x="${(step * i + step / 2).toFixed(1)}" y="${H - 2}" text-anchor="middle" font-size="11" fill="var(--gy)">${i + 1}</text>`).join('');
   return `<div class="ffp-card">
     <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Points scored by week">
       <line x1="0" y1="${base}" x2="${W}" y2="${base}" stroke="var(--tr)" stroke-width="1"/>
@@ -9053,7 +9053,7 @@ function fbLeagueHTML(season, standings) {
       <td>${esc(t.team || '')}</td>
       <td class="num">${t.wins ?? 0}-${t.losses ?? 0}${t.ties ? '-' + t.ties : ''}</td>
       <td class="num">${t.pointsFor != null ? Math.round(t.pointsFor) : '–'}</td>
-      ${anyOdds ? `<td class="num" style="min-width:62px"><div class="ffp-odds"><i style="width:${Math.max(2, Math.min(100, odds))}%"></i></div><span style="font-size:10px;color:var(--gy)">${Math.round(odds)}%</span></td>` : ''}
+      ${anyOdds ? `<td class="num" style="min-width:62px"><div class="ffp-odds"><i style="width:${Math.max(2, Math.min(100, odds))}%"></i></div><span style="font-size:11px;color:var(--gy)">${Math.round(odds)}%</span></td>` : ''}
     </tr>`;
   }).join('');
   return `<div class="ffp-card" style="overflow-x:auto">
@@ -9806,14 +9806,14 @@ function renderPlayoffs(sport) {
     const cut = i === slots ? 'border-top:2px dashed rgba(224,164,88,.7);' : '';
     const bg = t.isMe ? 'background:rgba(58,210,159,.14);' : '';
     return `<div style="${cut}${bg}display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line)">
-        <div style="color:var(--muted);font-size:.85em;text-align:center">${i + 1}</div>
+        <div style="color:var(--muted);font-size:max(11px,.85em);text-align:center">${i + 1}</div>
         <div style="min-width:0">
-          <div style="font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.team)}${t.isMe ? ' <span style="color:var(--accent);font-size:.8em">you</span>' : ''}${tag(t)}</div>
+          <div style="font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.team)}${t.isMe ? ' <span style="color:var(--accent);font-size:max(11px,.8em)">you</span>' : ''}${tag(t)}</div>
           <div style="height:5px;border-radius:3px;background:rgba(128,128,128,.22);margin-top:4px;overflow:hidden"><span style="display:block;height:100%;width:${Math.max(2, Math.round(o))}%;background:${col}"></span></div>
         </div>
         <div style="text-align:right;min-width:92px">
           <div style="font-weight:800;color:${col}">${o}%</div>
-          <div style="color:var(--muted);font-size:.78em">${rec} · proj ${t.projWins}</div>
+          <div style="color:var(--muted);font-size:max(11px,.78em)">${rec} · proj ${t.projWins}</div>
         </div>
       </div>`;
   }).join('');
@@ -10007,20 +10007,20 @@ function renderOpponent(sport) {
     if (mr != null && or_ != null) { meWins = mr < or_ ? true : mr > or_ ? false : null; if (meWins === true) win++; else if (meWins === false) lose++; else tie++; }
     const cell = (c, isWin) => {
       const val = c ? fmtCat(cat, c.value) : '–';
-      const rk = c ? ` <span style="opacity:.6;font-size:.8em">#${c.rank}</span>` : '';
+      const rk = c ? ` <span style="opacity:.6;font-size:max(11px,.8em)">#${c.rank}</span>` : '';
       const col = isWin === true ? 'var(--accent)' : isWin === false ? 'var(--muted,#8a93a3)' : 'var(--text,#e6e9ef)';
       return `<span style="font-weight:700;color:${col}">${val}${rk}</span>`;
     };
     return `<div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.06)">
         <div style="text-align:right">${cell(mc, meWins === true)}</div>
-        <div style="text-align:center;font-size:.78em;letter-spacing:.04em;opacity:.7;min-width:46px">${esc(cat)}</div>
+        <div style="text-align:center;font-size:max(11px,.78em);letter-spacing:.04em;opacity:.7;min-width:46px">${esc(cat)}</div>
         <div style="text-align:left">${cell(oc, meWins === false)}</div>
       </div>`;
   }).join('');
 
   box.innerHTML = `<h2 class="section-title">How You Stack Up — vs ${esc(opp.team)}</h2>
     <div class="none" style="margin-bottom:8px">Season category totals · <b>you ${win}</b> – ${lose} ${opp.team ? '' : ''}${tie ? `· ${tie} even ` : ''}vs ${esc(opp.team)} (across ${C.teamCount || '–'} teams; <span style="opacity:.6">#rank</span>). <span style="color:var(--accent)">Green = you're ahead.</span></div>
-    <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:4px 10px;font-size:.74em;letter-spacing:.04em;opacity:.7">
+    <div style="display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:4px 10px;font-size:max(11px,.74em);letter-spacing:.04em;opacity:.7">
         <div style="text-align:right;font-weight:700">YOU</div><div style="text-align:center">CAT</div><div style="text-align:left;font-weight:700">${esc(opp.team).toUpperCase()}</div>
       </div>
     ${rows}`;
