@@ -742,7 +742,36 @@ claim a deployment is live merely because the branch update succeeded.
 Commit messages describe the change. Do not add a model identifier or a stale
 session attribution.
 
-Current version as of this writing: **v393** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+Current version as of this writing: **v394** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+
+### v394 — Phase 3 Today layout (counts up top, model record, edge bar)
+
+Jack picked Sports Hub for the Phase 3 changes he reviewed in the LAB copy (Dec 11 2026).
+Display only: no model, pick, forecast, grading, saved data, fetch or schedule changed. Every
+figure is read from what Today already renders.
+
+- **Tile look:** `.desk-chip`, `.desk-slate-strip` and `.desk-stat` use Duet kit tile colours
+  (tinted fill, coloured uppercase label). Kit tokens (`--dk-*`, light only) and `.dk-tile`,
+  `.dk-lbl`, `.dk-val`, `.dk-sub` live in the v394 block at the end of `desk.css`.
+- **League filters** (`#desk-agenda-filters`) are one row that swipes sideways with a fade at
+  the right edge (CBB no longer drops to a second line).
+- **Phone back-to-top** (<= 760px) is a 26x44 tab on the right edge with an 18px-wider `::after`
+  hit area, so it no longer covers the data note or the Matchup Lab buttons.
+- **Duo Book, Today:** the four count tiles open the right page in one row in green, blue, amber
+  and red; the Matchup Lab banner, shortcuts and capture line follow, smaller; the games title is
+  one line. Rules are keyed to `:root[data-duo-pose="book"]` but sit in `desk.css` (duo.css test).
+- **Model record tiles (idea 3):** Winner / Spread / Total record, paper ROI and settled count
+  from `#desk-results`, shown under the games heading; a tap scrolls to the full Model record card.
+- **Model vs market bar (idea 4):** each game row with an ML chip shows "Model X% · market Y%",
+  the gap in points and a bar. Market % is the moneyline's implied probability with the book cut
+  left in, so it can differ from the app's no-vig edge badge.
+- **Biggest edge (idea 16):** a card above the games names the largest positive gap among the rows
+  in view (follows the league filter); a tap scrolls to that game. Labelled research only.
+- Code: the extras are a separate IIFE at the end of `desk.js` (MutationObserver on `#home`,
+  batched with requestAnimationFrame, wrapped in try/catch so it can never break Today).
+- All new text is >= 11px (`apple-size-minimums`); `service-worker-cache-isolation` fixtures
+  moved to v394. Layout check (320, 390, Duo Book, Duo Top·bottom) passes; physical iPhone Duo
+  not verified.
 
 ### v393 — Apple iPhone size minimums (text >= 11px, 44px hit areas)
 

@@ -35,17 +35,17 @@ async function activateWithCacheNames(names) {
 
 test('Sports Hub activation only removes its own stale versioned caches', async () => {
   const { deleted, claimed } = await activateWithCacheNames([
-    'sportshub-v391', 'sportshub-v392', 'sportshub-v393',
+    'sportshub-v392', 'sportshub-v393', 'sportshub-v394',
     'card-vault-v72', 'card-vault-fonts', 'caddiehq-v297',
     'portfolio-v217', 'some-other-cache', 'sportshub-debug'
   ]);
-  assert.deepEqual(deleted, ['sportshub-v391', 'sportshub-v392']);
+  assert.deepEqual(deleted, ['sportshub-v392', 'sportshub-v393']);
   assert.equal(claimed, true);
 });
 
 test('Sports Hub preserves other apps and current cache when no old versions exist', async () => {
   const { deleted } = await activateWithCacheNames([
-    'sportshub-v393', 'card-vault-v73', 'caddiehq-v297', 'user-cache'
+    'sportshub-v394', 'card-vault-v73', 'caddiehq-v297', 'user-cache'
   ]);
   assert.deepEqual(deleted, []);
 });

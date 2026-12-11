@@ -826,3 +826,137 @@ button.chip:not(.sm)::after,.ai-sub button::after,.se-sport button::after,.nf-va
 .desk-agenda-refresh::after,.desk-link::after,.sec-all::after,.desk-more-chips button::after,.sport-view-switch button::after,.botbar .bb-go::after,.pk-btn::after,.ds-btn:not(.small)::after,.wk-chip::after,.bx-more>summary::after{inset:-2px 0}
 .se-tabs button::after,.ph-research-shortcuts button::after,.ph-link::after,.ph-more::after,.fan-btn::after{inset:-1px 0}
 .desk-board-details>summary::after{inset:-6px 0}
+
+/* ===== v394 · Phase 3 Today layout (tile look, counts up top, model record, edge bar) =====
+   Display only. Tile colours from the Duet design kit (light only; the app has no dark mode). */
+:root {
+  --dk-r: 10px; --dk-pad: 11px 13px;
+  --dk-green-bg: #f0fdf4; --dk-green-bd: #bbf7d0; --dk-green-lbl: #15803d; --dk-green-val: #065f46; --dk-green-sub: #16a34a;
+  --dk-red-bg:   #fef2f2; --dk-red-bd:   #fecaca; --dk-red-lbl:   #b91c1c; --dk-red-val:   #991b1b; --dk-red-sub:   #dc2626;
+  --dk-amber-bg: #fffbeb; --dk-amber-bd: #fde68a; --dk-amber-lbl: #b45309; --dk-amber-val: #78350f; --dk-amber-sub: #d97706;
+  --dk-blue-bg:  #eff6ff; --dk-blue-bd:  #bfdbfe; --dk-blue-lbl:  #1d4ed8; --dk-blue-val:  #1e3a8a; --dk-blue-sub:  #2563eb;
+  --dk-slate-bg: #f8fafc; --dk-slate-bd: #e2e8f0; --dk-slate-lbl: #475569; --dk-slate-val: #0f172a; --dk-slate-sub: #64748b;
+}
+.dk-tile { --t-bg: var(--dk-slate-bg); --t-bd: var(--dk-slate-bd); --t-lbl: var(--dk-slate-lbl); --t-val: var(--dk-slate-val); --t-sub: var(--dk-slate-sub);
+  background: var(--t-bg); border: 1px solid var(--t-bd); border-radius: var(--dk-r); padding: var(--dk-pad); min-width: 0; }
+.dk-lbl { font-size: 11px; color: var(--t-lbl); text-transform: uppercase; letter-spacing: .5px; font-weight: 700; line-height: 1.3; }
+.dk-val { font-size: 20px; font-weight: 800; color: var(--t-val); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+.dk-sub { font-size: 11px; color: var(--t-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- game-card number chips (ML / Total ...) -> kit tiles ---------- */
+.desk-chip { --t-bg: var(--dk-slate-bg); --t-bd: var(--dk-slate-bd); --t-lbl: var(--dk-slate-lbl); --t-val: var(--dk-slate-val); }
+.desk-chip.hot { --t-bg: var(--dk-green-bg); --t-bd: var(--dk-green-bd); --t-lbl: var(--dk-green-lbl); --t-val: var(--dk-green-val); }
+html .desk-chip, html .desk-chip.hot { background: var(--t-bg) !important; border: 1px solid var(--t-bd); border-radius: var(--dk-r); padding: 6px 8px; }
+html .desk-chip small, html .desk-chip.hot small { color: var(--t-lbl) !important; font-size: 11px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+html .desk-chip b, html .desk-chip.hot b { color: var(--t-val) !important; font-size: 13px; font-weight: 800; margin-top: 1px; }
+@media (max-width: 380px) { html .desk-chip, html .desk-chip.hot { padding: 5px 6px; } html .desk-chip b, html .desk-chip.hot b { font-size: 12px; letter-spacing: -.01em; } }
+
+/* ---------- slate counts (games / edges / dog flips) -> kit tones ---------- */
+html .desk-slate-strip > span { background: var(--dk-slate-bg) !important; color: var(--dk-slate-val) !important; border: 1px solid var(--dk-slate-bd); border-radius: var(--dk-r); }
+html .desk-slate-strip > span.hot { background: var(--dk-green-bg) !important; color: var(--dk-green-val) !important; border-color: var(--dk-green-bd); }
+html .desk-slate-strip > span.flip { background: var(--dk-amber-bg) !important; color: var(--dk-amber-val) !important; border-color: var(--dk-amber-bd); }
+
+/* ---------- home stat tiles -> kit slate tile, colored uppercase label ---------- */
+html .desk-stat { background: var(--dk-slate-bg) !important; border-color: var(--dk-slate-bd) !important; border-radius: var(--dk-r); }
+html .desk-stat > span { color: var(--dk-slate-lbl) !important; font-weight: 750; }
+html .desk-stat > strong { color: var(--dk-slate-val) !important; font-weight: 800; }
+
+/* ---------- fit: the page ends clear of the floating back-to-top button ---------- */
+#main-content::after { content: ""; display: block; height: 76px; }
+
+/* ===== Phase 3  ===== */
+
+/* 1) League filters: one row that swipes sideways (was a 7-column grid, so CBB fell to a 2nd line) */
+html .desk-shell .desk-filter-row#desk-agenda-filters {
+  display: flex !important; flex-wrap: nowrap !important; grid-template-columns: none !important;
+  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  gap: 4px !important; scroll-padding-inline: 4px;
+}
+html .desk-shell .desk-filter-row#desk-agenda-filters::-webkit-scrollbar { display: none; }
+html .desk-shell .desk-filter-row#desk-agenda-filters > button { flex: none !important; min-width: 0; padding-inline: 12px !important; white-space: nowrap; }
+
+/* 2) Back-to-top on a phone: a slim tab on the screen edge, clear of the right-hand Matchup Lab buttons */
+@media (max-width: 760px) {
+  :root[data-palette] .desk-shell .to-top {
+    right: 0 !important; width: 26px !important; height: 44px !important;
+    border-radius: 10px 0 0 10px !important; font-size: 15px !important;
+    box-shadow: -2px 2px 8px rgba(0, 0, 0, .18);
+  }
+}
+
+/* 3) Duo Book: the four count tiles take the kit tile look (tinted, coloured label). Same four numbers. */
+:root[data-duo-pose="book"] .desk-stats .desk-stat { --t-bg: var(--dk-green-bg); --t-bd: var(--dk-green-bd); --t-lbl: var(--dk-green-lbl); --t-val: var(--dk-green-val); --t-sub: var(--dk-green-sub); }
+:root[data-duo-pose="book"] .desk-stats .desk-stat:nth-child(2) { --t-bg: var(--dk-blue-bg); --t-bd: var(--dk-blue-bd); --t-lbl: var(--dk-blue-lbl); --t-val: var(--dk-blue-val); --t-sub: var(--dk-blue-sub); }
+:root[data-duo-pose="book"] .desk-stats .desk-stat:nth-child(3) { --t-bg: var(--dk-amber-bg); --t-bd: var(--dk-amber-bd); --t-lbl: var(--dk-amber-lbl); --t-val: var(--dk-amber-val); --t-sub: var(--dk-amber-sub); }
+:root[data-duo-pose="book"] .desk-stats .desk-stat:nth-child(4) { --t-bg: var(--dk-red-bg); --t-bd: var(--dk-red-bd); --t-lbl: var(--dk-red-lbl); --t-val: var(--dk-red-val); --t-sub: var(--dk-red-sub); }
+html:root[data-duo-pose="book"] .desk-stats .desk-stat {
+  background: var(--t-bg) !important; border: 1px solid var(--t-bd) !important; border-radius: var(--dk-r) !important;
+  box-shadow: none !important; padding: 10px 12px !important; display: block !important;
+}
+:root[data-duo-pose="book"] .desk-stats .desk-stat::after { display: none !important; }
+html:root[data-duo-pose="book"] .desk-stats .desk-stat > span { display: block; color: var(--t-lbl) !important; font-size: 11px !important; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; }
+html:root[data-duo-pose="book"] .desk-stats .desk-stat > strong { display: block; color: var(--t-val) !important; font-size: 24px !important; font-weight: 800; line-height: 1.15; margin: 2px 0 1px !important; }
+html:root[data-duo-pose="book"] .desk-stats .desk-stat > small { display: block; color: var(--t-sub) !important; font-size: 11px !important; }
+:root[data-duo-pose="book"] .desk-stats { gap: 8px !important; }
+/* swipe hint: the row fades at the right edge while more filters sit off-screen */
+html .desk-shell .desk-filter-row#desk-agenda-filters { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 24px !important; }
+:root[data-duo-pose="book"] .desk-shell .desk-filter-row#desk-agenda-filters > button { padding-inline: 9px !important; }
+
+/* ===== Space pass (Jack, Dec 11 3:38 PM: less empty space, numbers first) ===== */
+/* Book, Today: the four count tiles open the right page, in one row; the lab banner,
+   shortcuts and capture line follow, smaller. The games list keeps the left page. */
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active { grid-template-rows: repeat(4, auto) 1fr; row-gap: 10px !important; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .desk-stats { order: -1; grid-template-columns: repeat(4, minmax(0, 1fr)) !important; gap: 6px !important; margin: 0 !important; }
+html:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] .desk-stats .desk-stat { padding: 8px 9px !important; min-height: 0 !important; }
+html:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] .desk-stats .desk-stat > span { font-size: 11px !important; line-height: 1.2; letter-spacing: .03em; }
+html:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] .desk-stats .desk-stat > strong { font-size: 22px !important; }
+html:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] .desk-stats .desk-stat > small { font-size: 11px !important; line-height: 1.25; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .se-entry { padding: 10px 14px !important; min-height: 0 !important; margin: 0 !important; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .se-entry small { font-size: 12px; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .se-entry > span:last-child svg { height: 18px; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .desk-quick-start { margin: 0 !important; gap: 6px !important; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .desk-quick-start button { min-height: 40px !important; padding: 6px 8px !important; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .desk-intro-strip { margin: 0 !important; padding: 0 0 2px !important; border: 0 !important; font-size: 12px; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .desk-intro-strip > span:last-child { display: none; }
+/* Book, left page: the games title in one short line */
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .desk-agenda-card .desk-card-heading .desk-eyebrow { display: none; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .desk-agenda-card .desk-card-heading h2 { font-size: 24px !important; line-height: 1.05; }
+:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] #home.active > .desk-agenda-card { padding-top: 14px !important; }
+
+/* ===== Ideas 3, 4, 16 (Dec 11 2026, built in desk.js from what Today already shows) ===== */
+/* 3) Model record tiles above the games: tap opens the full Model record card further down */
+.shx-rec { container-type: inline-size; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; min-width: 0; }
+.shx-rec .shx-rec-tile { display: block; width: 100%; min-width: 0; text-align: left; font: inherit; cursor: pointer; padding: 7px 9px; }
+.shx-rec .dk-lbl { display: block; font-size: 11px; letter-spacing: .04em; }
+.shx-rec .dk-val { display: block; font-size: 16px; font-size: clamp(12px, 4.8cqi, 18px); letter-spacing: -.01em; font-variant-numeric: tabular-nums; margin-top: 1px; }
+.shx-rec .dk-sub { display: block; font-size: 11px; line-height: 1.25; white-space: normal; overflow: visible; }
+.shx-rec .dk-sub.neg { color: var(--dk-red-sub); }
+.shx-rec .dk-sub.pos { color: var(--dk-green-sub); }
+.shx-rec .shx-rec-n { color: var(--dk-slate-sub); margin-top: 1px; }
+/* 16) Biggest edge of the day */
+.shx-spot { display: block; width: 100%; min-width: 0; text-align: left; font: inherit; cursor: pointer; margin: 0 0 10px;
+  padding: 10px 12px; border-radius: var(--dk-r); background: var(--dk-green-bg); border: 1px solid var(--dk-green-bd); color: var(--dk-green-val); }
+.shx-spot > span, .shx-spot > small { display: block; }
+.shx-spot-eb { font-size: 11px; font-weight: 750; letter-spacing: .05em; text-transform: uppercase; color: var(--dk-green-lbl); }
+.shx-spot-main { display: flex !important; align-items: baseline; justify-content: space-between; gap: 10px; margin: 2px 0 2px; }
+.shx-spot-main b { font-size: 17px; font-weight: 800; min-width: 0; }
+.shx-spot-main strong { font-size: 22px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.shx-spot small { font-size: 11.5px; line-height: 1.35; color: var(--dk-green-sub); }
+.shx-spot small.shx-spot-note { font-size: 11px; color: var(--dk-slate-sub); margin-top: 2px; }
+/* 4) Model vs market bar on a game row */
+.shx-mvm { display: block; margin-top: 7px; font-variant-numeric: tabular-nums; }
+.shx-mvm-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11px; color: var(--gy, #536a6e); line-height: 1.3; }
+.shx-mvm-txt { min-width: 0; }
+.shx-mvm-edge { font-weight: 800; font-size: 12px; white-space: nowrap; color: var(--dk-slate-val); }
+.shx-mvm-edge.pos { color: var(--dk-green-lbl); }
+.shx-mvm-edge.neg { color: var(--dk-red-lbl); }
+.shx-mvm-bar { position: relative; display: block; height: 7px; margin-top: 3px; border-radius: 4px; background: var(--dk-slate-bd); }
+.shx-mvm-mk { position: absolute; left: 0; top: 0; bottom: 0; display: block; border-radius: 4px; background: var(--dk-slate-sub); opacity: .55; }
+.shx-mvm-md { position: absolute; top: -3px; bottom: -3px; width: 3px; margin-left: -1.5px; display: block; border-radius: 2px; background: var(--dk-green-lbl); }
+@keyframes shxFlash { 0%, 60% { box-shadow: 0 0 0 3px var(--dk-green-bd); } 100% { box-shadow: 0 0 0 0 transparent; } }
+.shx-flash { animation: shxFlash 1.6s ease-out; }
+/* Duo Top·bottom featured copy: keep the bar compact */
+:root[data-duo-pose="seated"] #duo-feature .shx-mvm { margin-top: 4px; }
+
+/* 44px hit area for the slim phone back-to-top tab (visual stays 26px wide) */
+@media (max-width: 760px) { :root[data-palette] .desk-shell .to-top::after { inset: 0 0 0 -18px; } }
