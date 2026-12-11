@@ -591,3 +591,158 @@
   }
   root.SportsHubDesk=Object.freeze({init,renderHome,renderResearch,renderWatchlist,renderExplore,addWatchControl,onTab,restoreRoute,navigate,syncAI,syncResearch,syncLab,labReturn,backFromLab,openLab,reportClosed,paintBrief,focusSection});
 })(globalThis);
+
+/* ===== v394 Today extras: model record tiles (3), model vs market bar (4), biggest edge (16). Display only: every figure is read from what
+   the app already renders on Today (Model record card, each game row's ML chip and moneylines).
+   No model, pick, forecast or saved data is read-written or changed. ===== */
+(function () {
+  var MINUS = '−';
+  function txt(n) { return n ? (n.textContent || '').replace(/\s+/g, ' ').trim() : ''; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function parseML(t) {
+    t = (t || '').replace(/^ML\s*/i, '').trim();
+    if (/^(EV|EVEN)$/i.test(t)) return 100;
+    var m = /^([+−–—-])?\s*(\d+(?:\.\d+)?)$/.exec(t);
+    if (!m) return null;
+    var n = +m[2]; if (!(n >= 100)) return null;
+    return m[1] && m[1] !== '+' ? -n : n;
+  }
+  // Implied probability from an American moneyline, book cut left in.
+  function implied(ml) { return ml < 0 ? -ml / (-ml + 100) : 100 / (ml + 100); }
+  function mlText(ml) { return ml < 0 ? MINUS + (-ml) : '+' + ml; }
+  function signed(x) { return (x > 0 ? '+' : x < 0 ? MINUS : '') + Math.abs(x).toFixed(1); }
+  function pct(x) { return (Math.round(x * 10) / 10).toFixed(1).replace(/\.0$/, ''); }
+
+  function readRow(row) {
+    var main = row.querySelector('.desk-game-main'); if (!main) return null;
+    var chip = null;
+    main.querySelectorAll('.desk-chips .desk-chip').forEach(function (c) { if (!chip && txt(c.querySelector('small')).toUpperCase() === 'ML') chip = c; });
+    if (!chip) return null;
+    var m = /^(.+?)\s+(\d+(?:\.\d+)?)%$/.exec(txt(chip.querySelector('b')));
+    if (!m) return null;
+    var pick = m[1], model = +m[2];
+    var teams = [];
+    main.querySelectorAll('.desk-matchup .desk-match-team').forEach(function (t) {
+      teams.push({ abbr: txt(t.querySelector('b')), ml: parseML(txt(t.querySelector('small.desk-ml'))) });
+    });
+    var me = null, opp = null;
+    teams.forEach(function (t) { if (t.abbr === pick) me = t; else opp = t; });
+    if (!me || me.ml == null || !(model >= 0 && model <= 100)) return null;
+    var mkt = implied(me.ml) * 100;
+    var meta = main.querySelectorAll('.desk-game-meta > span');
+    return { row: row, pick: pick, opp: opp ? opp.abbr : '', model: model, mkt: mkt, edge: model - mkt, ml: me.ml,
+      sport: txt(meta[0]), when: txt(meta[1]), line: txt(main.querySelector('.desk-line')),
+      saved: txt(row.querySelector('.desk-saved-signal')) };
+  }
+
+  // 4) Model vs market bar on each game row that has both numbers.
+  function paintBar(r) {
+    var main = r.row.querySelector('.desk-game-main');
+    var key = [r.pick, r.model, r.ml].join('|');
+    var old = main.querySelector('.shx-mvm');
+    if (old && old.getAttribute('data-k') === key) return;
+    var el = document.createElement('span');
+    el.className = 'shx-mvm'; el.setAttribute('data-k', key);
+    var w = Math.max(0, Math.min(100, r.mkt)), at = Math.max(0, Math.min(100, r.model));
+    el.innerHTML = '<span class="shx-mvm-top"><span class="shx-mvm-txt">Model ' + pct(r.model) + '% · market ' + pct(r.mkt) + '%</span>' +
+      '<span class="shx-mvm-edge ' + (r.edge > 0 ? 'pos' : r.edge < 0 ? 'neg' : '') + '">' + signed(r.edge) + ' pts</span></span>' +
+      '<span class="shx-mvm-bar" aria-hidden="true"><span class="shx-mvm-mk" style="width:' + w.toFixed(1) + '%"></span><span class="shx-mvm-md" style="left:' + at.toFixed(1) + '%"></span></span>';
+    el.title = r.pick + ' model ' + pct(r.model) + '% vs ' + pct(r.mkt) + '% from ML ' + mlText(r.ml) + ' (book cut left in)';
+    if (old) old.replaceWith(el);
+    else { var chips = main.querySelector('.desk-chips'); chips.parentNode.insertBefore(el, chips.nextSibling); }
+  }
+
+  // 16) Biggest edge among the games in view.
+  function paintSpot(card, reads) {
+    var host = card.querySelector('.shx-spot');
+    var best = null;
+    reads.forEach(function (r) { if (r.edge > 0 && (!best || r.edge > best.edge)) best = r; });
+    if (!best) { if (host) host.remove(); return; }
+    var eyebrow = ['Biggest edge', best.sport, best.when].filter(Boolean).join(' · ');
+    var bits = ['Model ' + pct(best.model) + '% vs ' + pct(best.mkt) + '% from ML ' + mlText(best.ml)];
+    if (best.line) bits.push(best.line);
+    if (best.saved) bits.push(best.saved);
+    var html = '<span class="shx-spot-eb">' + esc(eyebrow) + '</span>' +
+      '<span class="shx-spot-main"><b>' + esc(best.pick + (best.opp ? ' over ' + best.opp : '')) + '</b><strong>' + signed(best.edge) + ' pts</strong></span>' +
+      '<small>' + esc(bits.join(' · ')) + '</small>' +
+      '<small class="shx-spot-note">Research only · model % minus moneyline %, book cut left in</small>';
+    if (!host) {
+      host = document.createElement('button'); host.type = 'button'; host.className = 'shx-spot';
+      host.addEventListener('click', function () {
+        var t = host.__row; if (!t || !t.isConnected) return;
+        t.scrollIntoView({ behavior: 'smooth', block: 'center' }); flash(t);
+      });
+      var list = card.querySelector('#desk-agenda'); list.parentNode.insertBefore(host, list);
+    }
+    host.__row = best.row;
+    if (host.__html !== html) { host.innerHTML = html; host.__html = html; host.setAttribute('aria-label', 'Biggest edge: ' + best.pick + ', ' + signed(best.edge) + ' points. Show the game'); }
+  }
+
+  // 3) Model record tiles at the top of Today; each opens the full Model record card.
+  function paintRecord(card) {
+    var res = document.getElementById('desk-results');
+    var rows = res ? res.querySelectorAll('.desk-result') : [];
+    var host = card.querySelector('.shx-rec');
+    if (!rows.length) { if (host) host.remove(); return; }
+    var html = '';
+    rows.forEach(function (d) {
+      var sp = d.querySelectorAll(':scope > span');
+      var label = txt(sp[0] && sp[0].querySelector('b')), settled = txt(sp[0] && sp[0].querySelector('small'));
+      var rec = txt(sp[1] && sp[1].querySelector('strong')), roi = txt(sp[1] && sp[1].querySelector('small'));
+      if (!label || !rec) return;
+      var n = /^([+\-−]?\d+(?:\.\d+)?)%/.exec(roi), v = n ? parseFloat(n[1].replace(MINUS, '-')) : null;
+      var tone = v == null ? '' : v >= 0 ? ' pos' : ' neg';
+      var settledN = (/^(\d+)\s+settled/.exec(settled) || [])[1];
+      html += '<button type="button" class="dk-tile shx-rec-tile"><span class="dk-lbl">' + esc(label) + '</span>' +
+        '<span class="dk-val">' + esc(rec) + '</span><span class="dk-sub' + tone + '">' + esc(roi) + '</span>' +
+        (settledN ? '<span class="dk-sub shx-rec-n">' + esc(settledN) + ' settled</span>' : '') + '</button>';
+    });
+    if (!html) { if (host) host.remove(); return; }
+    if (!host) {
+      host = document.createElement('div'); host.className = 'shx-rec'; host.setAttribute('role', 'group'); host.setAttribute('aria-label', 'Model record (official). Tap to open the full card');
+      host.addEventListener('click', function (e) {
+        if (!e.target.closest('.shx-rec-tile')) return;
+        var full = document.querySelector('#home .desk-results-card'); if (!full) return;
+        full.scrollIntoView({ behavior: 'smooth', block: 'start' }); flash(full);
+      });
+      var head = card.querySelector('.desk-card-heading');
+      head.parentNode.insertBefore(host, head.nextSibling);
+    }
+    if (host.__html !== html) { host.innerHTML = html; host.__html = html; }
+  }
+
+  function flash(el) { el.classList.remove('shx-flash'); void el.offsetWidth; el.classList.add('shx-flash'); setTimeout(function () { el.classList.remove('shx-flash'); }, 1600); }
+
+  var busy = false, frame = 0;
+  function update() {
+    frame = 0; if (busy) return; busy = true;
+    try {
+      var card = document.querySelector('#home .desk-agenda-card'), list = document.getElementById('desk-agenda');
+      if (!card || !list) return;
+      paintRecord(card);
+      var reads = [];
+      list.querySelectorAll(':scope > .desk-game').forEach(function (row) {
+        var r = readRow(row);
+        if (r) { paintBar(r); if (row.getClientRects().length) reads.push(r); }
+        else { var b = row.querySelector('.shx-mvm'); if (b) b.remove(); }
+      });
+      paintSpot(card, reads);
+    } catch (e) { /* display-only helper: never break the app */ }
+    finally { busy = false; }
+  }
+  function soon() { if (!frame) frame = requestAnimationFrame(update); }
+  function start() {
+    var home = document.getElementById('home');
+    if (!home || !window.MutationObserver) return setTimeout(start, 400);
+    new MutationObserver(function (muts) {
+      if (busy) return;
+      for (var i = 0; i < muts.length; i++) {
+        var t = muts[i].target; t = t.nodeType === 1 ? t : t.parentNode;
+        if (t && t.closest && t.closest('.shx-spot, .shx-rec, .shx-mvm')) continue;
+        return soon();
+      }
+    }).observe(home, { childList: true, subtree: true, characterData: true });
+    soon();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
