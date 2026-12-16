@@ -390,6 +390,7 @@ fantasy/golf data are not refreshed by this cycle.
 - `matchup-hq.js` — Matchup HQ (weekly fantasy matchup analysis: model + renderer, loaded before app.js). v322 adds a compact grouped player selector, mobile comparison cards, responsive charts, and exploration state retained through same-matchup refreshes. Pure tests: `tests/matchup-hq.test.js`; browser runner: `tests/matchup-hq-browser.html` + `.js`; fixture: `tests/fixtures/matchup-hq-week7.json`.
 - `app.js` (~12,000 lines) — main application logic. Top of file has `APP_VERSION`, `LEAGUES`, `EAGLES` config.
 - `nfl-model.js` — archived v239 NFL baseline arithmetic for comparison.
+- `scripts/publish-picks.mjs` — writes `data/today-picks.json` for the Home Screen widget (served at https://mcdermottj639.github.io/Sports-Hub/data/today-picks.json): today's official saved NBA, CBB and NFL pregame forecasts read from `ai_predictions` with the public read-only key, selected with `desk-core.js` `gameForecasts`/`gameRead` so the numbers match the app. Fields: winner, winProb, winner margin, total, book line, edge (model minus no-vig market, points). Forecasts only, no stake or advice wording, under 100 KB (`tests/publish-picks.test.js`). Not scheduled: a GitHub Actions schedule waits on the owner's yes, so the file exists only after a manual run.
   It is loaded before `app.js` and required directly by the Node tests, so the
   baseline remains reproducible. Live NFL routes through `_shared/nfl-live.js`
   and `nfl-live-client.js`, using the shared frozen football engine.
