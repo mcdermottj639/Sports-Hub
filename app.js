@@ -1,7 +1,7 @@
 // Sports-Hub — static browser UI. Live cards come straight from ESPN; durable
 // AI Picks history is read from the scheduled Supabase collector.
 
-const APP_VERSION = 'v394';
+const APP_VERSION = 'v395';
 // UI-only releases must not reset the model's evaluation cohort.
 const AI_MODEL_VERSION = 'v239'; // Other leagues and the archived NFL baseline.
 function modelVersionFor(sport) { return globalThis.SportsHubNFLLive.versionFor(sport); }
@@ -640,10 +640,13 @@ async function cfbRankings() {
 // curatedRank is missing for one team.
 async function onlyRanked(sport, games) {
   const rk = await cfbRankings().catch(() => null);
-  const rankOf = (t) => t.rank
-    ?? (rk && t.id != null ? rk.byId.get(String(t.id)) : null)
-    ?? (rk && t.name ? rk.byName.get(t.name.toLowerCase()) : null)
-    ?? null;
+  const rankOf = (t) => {
+    const rank = t.rank ?? (rk && t.id != null ? rk.byId.get(String(t.id)) : null)
+      ?? (rk && t.name ? rk.byName.get(t.name.toLowerCase()) : null) ?? null;
+    if (sport !== 'cfb') return rank;
+    const n = Number(rank);
+    return Number.isInteger(n) && n >= 1 && n <= 25 ? n : null;
+  };
   const out = [];
   games.forEach((g) => {
     const hr = rankOf(g.home), ar = rankOf(g.away);

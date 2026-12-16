@@ -83,6 +83,10 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
     }:async()=>{};
     page.fold=fold;await fold();
     await page.goto(origin+'/'+(hash||''),{waitUntil:'load'});
+    // Navigation can reset Chromium's simulated posture to continuous
+    // while retaining the two segments. Re-apply the sensor to the loaded
+    // document. Do not override the app's automatic mode or its pose.
+    if(!manualMode && P.feature) await fold();
     await page.waitForTimeout(1800);
     return {page,context,errors};
   };
@@ -640,8 +644,9 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
         assert.equal(await page.evaluate(()=>document.documentElement.dataset.duoPose),undefined);
       });
       const cdp=await context.newCDPSession(page);
-      await cdp.send('Emulation.setDevicePostureOverride',{posture:{type:'folded'}});
+      // Metrics reset Chromium posture. Apply the folded override last.
       await cdp.send('Emulation.setDeviceMetricsOverride',{width:676,height:900,deviceScaleFactor:2,mobile:true,displayFeature:{orientation:'horizontal',offset:450,maskLength:0}});
+      await cdp.send('Emulation.setDevicePostureOverride',{posture:{type:'folded'}});
       await check('late fold: pose picked up within 2s, no reload',async()=>{
         await page.waitForFunction(()=>document.documentElement.dataset.duoPose==='seated',null,{timeout:2500});
       });

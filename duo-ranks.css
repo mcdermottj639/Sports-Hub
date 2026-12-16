@@ -1,0 +1,115 @@
+/* Each chart responds to its own Duo pane, including when embedded in a report. */
+.hub-ranks {
+  container-type:inline-size;
+  --hr-soft:color-mix(in srgb,var(--hub-accent) 8%,var(--hub-paper));
+  min-width:0;
+  color:var(--hub-ink);
+  font-size:13px;
+  font-variant-numeric:tabular-nums;
+  line-height:1.3;
+  text-align:left;
+}
+.hub-ranks button,.hub-ranks summary {
+  appearance:none;
+  font:inherit;
+  letter-spacing:-.018em;
+  border:0;
+  background:none;
+  color:inherit;
+  min-height:44px;
+  padding:0;
+  margin:0;
+  cursor:pointer;
+  touch-action:manipulation;
+  text-transform:none;
+  box-shadow:none;
+  border-radius:7px;
+}
+.hub-ranks :is(button,summary):focus-visible {outline:2px solid var(--hub-accent);outline-offset:-2px}
+.hub-ranks .hr-top,.hub-ranks .hr-tip,.hub-ranks .hr-legend,.hub-ranks .hr-avgs {
+  display:flex;align-items:center;justify-content:space-between;gap:5px;
+}
+.hub-ranks .hr-top {min-height:44px}
+.hub-ranks .hr-top strong {font-size:19px;letter-spacing:-.05em;font-weight:790}
+.hub-ranks .hr-top button {display:flex;gap:5px;align-items:center;font-weight:700;color:var(--hub-accent)}
+.hub-ranks .hr-top button span {font-size:20px;line-height:1}
+.hub-ranks .hr-source {color:var(--hub-muted);font-size:11px;font-weight:540}
+.hub-ranks .hr-side-0 {color:var(--hub-violet)}
+.hub-ranks .hr-side-1 {color:var(--hub-accent)}
+.hub-ranks .hr-compact {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);align-items:center;gap:10px}
+.hub-ranks .hr-chart {width:100%;display:block}
+.hub-ranks .hr-radar {display:block;width:100%;height:auto;max-height:190px;margin:auto;overflow:visible}
+.hub-ranks .hr-radar text {font-family:inherit;font-size:11px;font-weight:600;fill:var(--hub-muted)}
+.hub-ranks .hr-radar .selected {font-weight:850;fill:var(--hub-ink)}
+.hub-ranks .hr-compact button[data-hr-stat],.hub-ranks .hr-head {
+  display:grid;grid-template-columns:minmax(0,1fr) 23% 23%;align-items:center;width:100%;text-align:right;
+  padding:0 5px;box-sizing:border-box;
+}
+.hub-ranks .hr-head {font-size:12px;min-height:18px}
+.hub-ranks .hr-compact [data-hr-stat] span,.hub-ranks .hr-head span {font-weight:590;font-size:12px;text-align:left;color:var(--hub-muted)}
+.hub-ranks button[data-hr-stat][aria-pressed=true] {background:var(--hr-soft)}
+.hub-ranks button[aria-pressed=true]>span:first-child {color:var(--hub-ink)}
+.hub-ranks .hr-tip {font-size:12px;color:var(--hub-muted);min-height:27px;border-top:1px solid var(--hub-line)}
+.hub-ranks .hr-tip b {color:var(--hub-ink)}
+.hub-ranks .hr-cross {display:grid;grid-template-columns:1fr 1fr;width:100%;gap:6px;padding-top:5px}
+.hub-ranks .hr-cross span {display:block;background:var(--hr-soft);border-radius:7px;line-height:1.55;padding:6px 9px}
+.hub-ranks .hr-empty,.hub-ranks.hr-empty {display:block;font-size:13px;padding:16px 0;color:var(--hub-muted)}
+.hub-ranks.hr-full .hr-radar {max-height:225px}
+.hub-ranks.hr-full .hr-tip {
+  flex-direction:column;align-items:flex-start;gap:3px;padding:10px 0;margin-top:9px;
+  border-bottom:1px solid var(--hub-line);
+}
+.hub-ranks .hr-legend {min-height:36px;font-size:13px;padding:0 9px}
+.hub-ranks .hr-legend span {font-size:12px;color:var(--hub-muted)}
+.hub-ranks .hr-rows button {
+  display:grid;grid-template-columns:19% 1fr 19%;gap:6px;align-items:center;width:100%;box-sizing:border-box;
+  padding:5px 9px;min-height:50px;font-size:13px;font-weight:600;
+}
+.hub-ranks .hr-rows button>span:first-child {text-align:left}
+.hub-ranks .hr-rows button>span:last-child {text-align:right}
+.hub-ranks .hr-rows button>span:nth-child(2) {text-align:center}
+.hub-ranks .hr-rows b {font-size:15px}
+.hub-ranks .hr-rows small {display:block;font-size:11px;color:var(--hub-muted)}
+.hub-ranks .hr-bars {position:relative;display:block;height:5px;margin:6px 0 3px;background:var(--hub-line);border-radius:3px}
+.hub-ranks .hr-bars i {display:block;height:100%;position:absolute;top:0;background:currentColor}
+.hub-ranks .hr-bars i:first-child {right:50%;border-radius:3px 0 0 3px}
+.hub-ranks .hr-bars i:last-child {left:50%;border-radius:0 3px 3px 0}
+.hub-ranks .hr-form {margin-bottom:9px}
+.hub-ranks .hr-form .hr-top {border-top:1px solid var(--hub-line)}
+.hub-ranks .hr-form .hr-top strong {font-size:16px}
+.hub-ranks .hr-avgs {padding:10px 7px;background:var(--hr-soft);border-radius:8px;font-size:12px;color:var(--hub-muted)}
+.hub-ranks .hr-avgs b {color:var(--hub-ink)}
+.hub-ranks .hr-form details {margin:0;border:0;border-bottom:1px solid var(--hub-line);padding:0;background:none}
+.hub-ranks .hr-form summary {
+  display:grid;grid-template-columns:23% 1fr 12% 23% 14px;gap:2px;align-items:center;list-style:none;
+  font-weight:500;padding:0 5px;box-sizing:border-box;
+}
+.hub-ranks .hr-form summary::-webkit-details-marker {display:none}
+.hub-ranks .hr-form summary span {color:var(--hub-muted);font-size:12px}
+.hub-ranks .hr-form summary strong {text-align:center}
+.hub-ranks .hr-form summary b:last-child {text-align:right}
+.hub-ranks .hr-form summary::after {content:'›';font-size:20px;color:var(--hub-muted);text-align:center}
+.hub-ranks .hr-form details[open] summary::after {transform:rotate(90deg)}
+.hub-ranks .hr-result-W {color:var(--hub-accent)}
+.hub-ranks .hr-result-L {color:var(--hub-muted)}
+.hub-ranks .hr-box {padding:2px 8px 10px;color:var(--hub-muted);font-size:12px}
+.hub-ranks .hr-box div {display:flex;align-items:center;justify-content:space-between;min-height:26px}
+.hub-ranks .hr-box b {color:var(--hub-ink)}
+@media (hover:hover) {
+  .hub-ranks [data-hr-stat]:hover,.hub-ranks summary:hover {background:var(--hr-soft)}
+}
+@container (max-width:365px) {
+  .hub-ranks .hr-compact {gap:4px;grid-template-columns:minmax(0,1fr) minmax(0,1.18fr)}
+  .hub-ranks .hr-compact button[data-hr-stat],.hub-ranks .hr-head {font-size:12px;padding-inline:3px}
+  .hub-ranks .hr-compact [data-hr-stat] span,.hub-ranks .hr-head span,.hub-ranks .hr-tip {font-size:11.5px}
+  .hub-ranks .hr-top strong {font-size:17px}
+  .hub-ranks .hr-avgs {font-size:11px}
+}
+@container (max-width:300px) {
+  .hub-ranks .hr-tip,.hub-ranks .hr-avgs,.hub-ranks .hr-top {flex-wrap:wrap}
+  .hub-ranks .hr-cross span {padding-inline:5px;font-size:11px}
+}
+@container (max-width:265px) {
+  .hub-ranks .hr-compact {grid-template-columns:1fr}
+  .hub-ranks .hr-compact .hr-radar {max-height:156px}
+}

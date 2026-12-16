@@ -1,0 +1,192 @@
+/* Model inspector uses the existing Duo pose and measured crease. */
+#hm-launch,#hub-models {
+  --hm-paper:var(--hub-paper,#fff);
+  --hm-ink:var(--hub-ink,#121d3d);
+  --hm-line:var(--hub-line,#d9dcec);
+  --hm-muted:var(--hub-muted,#595f78);
+  --hm-ac:var(--hub-accent,#174ac3);
+  --hm-violet:var(--hub-violet,#6037ce);
+  --hm-soft:color-mix(in srgb,var(--hm-violet) 9%,var(--hm-paper));
+  --hm-green:#06745a;--hm-red:#bc3b41;
+  color:var(--hm-ink);font:inherit;font-variant-numeric:tabular-nums;
+}
+ :root[data-hub-theme="dark"] :is(#hub-models,#hm-launch),:root:not([data-hub-theme])[data-theme="dark"] :is(#hub-models,#hm-launch){
+  --hm-paper:var(--hub-paper,#11182b);--hm-ink:var(--hub-ink,#f6f7fe);
+  --hm-line:var(--hub-line,#343f56);--hm-muted:var(--hub-muted,#bac4dc);
+  --hm-ac:var(--hub-accent,#8dbdff);--hm-violet:var(--hub-violet,#c1aafa);
+  --hm-green:#73e5b7;--hm-red:#ff9c97;color-scheme:dark
+}
+#hm-launch{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+#hm-launch button,#hub-models button,#hub-models select {
+  appearance:none;cursor:pointer;border:1px solid var(--hm-line);border-radius:10px;
+  background:var(--hm-paper);font:inherit;font-size:14px;font-weight:700;letter-spacing:-.01em;
+  color:var(--hm-ink);padding:6px 10px;min-height:44px;min-width:44px;line-height:1.25;
+  margin:0;touch-action:manipulation;
+}
+#hm-launch button,#hub-models button[aria-pressed=true]{
+  color:var(--hm-violet);background:var(--hm-soft);border-color:var(--hm-violet)
+}
+#hm-launch button{border-color:color-mix(in srgb,var(--hm-violet) 30%,transparent)}
+#hub-models button:disabled{opacity:.5;cursor:default}
+#hub-models button:focus-visible,#hub-models select:focus-visible,#hub-models summary:focus-visible,#hm-launch button:focus-visible {
+  outline:3px solid var(--hm-ac);outline-offset:-3px
+}
+#hub-models {
+  --hm-top:calc(54px + env(safe-area-inset-top,0px));
+  position:fixed;inset:0;background:var(--hm-paper);color:var(--hm-ink);padding:0;border:0;
+  width:min(1120px,100vw);height:100vh;height:100dvh;max-width:none;max-height:none;
+  margin:auto;overflow:auto;overscroll-behavior:contain;scroll-padding-top:var(--hm-top);
+  line-height:1.38;font-size:15px;
+}
+#hub-models:not([open]){display:none}
+#hub-models::backdrop{background:#09112c88}
+html:has(#hub-models[open]){overflow:hidden}
+#hub-models *{box-sizing:border-box}
+#hub-models .hm-head {
+  position:sticky;top:0;z-index:5;display:flex;gap:6px;align-items:center;
+  background:var(--hm-paper);border-bottom:1px solid var(--hm-line);height:var(--hm-top);
+  padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right),var(--duo-r,0px)) 0 max(8px,env(safe-area-inset-left));
+}
+#hub-models .hm-head button{padding:4px 8px;flex:none}
+#hub-models .hm-head button:first-child{font-size:19px;border:none}
+#hub-models .hm-pane{
+  container-type:inline-size;padding:14px max(14px,env(safe-area-inset-right)) 22px max(14px,env(safe-area-inset-left));
+  min-width:0;min-height:0;overflow-wrap:anywhere
+}
+#hub-models .hm-right{padding-bottom:max(30px,env(safe-area-inset-bottom))}
+#hub-models .hm-inspector{display:none}
+#hub-models h2,#hub-models h3{margin:0;font-weight:800;font-family:inherit;letter-spacing:-.045em;line-height:1.12;color:inherit}
+#hub-models h2{font-size:clamp(23px,6.5cqw,33px);margin-bottom:10px}
+#hub-models h3{font-size:clamp(19px,5.5cqw,25px);margin:16px 0 8px}
+#hub-models .hm-note,#hub-models .hm-caption,#hub-models small{
+  font-size:13px;line-height:1.4;color:var(--hm-muted);font-weight:500;display:block;margin:7px 0
+}
+#hub-models small{margin:1px 0}
+#hub-models .hm-up {color:var(--hm-green)}
+#hub-models .hm-down {color:var(--hm-red)}
+#hub-models .hm-between,#hub-models .hm-bar,#hub-models .hm-switch{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap
+}
+#hub-models .hm-between>*{min-width:0}
+#hub-models .hm-between h2{margin:0}
+#hub-models .hm-between>strong{font-size:19px;letter-spacing:-.025em}
+#hub-models .hm-switch{gap:4px}
+#hub-models .hm-bar select{flex:1;min-width:106px;max-width:200px}
+#hub-models select{appearance:auto;padding:0 6px;font-size:16px}
+#hub-models .hm-plot,#hub-models .hm-graph{position:relative;isolation:isolate}
+#hub-models .hm-plot{
+  height:clamp(207px,66cqw,312px);margin:12px 8px 24px 24px;
+  border-bottom:1px solid var(--hm-muted);border-left:1px solid var(--hm-muted)
+}
+#hub-models svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#hub-models svg *{vector-effect:non-scaling-stroke}
+#hub-models .hm-x,#hub-models .hm-y{position:absolute;white-space:nowrap;color:var(--hm-muted);font-size:12px}
+#hub-models .hm-x{bottom:-20px;transform:translateX(-50%)}
+#hub-models .hm-y{left:-20px;transform:translateY(-50%)}
+#hub-models .hm-plot button{
+  width:44px;height:44px;position:absolute;transform:translate(-50%,-50%);padding:0;
+  display:grid;place-items:center;border-radius:50%;border:none;background:transparent;
+}
+#hub-models .hm-plot button[aria-pressed=true]{outline:2px solid var(--hm-violet);outline-offset:-2px}
+#hub-models .hm-badge{
+  border-radius:50%;overflow:hidden;background:#fff;color:#1a2033;width:35px;height:35px;display:grid;
+  place-items:center;position:relative;box-shadow:0 1px 5px #16132933;flex:none;
+}
+#hub-models .hm-badge span{font-size:11px;text-align:center;line-height:1;font-weight:800}
+#hub-models .hm-badge img{position:absolute;inset:2px;width:31px;height:31px;object-fit:contain}
+#hub-models .hm-badge.hm-loaded span{visibility:hidden}
+#hub-models .hm-focus{background:var(--hm-soft);padding:14px;border-radius:14px;margin:12px 0}
+#hub-models .hm-focus h3{margin:9px 0 8px;font-size:19px}
+#hub-models .hm-focus .hm-note{margin-bottom:0}
+#hub-models .hm-identity{display:flex;gap:9px;align-items:center}
+#hub-models .hm-meter{display:grid;grid-template-columns:54px 1fr 58px;gap:6px;align-items:center;margin:5px 0;font-size:14px}
+#hub-models .hm-meter>b{text-align:right}
+#hub-models .hm-meter i,#hub-models .hm-meter i b{height:8px;border-radius:6px;display:block;background:var(--hm-line)}
+#hub-models .hm-meter i b{background:var(--hm-violet)}
+#hub-models .hm-meter+.hm-meter i b{background:var(--hm-muted)}
+#hub-models .hm-ticket{padding:10px 0;border-top:1px solid var(--hm-line)}
+#hub-models .hm-ticket .hm-note{margin:3px 0}
+#hub-models details{margin:10px 0;border-top:1px solid var(--hm-line)}
+#hub-models summary{cursor:pointer;min-height:44px;padding:12px 0;font-size:14px;font-weight:600;line-height:1.4}
+#hub-models summary strong{white-space:nowrap}
+#hub-models .hm-rank>*,#hub-models .hm-bench>*,#hub-models .hm-matrix>div{
+  display:grid;grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr));gap:4px;
+  align-items:center;width:100%;padding:7px 4px;text-align:right;font-size:14px;
+  border:none;border-bottom:1px solid var(--hm-line);border-radius:0
+}
+#hub-models .hm-rank>* :first-child,#hub-models .hm-bench>* :first-child{text-align:left}
+#hub-models .hm-rank>div,#hub-models .hm-bench>div:first-child,#hub-models .hm-matrix>div:first-child {
+  font-size:12px;color:var(--hm-muted);font-weight:600
+}
+#hub-models .hm-rank button[aria-pressed=true]{color:var(--hm-ink)}
+#hub-models .hm-matrix>div{grid-template-columns:minmax(0,.9fr) repeat(3,minmax(0,1fr));text-align:center;border:0;padding:2px 0}
+#hub-models .hm-matrix{margin:12px 0 8px}
+#hub-models .hm-matrix button,#hub-models .hm-days button{
+  border:0;border-radius:5px;padding:5px 1px;text-align:center;color:var(--hm-ink);
+  background:var(--heat);font-size:14px;min-height:44px
+}
+#hub-models .hm-matrix button[aria-pressed=true],#hub-models .hm-days button[aria-pressed=true]{
+  outline:2px solid var(--hm-ink);outline-offset:-2px
+}
+#hub-models .hm-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(52px,1fr));gap:5px;max-height:230px;overflow:auto}
+#hub-models .hm-days small{color:inherit;font-size:12px}
+#hub-models .hm-metrics{display:grid;grid-template-columns:1.45fr 1fr 1fr;color:var(--hm-muted);font-size:13px;margin-top:12px}
+#hub-models .hm-metrics b{font-size:clamp(17px,5.4cqw,26px);display:block;color:var(--hm-ink);font-weight:800;letter-spacing:-.035em}
+#hub-models .hm-graph{height:clamp(112px,33cqw,163px);margin:0 8px 0 38px;color:var(--hm-violet)}
+#hub-models .hm-graph i{position:absolute;top:0;bottom:0;width:1px;background:var(--hm-muted)}
+#hub-models .hm-graph i b{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:currentColor;width:14px;height:14px;border:2px solid var(--hm-paper);box-shadow:0 0 0 1px currentColor}
+#hub-models .hm-graph input{position:absolute;appearance:none;inset:0;width:100%;height:100%;opacity:.01;cursor:ew-resize;touch-action:pan-y;margin:0;padding:0}
+#hub-models .hm-graph input::-webkit-slider-thumb{appearance:none;width:1px;height:100%;background:none}
+#hub-models .hm-graph:has(:focus-visible){outline:2px solid var(--hm-violet)}
+#hub-models .hm-read{background:var(--hm-soft);font-size:14px;font-weight:700;border-radius:7px;padding:9px}
+@container (max-width:315px) {
+  #hub-models .hm-rank>*,#hub-models .hm-bench>*,#hub-models .hm-matrix button,#hub-models .hm-read{font-size:12px}
+  #hub-models .hm-focus{padding:10px}
+}
+@media(min-width:760px){
+  #hub-models[open]{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:var(--hm-top) minmax(0,1fr);overflow:hidden}
+  #hub-models .hm-left{grid-column:1;grid-row:2}
+  #hub-models .hm-pane{overflow:auto;overscroll-behavior:contain;padding:20px 22px max(24px,env(safe-area-inset-bottom))}
+  #hub-models .hm-right{grid-column:2;grid-row:1/3;padding-top:max(50px,env(safe-area-inset-top));border-left:1px solid var(--hm-line)}
+  #hub-models .hm-inspector{display:block}
+  #hub-models .hm-left .hm-focus{display:none}
+}
+html[data-duo-pose] #hub-models[open]{display:grid;width:100vw;overflow:hidden}
+html[data-duo-pose] #hub-models .hm-pane{overflow:auto;overscroll-behavior:contain}
+html[data-duo-pose] #hub-models .hm-head{grid-area:1/1;padding-right:6px}
+html[data-duo-pose] #hub-models .hm-inspector{display:block}
+html[data-duo-pose] #hub-models .hm-left .hm-focus{display:none}
+html[data-duo-pose=book] #hub-models{
+  grid-template-columns:var(--fold-left) minmax(0,1fr) calc(100vw - var(--fold-right));
+  grid-template-rows:var(--hm-top) minmax(0,1fr)
+}
+html[data-duo-pose=book] #hub-models .hm-left{grid-area:2/1;padding-left:max(14px,env(safe-area-inset-left));padding-right:14px}
+html[data-duo-pose=book] #hub-models .hm-right{grid-area:1/3/3/4;padding: max(52px,env(safe-area-inset-top)) 14px max(30px,env(safe-area-inset-bottom));border:none}
+html[data-duo-pose=seated] #hub-models{
+  grid-template-columns:100%;
+  grid-template-rows:var(--hm-top) calc(var(--fold-top) - var(--hm-top) - 40px) minmax(0,1fr) calc(100dvh - var(--fold-bottom))
+}
+html[data-duo-pose=seated] #hub-models .hm-left{grid-area:2/1}
+html[data-duo-pose=seated] #hub-models .hm-right{grid-area:4/1;padding-top:14px;border:none}
+@media(max-width:420px){
+  #hub-models .hm-head{gap:2px}
+  #hub-models .hm-head button{padding:4px 6px;font-size:13px}
+}
+/* On phones the system status region may be on one edge only. Keep the
+   close action on the left and the full chart below that reserved strip. */
+@media(max-width:599px){
+  html.pf-side-status #hub-models{--hm-top:calc(54px + max(38px,env(safe-area-inset-top)))}
+  html.pf-side-status #hub-models .hm-head{padding: max(38px,env(safe-area-inset-top)) 8px 0}
+  html.pf-side-status #hub-models .hm-pane{padding-right:14px}
+}
+
+#hub-models .hm-graph .hm-scale{position:absolute;white-space:nowrap;right:calc(100% + 9px);transform:translateY(-50%);font-size:12px;font-weight:600;color:var(--hm-muted)}
+#hub-models .hm-caption{line-height:1.35}
+#hub-models .hm-pane .hm-caption:first-of-type{margin-top:12px}
+#hub-models button[data-hm="lab"]{background:var(--hm-soft);color:var(--hm-violet);width:100%}
+#hub-models .hm-head button:first-child:focus:not(:focus-visible){outline:none}
+#hub-models .hm-pane h2{font-family:"Space Grotesk",Archivo,system-ui,sans-serif}
+#hub-models .hm-right .hm-ledger details{margin:0}
+#hub-models .hm-right .hm-ledger summary strong{display:inline-block;margin-left:4px}
+#hub-models .hm-identity b{letter-spacing:-.025em}
+#hub-models button[data-hm=cell]:hover,#hub-models .hm-rank button:hover,#hub-models button[data-hm=day]:hover{box-shadow:inset 0 0 0 1px var(--hm-violet)}

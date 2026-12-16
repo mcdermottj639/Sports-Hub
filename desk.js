@@ -181,7 +181,7 @@
     currentRoute = { panel:name, ...(name === 'predictions' ? { aiSport: state.aiSport, aiSub:state.aiSub } : {}), ...(opts.sportView ? { sportView:opts.sportView } : {}), ...(opts.section ? {section:opts.section} : {}), ...(opts.lab ? {lab:C.labSelection(opts.lab)} : {}) };
     const activeGroup = C.group(currentRoute);
     document.querySelectorAll('[data-desk-group]').forEach(b => {
-      const on = b.dataset.deskGroup === activeGroup;
+      const on = b.dataset.deskGroup === (name === 'fantasy' ? 'fantasy' : activeGroup);
       b.classList.toggle('active',on); if (on) b.setAttribute('aria-current','page'); else b.removeAttribute('aria-current');
     });
     document.querySelectorAll('#tabs button[data-tab]').forEach(b => {
@@ -333,7 +333,13 @@
     agendaPending = (async () => {
       const sports = ['nfl','cfb','mlb','nba','cbb'];
       const weeklyPending = Promise.allSettled(sports.map(async sport => ({ sport, list: WEEK_SPORTS.has(sport) ? (await weekSlate(sport)).games : await getGames(sport,ymd(sportsDate())) })));
-      const daily = await Promise.allSettled(sports.map(async sport => ({ sport, list: (await scoreboard(sport,ymd(new Date()))).games })));
+      // Keep the device-calendar day and the other leagues' daily coverage.
+      // Filter before caching, even when the scoreboard itself came from disk.
+      const localDay = ymd(new Date());
+      const daily = await Promise.allSettled(sports.map(async sport => {
+        const { games: rows } = await scoreboard(sport, localDay);
+        return { sport, list: sport === 'cfb' ? await onlyRanked(sport, rows) : rows };
+      }));
       const results = await weeklyPending;
       const dailyNext = [], dailyErrors = [];
       daily.forEach((r,i) => { if (r.status === 'fulfilled') dailyNext.push(...r.value.list.map(g => ({ sport:r.value.sport,g }))); else dailyErrors.push(sports[i].toUpperCase()); });
@@ -347,13 +353,22 @@
     })().finally(() => { agendaPending = null; });
     return agendaPending;
   }
+  // The responsive surface reads the same feeds, locks and watchlist as the agenda.
+  function hubSnapshot() {
+    const watch = readWatch();
+    const cloud = root.SportsHubCloudAI?.cached?.() || {rows:[]};
+    return { items:C.agenda([...todayGames,...games],watch), watch, agendaAt, agendaLoaded,
+      agendaErrors, todayErrors, forecasts:C.gameForecasts(cloud.rows,officialVersion), cloudAt:cloud.at, cloudFailed,
+      saved:(sport,id)=>pinned(sport,id), toggle:toggleGame, bookFor, toast };
+  }
   function paintAgenda() {
+    root.HubToday?.schedule();
     const host = $d('desk-agenda'); if (!host) return;
     const forecasts = C.gameForecasts(root.SportsHubCloudAI?.cached?.().rows, officialVersion);
     const isToday = agendaFilter === 'today';
     const errors = isToday ? todayErrors : agendaErrors;
     const scope = document.querySelector('.desk-agenda-scope');
-    if (scope) scope.textContent = isToday ? 'Today · NFL, CFB (FBS), MLB & NBA · times are local' : 'NFL & CFB this week · MLB & NBA today · times are local';
+    if (scope) scope.textContent = isToday ? 'Today · NFL, Top 25 CFB, MLB, NBA & CBB · local times' : 'NFL & Top 25 CFB this week · MLB, NBA & CBB today · local times';
     const all = C.agenda(isToday ? todayGames : games,readWatch(),agendaFilter).map(x => {
       const markets = forecasts.get(C.key(x.sport,x.g.id)), book = bookFor(x.sport,x.g);
       return { ...x, markets, book, read: C.gameRead(markets, book.info, x.g) };
@@ -389,6 +404,7 @@
     if (all.length) host.insertAdjacentHTML('beforeend','<details class="desk-read-note"><summary>How to read these rows</summary>Lines are ESPN\'s. Model chips are the official saved pregame forecasts (NFL football model, NBA model, v239 elsewhere); green means the model tiered it Edge, Best or Alert. Chips and the points badge are the saved forecast at the saved price; the line row is today\'s. When today\'s line has moved, a note shows the move and whether the saved projection still clears it (edge now = model win chance vs today\'s no-vig price). Dog flip = the saved price was plus money but the model gave that side over 50% (same rule as Performance; today\'s book price may have moved). Projected score comes from the saved margin and total. For fun — not betting advice.</details>');
   }
   function paintBrief() {
+    root.HubToday?.schedule();
     const cloud = root.SportsHubCloudAI?.cached?.() || {rows:[]};
     const summary = C.savedSummary(cloud.rows,officialVersion);
     const known = !!cloud.at;
@@ -580,8 +596,24 @@
     window.addEventListener('storage',e=>{if(e.key===WATCH_KEY){paintWatchButtons();paintWatchlist();paintAgenda();paintBrief();}});
     window.addEventListener('sportshub:live-scores', e => {
       const fresh = new Map(e.detail.map(x => [C.key(x.sport,x.g.id),x.g]));
-      games = games.map(x => ({...x,g:fresh.get(C.key(x.sport,x.g.id)) || x.g}));
-      todayGames = todayGames.map(x => ({...x,g:fresh.get(C.key(x.sport,x.g.id)) || x.g}));
+      // Tick only games admitted by the slate. The raw live feed may omit
+      // ranks supplied by the poll. Never carry one over to a replacement team.
+      const update = row => {
+        const next = fresh.get(C.key(row.sport,row.g.id));
+        if (!next) return row;
+        if (row.sport !== 'cfb') return { ...row, g:next };
+        const g = { ...next };
+        for (const side of ['home','away']) {
+          const before = row.g[side], after = next[side];
+          const sameTeam = before.id != null && after.id != null
+            ? String(before.id) === String(after.id)
+            : before.name && before.name === after.name;
+          if (sameTeam && after.rank == null && before.rank != null) g[side] = { ...after, rank:before.rank };
+        }
+        return g.home.rank || g.away.rank ? { ...row, g } : null;
+      };
+      games = games.map(update).filter(Boolean);
+      todayGames = todayGames.map(update).filter(Boolean);
       if (currentTab === 'home' || currentTab === 'watchlist') { paintAgenda(); paintWatchlist(); paintClubs(); }
       else if (document.documentElement.dataset.duoPose === 'seated') paintAgenda(); // v378: the fold's featured game copies a games-ahead row on every route
     });
@@ -589,7 +621,7 @@
     $d('desk-board-fold').addEventListener('toggle',e=>{try{localStorage.setItem('sportshub:desk:board-open',String(e.target.open));}catch(_){}});
     try{$d('desk-board-fold').open=localStorage.getItem('sportshub:desk:board-open')==='true';}catch(_){}
   }
-  root.SportsHubDesk=Object.freeze({init,renderHome,renderResearch,renderWatchlist,renderExplore,addWatchControl,onTab,restoreRoute,navigate,syncAI,syncResearch,syncLab,labReturn,backFromLab,openLab,reportClosed,paintBrief,focusSection});
+  root.SportsHubDesk=Object.freeze({init,hubSnapshot,renderHome,renderResearch,renderWatchlist,renderExplore,addWatchControl,onTab,restoreRoute,navigate,syncAI,syncResearch,syncLab,labReturn,backFromLab,openLab,reportClosed,paintBrief,focusSection});
 })(globalThis);
 
 /* ===== v394 Today extras: model record tiles (3), model vs market bar (4), biggest edge (16). Display only: every figure is read from what

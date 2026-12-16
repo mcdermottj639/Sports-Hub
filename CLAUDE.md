@@ -89,18 +89,19 @@ Supabase for durable, scheduled AI-pick capture and grading.
 
 The experience complements score/news apps with a daily brief, model
 forecasts and results, research, league-aware fantasy decisions, and a personal
-watchlist. Desktop uses a sidebar; mobile uses Today / Models / Fantasy /
-Leagues / More. Fantasy is one tap away in the persistent phone dock. The
+watchlist. Desktop uses a sidebar; mobile uses Today / Models / Research /
+Leagues / Fantasy / More. Fantasy is one tap away in the persistent phone dock. The
 Leagues hub opens NFL, CFB, NBA, CBB or the MLB model board, and NFL/CFB/NBA/CBB pages
-have a direct league switch. Research desk is in More → Go deeper and the
+have a direct league switch. Research also opens via More → Go deeper and the
 desktop sidebar. More groups every existing destination by purpose, and global
 search finds features, current games and saved notes. News/team/golf content
 remains available in News & scores and the dedicated team pages.
 
-The v273 clubhouse finish uses Eagles green, cream and lime, condensed display
-type, full-width layouts, and ESPN crests throughout matchups and team links.
-Today puts the Eagles/Red Sox links inside the clubhouse banner, followed
-immediately by the game radar before stats and decision cards.
+The v395 shell uses navy, blue and white, optional dark appearance, local fonts
+and ESPN team crests. Today starts with a score strip, featured game and
+Your board. It keeps the complete agenda and original brief below. Book
+pairs the games and shortcuts with the selected matchup on the right.
+Top · bottom keeps the ticker and game above the original scrollable agenda.
 Model forecasts put the game ladder immediately after a compact play count;
 guidance, challenger summaries and tracking notes share a closed-by-default
 Board details disclosure. Game-specific cautions and past-slate notices stay visible.
@@ -297,6 +298,14 @@ Only a confirmed final clears the situation. Other report statistics and
 fantasy/golf data are not refreshed by this cycle.
 
 ## Files
+
+- `duo-hub.js` and `duo-hub.css` — Today, phone game sheet, Book detail pane,
+  navigation finish and device appearance. Local font subsets and licenses in `fonts/`.
+- `duo-ranks.js` and CSS — team ranks and previous games via SportsHubEvidence.
+  `duo-replay.js` — read-only historical Eagles–Cowboys replay with a cleanup hook.
+- `duo-models.js` and CSS — saved market comparisons, return matrix and drill-downs.
+  `duo-fantasy.js` and CSS — roster field, alternatives and matchup detail.
+  `duo-sections.css` — shared section appearance. `docs/FEATURE-MAP.md` maps access.
 
 - `matchup-context.js`, `matchup-context.css` — read-only compact full-screen model/market comparison, expandable model/source detail, exact ESPN game matching and contextual source reads. No forecast or grading writes.
 - `sports-evidence-core.js`, `sports-evidence.js`, `sports-evidence.css` — v364 game-focused full-screen `#/matchup-lab` from Today, plus embedded Research and NFL/NBA reports: visual ranks/form, score cross-checks, matched model diagnostics and a separate last-five replay. `data/draftkings-evidence.json` is a dated snapshot rebuilt three times a day from ESPN's public site API by `scripts/espn-lab-evidence.py` (workflow `espn-lab-data.yml`, since v392; DraftKings is retired); ESPN stays live. `scripts/refresh-sports-evidence.js` validates refreshes and saves immutable profiles in `data/evidence-observations/`. See `docs/SPORTS_EVIDENCE.md` for sources, refresh scope, leakage guards and initial findings. Data-only evidence refreshes need no app version bump; code changes follow the usual release ritual.
@@ -742,9 +751,25 @@ claim a deployment is live merely because the branch update succeeded.
 Commit messages describe the change. Do not add a model identifier or a stale
 session attribution.
 
-Current version as of this writing: **v394** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+Current version as of this writing: **v395** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+
+### v395 — Today, Book matchup comparisons and model and fantasy detail
+
+The header and phone dock make appearance, Research and Fantasy directly
+reachable. A score opens the game sheet or the right pane. Compare the
+two sides, ranks, recent games, saved probabilities and quotes. The featured
+historical replay uses public game events and has no connection to grading.
+Models adds a market map and daily paper return matrix. Fantasy uses only
+available synced data. The original agenda, reports, research, tools and
+watchlist remain. Today applies the ranked CFB rule to daily and weekly games.
+No backend, model, historical results, synchronization or job changes.
+App, asset queries and service worker move together to v395. Verify on a
+physical Duo separately from automated checks. See `docs/FEATURE-MAP.md`.
 
 ### v394 — Phase 3 Today layout (counts up top, model record, edge bar)
+
+⚠️ SUPERSEDED in v395 for placement. The new Today section leads in phone,
+Book and desktop views. These counts and records remain below it.
 
 Jack picked Sports Hub for the Phase 3 changes he reviewed in the LAB copy (Dec 11 2026).
 Display only: no model, pick, forecast, grading, saved data, fetch or schedule changed. Every
@@ -1472,6 +1497,8 @@ nothing is backfilled, so they were useless for in-season analysis.
 
 ### v351 — Research takes the bottom-bar slot; Fantasy leads a rebuilt More
 
+⚠️ SUPERSEDED in v395. Research and Fantasy now both have phone dock buttons. More still includes Fantasy.
+
 Jack: "Move research back to tab where fantasy is but make sure fantasy is an
 option at top of more. Also optimize the whole more app."
 - Bottom bar (phones): Today · Models · **Research** · Leagues · More.
@@ -1661,6 +1688,8 @@ Immutable first-pregame `ai_predictions` rows are never rewritten.
 Collector shim repinned to this release. Tests: `tests/nfl-live.test.js` (+2).
 
 ### v341 — Games Ahead Today option
+
+⚠️ SUPERSEDED in v395. Daily college football games also require a Top 25 team.
 
 Games Ahead now has Today beside All. Today uses explicit date scoreboards for
 NFL, FBS CFB (including unranked teams), MLB and NBA, filtered by the device
@@ -3738,7 +3767,7 @@ The live pipeline saves probability method, sample size, training cutoff and its
   reasoning above is still why they had to be built, and the "no session can
   write to the owner's device" half is still true — the owner does the paste.
 
-- **🌞 Dark mode REMOVED — one ground, and nothing can change it (v219)** — ⚠️ SUPERSEDED in v272 for Sports Hub colors only: desk.css supplies the mint/white ground; the light-only rule remains. the
+- **🌞 Dark mode REMOVED — one ground, and nothing can change it (v219)** — ⚠️ SUPERSEDED in v395 by the optional device appearance in the header. — ⚠️ SUPERSEDED in v272 for Sports Hub colors only: desk.css supplies the mint/white ground; the light-only rule remains. the
   owner: *"Remove dark mode completely it's a waste of time I never use it."*
   Gone, not merely defaulted off.
   - **What was deleted:** the Onyx token block, the masthead LIGHT/DARK toggle,
@@ -8444,6 +8473,14 @@ rewrite.**
 
 ## Architecture notes
 
+- The desk exposes a read-only view of already loaded schedules and official
+  pregame rows plus the existing bookmark action via `hubSnapshot()`.
+  Schedule snapshots stay dated and never supply live status. The underlying
+  reports, full-screen Matchup Lab and server APIs remain responsible for their
+  data. Team comparisons and replay are presentation views. The saved quote
+  chart separates providers, markets and schedule instances and breaks on gaps.
+  The existing Duo layout engine owns automatic, Book, stacked and off modes.
+
 - **v276 live NFL football engine:** `supabase/functions/_shared/nfl-football.js`
   is the shared feature engine; its config is a frozen chronological fit.
   `nfl-evidence.js` normalizes current context; `nfl-validation.js` compares
@@ -8537,9 +8574,9 @@ rewrite.**
   again — and must not record games that are not today's; see the v214 entry.
 - `LEAGUES` — per-sport config (label, emoji, espnPath, `fav` favorite teams, type).
   **Favorites are Eagles + Red Sox only** (NOT Phillies/Sixers).
-- Navigation: Today, Models, Research, Leagues and More on mobile. Fantasy
-  is one tap from Today and leads More; Today also links directly to Saved
-  games and Results. Desktop adds direct Fantasy, Watchlist, Pick’em, Eagles,
+- Mobile navigation includes Today, Models, Research, Leagues, Fantasy and
+  More. Today also links directly to Saved games and Results.
+  Desktop adds direct Watchlist, Pick’em, Eagles,
   Red Sox, NFL, CFB, NBA, News & scores, Tools, and About links. `showTab()` / `renderers` still own rendering.
   `SportsHubDesk` owns URL routing. The requested model sport/subview is applied
   after `TAB_ENTER`, so explicit deep links survive the normal entry reset.
@@ -8596,8 +8633,10 @@ rewrite.**
   labeled as a new chronological backtest. Existing modal/trend/export tools
   remain reachable. Responsive styling is appended after the existing layers.
 
-- **Today** — Matchup Lab entry, compact Fantasy/Saved games/Results shortcuts,
-  remembered radar filters and exact-game Lab actions, followed by the
+- **Today** — selectable scores, featured game, watchlist and game comparisons,
+  team strength, dated form, replay, paper results and Fantasy shortcuts.
+  The original Matchup Lab entry, compact Fantasy/Saved games/Results shortcuts,
+  remembered radar filters and exact-game Lab actions are followed by the
   personal brief with distinct upcoming-game/forecast counts,
   saved-price coverage, forecasts awaiting grading, a watchlist count, fantasy
   starter warnings when a league snapshot is available, an NFL/Top-25/MLB/NBA
@@ -9133,6 +9172,9 @@ rewrite.**
   44px touch-target floor; keyboard focus shows a `:focus-visible` ring.
 
 ## localStorage keys
+
+- `sportshub:appearance` — local light (default) or dark presentation.
+  Applies through `data-hub-theme` without migrating unrelated preferences.
 
 - `sportshub:duo-mode` — fold layout mode (v391): `auto`, `book`, `seated` or
   `off`. Legacy `on` reads as `seated`, legacy `off` as `off`. Missing or invalid
