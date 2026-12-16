@@ -759,8 +759,10 @@ Current version as of this writing: **v396** (backend **b17-fantasy-league-rules
 The ticker panel applies its choices to Today as soon as a button is
 pressed. Today reads the same active filters even when storage is blocked.
 On compact screens, the league and Saved label sit below the start time
-or score status. Scheduled starts include ET. The ticker distinguishes its
-initial check from empty, filtered and offline states. The full agenda,
+or score status. Scheduled starts include ET. Both score strips mark cached
+or retained games as Saved and exclude them from Live scores only. A current
+daily game stays live if only the weekly feed fails. The ticker distinguishes
+its initial check from empty, filtered and offline states. The full agenda,
 refresh intervals, saved forecasts and widget publisher are unchanged.
 
 ### v395 — Today, Book matchup comparisons and model and fantasy detail

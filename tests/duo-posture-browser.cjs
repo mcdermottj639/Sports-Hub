@@ -418,8 +418,36 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
         await check('320px: an empty completed ticker stops loading and accepts later scores',async()=>{
           await page.evaluate(()=>window.SportsHubTicker.setScores([]));
           await page.waitForFunction(()=>document.querySelector('#ticker').innerText.includes('No ticker updates yet'));
+          await context.setOffline(true);
+          await page.waitForFunction(()=>document.querySelector('#ticker').innerText.includes('Offline'));
+          await context.setOffline(false);
+          await page.waitForFunction(()=>!document.querySelector('#ticker').innerText.includes('Offline'));
           await page.evaluate(()=>window.SportsHubTicker.setScores(window.SportsHubDesk.hubSnapshot().items));
           await page.locator('#ticker .tk-score').first().waitFor();
+        });
+        await check('320px: cached game clocks stay out of Live scores only until a fresh response',async()=>{
+          const live='.hubStrip [data-hub="select:nfl:9002"] .hubStatus';
+          const nfl='**/football/nfl/scoreboard*';
+          await page.route(nfl,r=>r.fulfill({status:503,body:'{}'}));
+          await page.reload({waitUntil:'load'});
+          await page.locator('#ticker .tk-score').first().waitFor();
+          assert.match(await page.locator(live).innerText(),/NFL · Saved/);
+          assert.match(await page.locator('#ticker').innerText(),/Saved/);
+          assert.equal(await page.locator('#ticker .tk-live, .hubStrip .clock').count(),0);
+          await page.click('#ticker-filter');
+          await page.click('[data-tkf-live]');
+          await page.locator('.hubStrip').waitFor({state:'detached'});
+          assert.equal(await page.locator('#ticker .tk-score').count(),0);
+          await page.keyboard.press('Escape');
+          await context.setOffline(true);
+          await page.unroute(nfl);
+          await context.setOffline(false);
+          await page.locator(live+'.clock').waitFor();
+          await page.locator('#ticker .tk-live').first().waitFor();
+          await context.setOffline(true);
+          await page.locator('.hubStrip').waitFor({state:'detached'});
+          assert.equal(await page.locator('#ticker .tk-live').count(),0);
+          await context.setOffline(false);
         });
       }
       if(name==='outerTall'){

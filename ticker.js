@@ -135,28 +135,31 @@
   }
 
   // One score item from a normalized ESPN game (app.js normEvent shape).
-  function buildScoreItem(sport, g, h = {}) {
+  function buildScoreItem(sport, g, h = {}, savedScore = false) {
     const state = h.gameState ? h.gameState(g) : (g.state === 'in' ? 'live' : g.state === 'post' ? 'final' : 'scheduled');
+    const saved = !!(savedScore || g.__stale || h.offline);
     const ab = (t) => t?.abbr || t?.name || 'TBD';
     const hs = Number(g.home?.score), as = Number(g.away?.score);
     const hasScore = state !== 'scheduled' && Number.isFinite(hs) && Number.isFinite(as);
     const lead = (mine, other) => hasScore && mine > other ? ' class="tk-lead"' : '';
     const fav = h.isFav ? h.isFav(sport, g) : false;
     let status;
-    if (state === 'live') status = `<span class="tk-live"><i></i>${esc(g.statusText || 'LIVE')}</span>`;
+    if (state === 'live' && saved) status = '<span class="tk-final">Saved</span>';
+    else if (state === 'live') status = `<span class="tk-live"><i></i>${esc(g.statusText || 'LIVE')}</span>`;
     else if (state === 'final') status = '<span class="tk-final">FINAL</span>';
     else status = `<span class="tk-when">${esc(h.when ? h.when(g) : (g.statusText || ''))}</span>`;
+    if (saved && state !== 'live') status += ' · Saved';
     const teams = hasScore
       ? `<span${lead(as, hs)}>${esc(ab(g.away))} ${as}</span> <span${lead(hs, as)}>${esc(ab(g.home))} ${hs}</span>`
       : `${esc(ab(g.away))} @ ${esc(ab(g.home))}`;
     return {
-      k: `s:${sport}:${g.id}`, kind: 'score', sport, id: g.id, g, state, fav,
+      k: `s:${sport}:${g.id}`, kind: 'score', sport, id: g.id, g, state, fav, savedScore:saved,
       html: `<span class="tk-lg">${esc(SPORT_LABEL[sport] || sport)}</span>${teams} ${status}`,
     };
   }
   function buildScoreItems(list, h = {}) {
     const rank = { live: 0, scheduled: 1, final: 2 };
-    return (list || []).filter((x) => x?.g?.id).map(({ sport, g }) => buildScoreItem(sport, g, h))
+    return (list || []).filter((x) => x?.g?.id).map(({ sport, g, savedScore }) => buildScoreItem(sport, g, h, savedScore))
       .sort((a, b) => rank[a.state] - rank[b.state] || (b.fav ? 1 : 0) - (a.fav ? 1 : 0)
         || (Date.parse(a.g.date) || 0) - (Date.parse(b.g.date) || 0))
       .slice(0, SCORE_CAP);
@@ -189,7 +192,7 @@
   function applyFilter(byKey, f) {
     const flt = normFilter(f), off = new Set(flt.off), hide = new Set(flt.hide);
     return SECTIONS.filter(([key]) => !hide.has(key)).map(([key, label, cls]) => [label, cls,
-      (byKey[key] || []).filter((it) => !(it.sport && off.has(it.sport)) && !(key === 'scores' && flt.liveOnly && it.state !== 'live'))]);
+      (byKey[key] || []).filter((it) => !(it.sport && off.has(it.sport)) && !(key === 'scores' && flt.liveOnly && (it.state !== 'live' || it.savedScore)))]);
   }
   function filterCount(f) { const x = normFilter(f); return x.off.length + x.hide.length + (x.liveOnly ? 1 : 0); }
 
@@ -217,6 +220,7 @@
     return [{ k: 'empty', kind: 'update', html }];
   }
   function build(items) {
+    pending = null;
     itemsNow = items;
     keysNow = items.map((i) => i.k).join('|');
     const one = items.map(itemHTML).join('');
@@ -234,6 +238,7 @@
     const items = currentItems();
     const keys = items.map((i) => i.k).join('|');
     if (keys === keysNow) {
+      pending = null;
       // Same items in the same order: update text in place so the scroll
       // position never jumps on the 30s score refresh.
       items.forEach((it, i) => {
@@ -250,7 +255,10 @@
     // strip doesn't snap back mid-read. Static/first paints rebuild now.
     // During the first seconds after launch sources land one by one, so rebuild
     // straight away rather than waiting a full loop for the first complete strip.
-    if (!keysNow || keysNow === 'empty' || Date.now() < warmUntil || bar.classList.contains('tk-static')) build(items);
+    // A lost live clock must not linger through another animation loop.
+    const lostLive = itemsNow.some(i => i.kind === 'score' && i.state === 'live' && !i.savedScore &&
+      !items.some(x => x.k === i.k && x.state === 'live' && !x.savedScore));
+    if (!keysNow || keysNow === 'empty' || lostLive || Date.now() < warmUntil || bar.classList.contains('tk-static')) build(items);
     else pending = items;
   }
 
@@ -382,7 +390,7 @@
   }
 
   function setScores(list) {
-    state.scores = buildScoreItems(list, deps);
+    state.scores = buildScoreItems(list, { ...deps, offline:root.navigator?.onLine === false });
     paint();
   }
 
@@ -393,6 +401,12 @@
     track = bar?.querySelector('.tk-track');
     if (!bar || !track) return;
     initFilter();
+    root.addEventListener('offline', () => {
+      if (state.scores) setScores(state.scores);
+      else paint();
+    });
+    // Keep saved labels until the usual reconnect refresh actually returns.
+    root.addEventListener('online', paint);
     track.addEventListener('animationiteration', () => { if (pending) { const p = pending; pending = null; build(p); } });
     bar.addEventListener('click', onClick);
     bar.addEventListener('pointerdown', hold);

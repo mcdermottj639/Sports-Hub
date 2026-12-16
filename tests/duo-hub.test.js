@@ -73,7 +73,14 @@ test('Today identifies saved starts and never marks an old game clock as live',(
   v.match.g.state='in';
   v.match.g.statusText='Q3 5:00';
   assert.match(shown(),/hubStatus clock/);
-  v.fixture.todayErrors.push('NFL');
+  v.fixture.agendaErrors.push('NFL');
+  assert.match(shown(),/hubStatus clock/,'a weekly error does not discredit a fresh daily score');
+  v.match.savedScore=true;
   assert.doesNotMatch(shown(),/hubStatus clock/);
   assert.match(shown(),/Q3 5:00.*NFL · Saved/);
+  v.fixture.items=[v.match];v.fixture.watch=[];
+  v.root.SportsHubTicker={getFilter:()=>({liveOnly:true})};
+  assert.equal(v.scoreList().strip.length,0);
+  v.match.savedScore=false;
+  assert.equal(v.scoreList().strip.length,1);
 });

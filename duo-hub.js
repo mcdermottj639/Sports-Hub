@@ -60,7 +60,7 @@
     const favorite=out.find(x=>x.sport==='nfl'&&has(x,'PHI')&&(x.g.state==='in'||(x.g.state==='pre'&&Date.parse(x.g.date)>now)))||
       out.find(x=>x.sport==='mlb'&&has(x,'BOS')&&x.g.state!=='post')||
       out.find(x=>x.pinned&&x.g.state!=='post')||out[0];
-    const strip=out.filter(x=>!f.liveOnly||x.g.state==='in').sort((a,b)=>{
+    const strip=out.filter(x=>!f.liveOnly||(x.g.state==='in'&&!savedScore(x))).sort((a,b)=>{
       const rank=x=>x.g.state==='in'?0:x.pinned?1:x.g.state==='post'&&now-Date.parse(x.g.date)<12*3600000?2:x.g.state==='pre'?3:4;
       return rank(a)-rank(b);
     });
@@ -69,12 +69,13 @@
     }
     return {out,favorite,strip:f.hide?.includes?.('scores')?[]:strip};
   }
+  function savedScore(x){return x.asOf||x.savedScore||root.navigator?.onLine===false;}
   function ticker(slate){
     if(!slate.length)return '';
     return `<div class="hubStrip" role="group" aria-label="Scoreboard, swipe for more">${slate.map(x=>{
       const {sport:s,g}=x,soon=g.state==='pre',live=g.state==='in';
       const overdue=soon&&Date.parse(g.date)<Date.now();
-      const stale=x.asOf||data.todayErrors.includes(s.toUpperCase())||data.agendaErrors.includes(s.toUpperCase());
+      const stale=savedScore(x);
       const status=soon?(overdue?'Check status':wd(g.date)+' '+when(g.date)+' ET'):live?(g.statusText||'In progress'):'Final';
       return btn(`<span class="hubStatus ${live&&!stale?'clock':''}">${live&&!stale?'<i></i>':''}<span>${esc(status)}</span><em>${esc(s.toUpperCase())}${stale?' · Saved':''}</em></span>${['away','home'].map((k,i)=>`<span class="hubRow ${!soon&&g[k].score<g[i?'away':'home'].score?'loser':''}">${drawLogo(s,g[k],24)}<span>${esc(club(g[k]))}</span><strong>${soon?'':esc(g[k].score??'—')}</strong>${soon&&i&&g.tv?'<small>'+esc(String(g.tv).toUpperCase())+'</small>':''}</span>`).join('')}`,'select:'+key(x),key(x)===(wide()?selected:key(heroGame))&&!showReplay?'active':'');
     }).join('')}</div>`;

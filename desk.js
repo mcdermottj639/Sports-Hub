@@ -100,6 +100,7 @@
     ['about', 'About & data', 'Data sources, collection and cached responses', 'about'],
   ];
   let todayGames = [], todayErrors = [];
+  const savedRow = row => ({ ...row, savedScore:true });
   let games = [], agendaFilter = 'all', agendaEdges = false, agendaLimit = 6, agendaErrors = [], agendaLoaded = false;
   let agendaPending = null, agendaAt = 0, boardPending = null, boardAt = 0;
   let currentRoute = { panel: 'home' }, routing = false, searchItems = [], searchInvoker = null;
@@ -343,11 +344,11 @@
       const results = await weeklyPending;
       const dailyNext = [], dailyErrors = [];
       daily.forEach((r,i) => { if (r.status === 'fulfilled') dailyNext.push(...r.value.list.map(g => ({ sport:r.value.sport,g }))); else dailyErrors.push(sports[i].toUpperCase()); });
-      todayGames = [...dailyNext,...todayGames.filter(x=>dailyErrors.includes(x.sport.toUpperCase()))]; todayErrors = dailyErrors;
+      todayGames = [...dailyNext,...todayGames.filter(x=>dailyErrors.includes(x.sport.toUpperCase())).map(savedRow)]; todayErrors = dailyErrors;
       const next = [], errors = [];
       results.forEach((r,i) => { if (r.status === 'fulfilled') next.push(...r.value.list.map(g => ({ sport:r.value.sport,g }))); else errors.push(sports[i].toUpperCase()); });
       // Keep the last known schedule for an unavailable league and disclose it.
-      games = [...next,...games.filter(x=>errors.includes(x.sport.toUpperCase()))]; agendaErrors = errors; agendaLoaded = true; agendaAt = Date.now();
+      games = [...next,...games.filter(x=>errors.includes(x.sport.toUpperCase())).map(savedRow)]; agendaErrors = errors; agendaLoaded = true; agendaAt = Date.now();
       setMode(errors.length < sports.length);
       paintAgenda(); paintWatchlist(); paintBrief();paintClubs();
     })().finally(() => { agendaPending = null; });
@@ -357,7 +358,10 @@
   function hubSnapshot() {
     const watch = readWatch();
     const cloud = root.SportsHubCloudAI?.cached?.() || {rows:[]};
-    return { items:C.agenda([...todayGames,...games],watch), watch, agendaAt, agendaLoaded,
+    // Daily and weekly calls can fail independently. Deduplication keeps the first row.
+    const rows = [...todayGames,...games].map(x => ({ ...x, savedScore:!!(x.savedScore || x.g.__stale) }));
+    rows.sort((a,b) => Number(a.savedScore) - Number(b.savedScore));
+    return { items:C.agenda(rows,watch), watch, agendaAt, agendaLoaded,
       agendaErrors, todayErrors, forecasts:C.gameForecasts(cloud.rows,officialVersion), cloudAt:cloud.at, cloudFailed,
       saved:(sport,id)=>pinned(sport,id), toggle:toggleGame, bookFor, toast };
   }
@@ -594,14 +598,19 @@
     window.addEventListener('sportshub:fantasy-rendered',focusSection);
     window.addEventListener('sportshub:league-updated',paintBrief);
     window.addEventListener('storage',e=>{if(e.key===WATCH_KEY){paintWatchButtons();paintWatchlist();paintAgenda();paintBrief();}});
+    window.addEventListener('offline', () => {
+      games = games.map(savedRow);
+      todayGames = todayGames.map(savedRow);
+      root.HubToday?.schedule();
+    });
     window.addEventListener('sportshub:live-scores', e => {
       const fresh = new Map(e.detail.map(x => [C.key(x.sport,x.g.id),x.g]));
       // Tick only games admitted by the slate. The raw live feed may omit
       // ranks supplied by the poll. Never carry one over to a replacement team.
       const update = row => {
         const next = fresh.get(C.key(row.sport,row.g.id));
-        if (!next) return row;
-        if (row.sport !== 'cfb') return { ...row, g:next };
+        if (!next) return row.g.state === 'in' ? savedRow(row) : row;
+        if (row.sport !== 'cfb') return { ...row, g:next, savedScore:false };
         const g = { ...next };
         for (const side of ['home','away']) {
           const before = row.g[side], after = next[side];
@@ -610,7 +619,7 @@
             : before.name && before.name === after.name;
           if (sameTeam && after.rank == null && before.rank != null) g[side] = { ...after, rank:before.rank };
         }
-        return g.home.rank || g.away.rank ? { ...row, g } : null;
+        return g.home.rank || g.away.rank ? { ...row, g, savedScore:false } : null;
       };
       games = games.map(update).filter(Boolean);
       todayGames = todayGames.map(update).filter(Boolean);

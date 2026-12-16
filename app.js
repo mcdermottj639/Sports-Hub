@@ -548,7 +548,10 @@ async function scoreboard(sport, dateStr, params = {}) {
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
   const parts = [cfg.sbQuery, dateStr ? `dates=${dateStr}` : '', ...extra].filter(Boolean);
   const json = await fetchJSON(`${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`);
-  return { json, games: (json.events || []).map(normEvent) };
+  const games = (json.events || []).map(normEvent);
+  // Retain disk provenance for score displays without serializing it into saved games.
+  if (json.__stale) for (const g of games) Object.defineProperty(g, '__stale', { value: true });
+  return { json, games };
 }
 
 // 🗓️ NFL and CFB are WEEKLY sports (v214). Asking ESPN for a single DATE
@@ -1621,7 +1624,7 @@ let liveFavSports = new Set();
 // item filtering now lives in the ticker's own filter panel (ticker.js).
 // The name stays because refreshLiveScores and the boot path call it.
 const RAIL_SPORT_CAP = 30;   // a college Saturday can't fan out unbounded
-async function renderLiveRail() {
+async function renderLiveRail(freshDaily) {
   const sports = sortedSports({ teamOnly: true });
   // getGames goes through fetchJSON's URL cache, so this shares the slate the
   // Home tab and the Board just pulled rather than doubling the traffic.
@@ -1632,11 +1635,12 @@ async function renderLiveRail() {
     if (r.status !== 'fulfilled' || !r.value.length) return;
     const sp = sports[i];
     r.value.slice(0, RAIL_SPORT_CAP).forEach((g) => {
-      if (gameState(g) === 'live') {
+      const savedScore = !!g.__stale || !!(freshDaily && !freshDaily.has(sp));
+      if (!savedScore && gameState(g) === 'live') {
         liveSports.add(sp);
         if (isFav(sp, g)) favLive.add(sp);
       }
-      all.push({ sport: sp, g });
+      all.push({ sport: sp, g, savedScore });
     });
   });
   liveFavSports = favLive;
@@ -1704,7 +1708,7 @@ async function refreshLiveScores() {
   liveScorePending = true;
   try {
     const sports = new Set([...sortedSports({ teamOnly: true }), 'nfl', 'cfb', 'mlb', 'nba']);
-    const updates = [];
+    const updates = [], freshDaily = new Set();
     await Promise.allSettled([...sports].map(async sport => {
       const cfg = LEAGUES[sport];
       const queries = [ymd(sportsDate()), ...(WEEK_SPORTS.has(sport) ? [null] : [])];
@@ -1713,6 +1717,7 @@ async function refreshLiveScores() {
         const url = `${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`;
         // Wait for the network; disk stale-while-revalidate would paint the old score.
         const json = await fetchLive(url, LIVE_RAIL_MS);
+        if (date) freshDaily.add(sport);
         updates.push(...(json.events || []).map(ev => ({ sport, g: normEvent(ev) })));
       }));
     }));
@@ -1723,7 +1728,7 @@ async function refreshLiveScores() {
       if (g) card._updateLiveScore?.(g);
     });
     window.dispatchEvent(new CustomEvent('sportshub:live-scores', { detail: updates }));
-    await Promise.allSettled([renderLiveRail(), refreshOpenGameDetail(updates)]);
+    await Promise.allSettled([renderLiveRail(freshDaily), refreshOpenGameDetail(updates)]);
   } finally { liveScorePending = false; }
 }
 function startLiveRail() {
