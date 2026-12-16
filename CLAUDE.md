@@ -97,7 +97,7 @@ desktop sidebar. More groups every existing destination by purpose, and global
 search finds features, current games and saved notes. News/team/golf content
 remains available in News & scores and the dedicated team pages.
 
-The v395 shell uses navy, blue and white, optional dark appearance, local fonts
+The v396 shell uses navy, blue and white, optional dark appearance, local fonts
 and ESPN team crests. Today starts with a score strip, featured game and
 Your board. It keeps the complete agenda and original brief below. Book
 pairs the games and shortcuts with the selected matchup on the right.
@@ -752,7 +752,16 @@ claim a deployment is live merely because the branch update succeeded.
 Commit messages describe the change. Do not add a model identifier or a stale
 session attribution.
 
-Current version as of this writing: **v395** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+Current version as of this writing: **v396** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+
+### v396 — Today score filters and saved game labels
+
+The ticker panel applies its choices to Today as soon as a button is
+pressed. Today reads the same active filters even when storage is blocked.
+On compact screens, the league and Saved label sit below the start time
+or score status. Scheduled starts include ET. The ticker distinguishes its
+initial check from empty, filtered and offline states. The full agenda,
+refresh intervals, saved forecasts and widget publisher are unchanged.
 
 ### v395 — Today, Book matchup comparisons and model and fantasy detail
 

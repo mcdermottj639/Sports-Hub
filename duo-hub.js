@@ -42,8 +42,8 @@
     try{localStorage.setItem('sportshub:appearance',dark?'dark':'light');}catch{}
   });
   function scoreList(){
-    let f={};
-    try{f=JSON.parse(localStorage.getItem('sportshub:ticker:filter:v1'))||{};}catch{}
+    // Use the active selection even when storage is disabled.
+    const f=root.SportsHubTicker?.getFilter?.()||{};
     const off=new Set(Array.isArray(f.off)?f.off:[]);
     const list=data.items.filter(x=>!off.has(x.sport)&&(x.sport!=="cbb"||root.SportsHubCBB.coverage(x.g).included));
     const fallback=[];
@@ -75,8 +75,8 @@
       const {sport:s,g}=x,soon=g.state==='pre',live=g.state==='in';
       const overdue=soon&&Date.parse(g.date)<Date.now();
       const stale=x.asOf||data.todayErrors.includes(s.toUpperCase())||data.agendaErrors.includes(s.toUpperCase());
-      const status=soon?(overdue?'Check status':wd(g.date)+' · '+when(g.date)):live?(g.statusText||'In progress'):'Final';
-      return btn(`<span class="hubStatus ${live&&!stale?'clock':''}">${live&&!stale?'<i></i>':''}<span>${esc(status)}</span><em>${stale?'Saved':soon?'ET':s.toUpperCase()}</em></span>${['away','home'].map((k,i)=>`<span class="hubRow ${!soon&&g[k].score<g[i?'away':'home'].score?'loser':''}">${drawLogo(s,g[k],24)}<span>${esc(club(g[k]))}</span><strong>${soon?'':esc(g[k].score??'—')}</strong>${soon&&i&&g.tv?'<small>'+esc(String(g.tv).toUpperCase())+'</small>':''}</span>`).join('')}`,'select:'+key(x),key(x)===(wide()?selected:key(heroGame))&&!showReplay?'active':'');
+      const status=soon?(overdue?'Check status':wd(g.date)+' '+when(g.date)+' ET'):live?(g.statusText||'In progress'):'Final';
+      return btn(`<span class="hubStatus ${live&&!stale?'clock':''}">${live&&!stale?'<i></i>':''}<span>${esc(status)}</span><em>${esc(s.toUpperCase())}${stale?' · Saved':''}</em></span>${['away','home'].map((k,i)=>`<span class="hubRow ${!soon&&g[k].score<g[i?'away':'home'].score?'loser':''}">${drawLogo(s,g[k],24)}<span>${esc(club(g[k]))}</span><strong>${soon?'':esc(g[k].score??'—')}</strong>${soon&&i&&g.tv?'<small>'+esc(String(g.tv).toUpperCase())+'</small>':''}</span>`).join('')}`,'select:'+key(x),key(x)===(wide()?selected:key(heroGame))&&!showReplay?'active':'');
     }).join('')}</div>`;
   }
   const save=x=>btn(svg('M6 3H18V21L12 17L6 21Z'),'save:'+key(x),'ik'+(x.pinned?' active':''),(x.pinned?'Remove ':'Save ')+matchup(x));
@@ -343,7 +343,6 @@
   document.addEventListener('click',ev=>{
     const target=ev.target.closest?.('[data-hub]');
     if(!target){
-      if(ev.target.closest?.('[data-tkf-sport],[data-tkf-live],[data-tkf-kind],[data-tkf-reset]'))schedule();
       if(ev.target===sheet)closePanel();
       return;
     }

@@ -388,6 +388,40 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
         await page.evaluate(()=>window.SportsHubDuo.setMode('off'));
         await noOverflow(page);
       });
+      if(name==='outerTiny'){
+        await check('320px: ticker choices update Today immediately and survive a reload',async()=>{
+          await page.evaluate(()=>window.scrollTo(0,0));
+          const live='.hubStrip [data-hub="select:nfl:9002"]';
+          const next='.hubStrip [data-hub="select:nfl:9003"]';
+          await page.locator(next).waitFor();
+          assert.match(await page.locator(next+' .hubStatus').innerText(),/ET\s+NFL/);
+          await page.click('#ticker-filter');
+          await page.click('[data-tkf-live]');
+          await page.locator(next).waitFor({state:'detached'});
+          assert.ok(await page.locator(live).isVisible());
+          await page.click('[data-tkf-sport="nfl"]');
+          await page.locator(live).waitFor({state:'detached'});
+          await page.click('[data-tkf-reset]');
+          await page.locator(next).waitFor();
+          await page.click('[data-tkf-kind="scores"]');
+          await page.locator('.hubStrip').waitFor({state:'detached'});
+          await page.reload({waitUntil:'load'});
+          await page.locator('.hubHero').waitFor();
+          assert.equal(await page.locator('.hubStrip').count(),0);
+          await page.click('#ticker-filter');
+          await page.click('[data-tkf-reset]');
+          await page.keyboard.press('Escape');
+          await page.locator(live).waitFor();
+          assert.equal(await page.evaluate(()=>document.activeElement.id),'ticker-filter');
+          await noOverflow(page);
+        });
+        await check('320px: an empty completed ticker stops loading and accepts later scores',async()=>{
+          await page.evaluate(()=>window.SportsHubTicker.setScores([]));
+          await page.waitForFunction(()=>document.querySelector('#ticker').innerText.includes('No ticker updates yet'));
+          await page.evaluate(()=>window.SportsHubTicker.setScores(window.SportsHubDesk.hubSnapshot().items));
+          await page.locator('#ticker .tk-score').first().waitFor();
+        });
+      }
       if(name==='outerTall'){
         await check('phone: compact layout survives toolbar-height changes above and below 720px',async()=>{
           for(const height of [719,721,844,677]){

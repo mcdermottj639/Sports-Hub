@@ -8,7 +8,7 @@ const C=require('../desk-core.js');
 
 // Exercise the actual view helpers with isolated inputs and no browser feed.
 function surface(){
-  const ctx={ C, root:{}, localStorage:{getItem(){return null;}} };
+  const ctx={ C, root:{}, document:{documentElement:{dataset:{}}}, innerWidth:320 };
   vm.createContext(ctx);
   function run(start,end){
     const a=code.indexOf(start),b=code.indexOf(end,a);
@@ -16,7 +16,7 @@ function surface(){
     vm.runInContext(code.slice(a,b),ctx);
   }
   run('  const esc=', '  const left=');
-  run('  function scoreList()', '  function ticker(');
+  run('  function scoreList()', '  const save=x=>');
   run('  function forecast(', '  function quotes(');
   run('  function lineChart(', '  function board(');
   return ctx;
@@ -53,11 +53,27 @@ test('Current score takes priority over a dated snapshot and hidden leagues stay
   const start=new Date(Date.now()+86400000).toISOString();
   const saved={...game.g,s:'nfl',status:'Upcoming',start};
   v.root.HubRanks={games:()=>[saved,{...saved,s:'nba',id:'41'}]};
-  v.localStorage.getItem=()=>'{"off":["nba"]}';
+  v.root.SportsHubTicker={getFilter:()=>({off:['nba']})};
   v.ctxData={items:[{sport:'nfl',g:{...game.g,state:'in'}}],watch:[],agendaErrors:[]};
   vm.runInContext('data=ctxData',v);
   const {strip}=v.scoreList();
   assert.equal(strip.length,1);
   assert.equal(strip[0].g.state,'in');
   assert.equal(strip[0].asOf,undefined);
+});
+
+test('Today identifies saved starts and never marks an old game clock as live',()=>{
+  const v=surface();
+  v.fixture={todayErrors:[],agendaErrors:[]};
+  v.match={sport:'nfl',g:{...game.g,date:new Date(Date.now()+86400000).toISOString()}};
+  vm.runInContext('data=fixture;heroGame=match',v);
+  const shown=()=>v.ticker([v.match]);
+  assert.match(shown(),/ ET<\/span><em>NFL<\/em>/);
+  assert.match(v.ticker([{...v.match,asOf:'2026-12-16T20:02:11Z'}]),/ ET<\/span><em>NFL · Saved<\/em>/);
+  v.match.g.state='in';
+  v.match.g.statusText='Q3 5:00';
+  assert.match(shown(),/hubStatus clock/);
+  v.fixture.todayErrors.push('NFL');
+  assert.doesNotMatch(shown(),/hubStatus clock/);
+  assert.match(shown(),/Q3 5:00.*NFL · Saved/);
 });

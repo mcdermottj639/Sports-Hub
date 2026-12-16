@@ -194,7 +194,8 @@
   function filterCount(f) { const x = normFilter(f); return x.off.length + x.hide.length + (x.liveOnly ? 1 : 0); }
 
   // ----------------------------- DOM layer ---------------------------------
-  const state = { scores: [], picks: [], results: [], updates: [], news: [], cloudRows: [], run: null };
+  const state = { scores: null, picks: [], results: [], updates: [], news: [], cloudRows: [], run: null };
+  let initialFeedsSettled = false;
   let deps = {}, bar = null, track = null, pending = null, keysNow = '', itemsNow = [];
   let resumeTimer = null, cloudTimer = null, newsTimer = null, warmUntil = 0;
   const reduced = () => !!root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -208,9 +209,12 @@
     const items = compose(applyFilter(state, filter));
     if (items.length) return items;
     const anything = SECTIONS.some(([key]) => state[key]?.length);
-    return [{ k: 'empty', kind: 'update', html: anything && filterCount(filter)
-      ? 'Nothing matches your ticker filters — tap Ticker at the top to change them.'
-      : 'Loading scores, picks and headlines…' }];
+    const offline = root.navigator?.onLine === false;
+    const checking = !initialFeedsSettled || state.scores === null;
+    const html = anything && filterCount(filter) ? 'No matches · Check Ticker filters'
+      : offline ? 'Offline · No ticker updates'
+      : checking ? 'Checking the ticker…' : 'No ticker updates yet';
+    return [{ k: 'empty', kind: 'update', html }];
   }
   function build(items) {
     itemsNow = items;
@@ -359,6 +363,7 @@
     panel.querySelector(focusSel)?.focus({ preventScroll: true });
     paintButton();
     pending = null; build(currentItems());   // filters apply immediately, not at the end of the loop
+    root.HubToday?.schedule();   // the panel stops the click before it reaches Today
   }
   function initFilter() {
     filter = readFilter();
@@ -398,7 +403,7 @@
     paint();
     const cloud = () => loadCloud().catch(() => {});
     const news = () => loadNews().catch(() => {});
-    cloud(); news();
+    Promise.all([cloud(), news()]).then(() => { initialFeedsSettled = true; paint(); });
     cloudTimer = setInterval(cloud, CLOUD_MS);
     newsTimer = setInterval(news, NEWS_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { cloud(); news(); } });
@@ -407,7 +412,7 @@
   }
 
   root.SportsHubTicker = Object.freeze({
-    init, setScores,
+    init, setScores, getFilter: () => normFilter(filter),
     _pure: { applyFilter, normFilter, filterCount, buildPickItems, buildResultItems, recordSummary, buildUpdateItems, buildNewsItems, buildScoreItem, buildScoreItems, compose, currentVersion },
   });
 })(globalThis);

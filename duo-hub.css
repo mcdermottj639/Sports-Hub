@@ -178,6 +178,12 @@
 }
 @container duo-header (max-width:350px){:root[data-palette] .desk-shell .topbar #hub-date{display:none}}
 @container duo-header (max-width:290px){:root[data-palette] body.desk-shell .topbar .desk-wordmark>span:last-child{display:none}}
+/* Three scores across. Keep source and time visible even on the outer screen. */
+@container (max-width:620px){
+ .hub-view .hubStatus{height:29px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;row-gap:3px}
+ .hub-view .hubStatus.clock{grid-template-columns:auto minmax(0,1fr)}
+ .hub-view .hubStatus em{grid-column:1/-1;margin-left:0}
+}
 @container (max-width:389px){
  .hub-view .hubItem{gap:6px}.hub-view .hubItem .grow b{font-size:13px}.hub-view .hubItem .grow small{font-size:11px}.hub-view .hubItem>.chev{width:10px}.hub-view .hubValue,.hub-view .lineMove .hubValue b{font-size:12px}
  .hub-view .hubStatus{font-size:11px}.hub-view .hubRow{gap:3px;font-size:13px}
@@ -187,7 +193,8 @@
 }
 @container (max-width:349px){
  .hub-view .hubFlip{font-size:13px}
- .hub-view .hubAvatar{width:32px}.hub-view .hubItem>.chev,.hub-view .hubStatus em{display:none}.hub-view .hubTools button{font-size:11px}
+ .hub-view .hubStrip button{padding-inline:6px}
+ .hub-view .hubAvatar{width:32px}.hub-view .hubItem>.chev{display:none}.hub-view .hubTools button{font-size:11px}
  .hub-view .hubRow .crest{width:20px}.hub-view .hubClub .crest{width:34px}
  .hub-view .hubStory span{font-size:12px}
  .hub-view .hubClub strong{font-size:21px}
