@@ -16,17 +16,21 @@
 |---|---|---|---|---|---|
 | 2026-12-17 before | 05ce901 | none (Step 0 tool missing) | 626 of 2221 (28.2%) | 626 of 1451 (43.1%) | app CLV = NFL+CFB spread/total only |
 | 2026-12-17 after | 05ce901 | none | 1176 of 2221 (52.9%) | 1176 of 1451 (81.0%) | +NBA spread/total (kept) |
+| 2026-12-17 run 2 | 05ce901 | none (Step 0 tool missing) | 1176 of 2221 (unchanged) | 81.0% (unchanged) | held-out ML log loss NBA model .690 / market .656 / blend .657 (n=100); NFL .644 / .594 / .594 (n=28) |
 
 ## Best build so far
 - 2026-12-17: Performance → Closing line value covers NBA spreads/totals (CLV_SPORTS).
+- 2026-12-17 run 2: lab/calibration_contest.py — moneyline calibration bands + held-out model vs no-vig market vs blend (measurement only).
 
 ## Backlog (ranked)
 1. Moneyline CLV (no-vig implied prob, picked side, pick vs last pregame quote). Data supports it: NFL 139 of 150, CFB 125 of 227 valued. NBA only 15 of 393 because nba-v1 snapshots lack hML/aML — needs pick-time price from `price` column instead. lastPregameQuotes must also select moneyline + prices.
 2. CBB/MLB closing quotes: 0 rows in betting_quote_snapshots. Proposal in lab/proposals/cbb-mlb-closing-quotes.md — WAITING ON JACK.
-3. Calibration bands per sport + held-out contest: model vs model blended with no-vig line (log loss, Brier) on held-out split above.
-4. Show "edge" only for edge sizes that made money after the cut on held-out games.
+3. DONE (run 2) as a measurement: the no-vig market beats the model on held-out moneylines; the fitted blend weight on the model is 0.00 (NFL) / 0.05 (NBA), i.e. blending adds nothing. Re-run as held-out grows (CBB has 47 held-out priced but 0 fit-period games, so no blend weight yet; MLB 0 held-out; CFB 4).
+4. NEXT: edge gate — ROI by model-vs-market gap bucket on fit games, then check held-out (priority 3). Expect most buckets negative given item 3.
+5. Data-quality lead (unconfirmed): 3 same-day pairs of different NBA held-out games share an identical price and no-vig prob (-970/0.870272 on 12-17, -253 on 12-15, -569 on 12-03). Could be coincidence or a price fill reused across events. Check the pairs' snapshot quotes before trusting NBA prices.
 
-## Nights without a kept change: 0
+## Nights without a kept change: 0 (run 2 kept a measurement, no app change)
 
 ## Log (newest first)
+- 2026-12-17 run 2 (manual; main 05ce901, unchanged since run 1). Step 0: claude-artifacts db tool still unavailable (2 ToolSearch tries) → no score row. 493/493 tests before and after. Built lab/calibration_contest.py + lab/test_calibration_contest.py (results lab/results/2026-12-17-calibration.json). Held-out moneyline (lab measurement, not a bet): NBA model log loss .690 / Brier .244 vs market .656 / .232, blend .657 (n=100); NFL model .644 / .227 vs market .594 / .205 (n=28, thin). Fit-period blend weight on the model: NFL 0.00, NBA 0.05. Calibration bands (all games): NBA 65-70% band wins 54.7% (n=53), 70-80% wins 66.7% (n=99) → overconfident above 65%; NFL 55-60% wins 40.7% (n=27). Decision: KEPT as measurement only; do NOT ship a blend (the market alone wins). No UI change, so no browser run needed. Next test: edge gate (backlog 4).
 - 2026-12-17 (first run; main 05ce901). Step 0: claude-artifacts db tool not available (ToolSearch twice) → no score row copied. Branch lab/nightly did not exist → created from main. Baseline 492/492 tests. Measured CLV reach from Supabase (lab/clv_measure.py, results lab/results/2026-12-17-clv.json): last pregame quotes exist for NFL/CFB/NBA, none for CBB/MLB. CLV (lab measurement, n): NBA spread +0.32 pts avg (n=275, beat 130 / worse 79), NBA total +0.04 (n=275), NFL spread +0.15 (n=144), CFB spread +0.30 (n=174), NFL total -0.15 (n=143), CFB total -0.28 (n=165); moneyline no-vig: NFL +0.40 prob pts (n=139), CFB -0.29 (n=125). Change: extended app CLV to NBA → KEPT. 493/493 tests; duo-posture-browser pass; lab/clv-ui-check.cjs PASS at 320x690, 466x677, 960x676, 1280x800, 390x844 (0 page errors, no overflow). Next test: moneyline CLV (backlog 1).
