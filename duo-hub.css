@@ -32,7 +32,7 @@
 .hub-view .hubRow,.hubStatus{display:flex;align-items:center;gap:6px;text-align:left;white-space:nowrap}
 .hub-view .hubRow strong,.hubStatus em,.hubRow small{margin-left:auto}
 .hub-view .hubRow small{font-size:11px;max-width:42%;overflow:hidden;text-overflow:ellipsis}
-.hub-view .hubStatus{color:var(--muted);font-size:11px;font-weight:700;height:18px;margin-bottom:2px;gap:4px}
+.hub-view .hubStatus{color:var(--muted);font-size:11px;font-weight:700;line-height:1.2;min-height:18px;margin-bottom:2px;gap:4px;flex-wrap:wrap;white-space:normal;overflow-wrap:anywhere}
 .hub-view .hubStatus em{font-size:11px;font-weight:600;font-style:normal;color:var(--muted)}
 .hub-view .hubStatus.clock{color:#ca3343}
 [data-hub-theme="dark"] .hubStatus.clock{color:#ff97aa}
@@ -100,7 +100,7 @@
 .hub-view .hubWater{display:flex;position:absolute;inset:0;align-items:flex-start;padding-top:12px;justify-content:center;gap:12%;background:linear-gradient(135deg,#103373,#0b6781)}
 .hub-view .hubWater img{width:26%;height:60%;object-fit:contain;filter:drop-shadow(0 0 2px #fffa)}
 .hub-view .hubPhoto>img{position:absolute;inset:0}
-.hub-view .hubRow>span,.hub-view .hubStatus>span,.hub-view .hubWhen small,.hub-view .hubClub strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.hub-view .hubRow>span,.hub-view .hubWhen small,.hub-view .hubClub strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .hub-view .hubClub{min-width:0;max-width:35%}
 .hub-view .hubClub>span,.hub-view .hubWhen{min-width:0}
 .hub-view .hubWhen{max-width:33%;justify-content:center}
@@ -180,7 +180,7 @@
 @container duo-header (max-width:290px){:root[data-palette] body.desk-shell .topbar .desk-wordmark>span:last-child{display:none}}
 /* Three scores across. Keep source and time visible even on the outer screen. */
 @container (max-width:620px){
- .hub-view .hubStatus{height:29px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;row-gap:3px}
+ .hub-view .hubStatus{min-height:29px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;row-gap:3px}
  .hub-view .hubStatus.clock{grid-template-columns:auto minmax(0,1fr)}
  .hub-view .hubStatus em{grid-column:1/-1;margin-left:0}
 }

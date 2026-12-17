@@ -69,7 +69,7 @@
     }
     return {out,favorite,strip:f.hide?.includes?.('scores')?[]:strip};
   }
-  function savedScore(x){return x.asOf||x.savedScore||root.navigator?.onLine===false;}
+  function savedScore(x){return x.asOf||x.savedScore||x.g?.__stale||root.navigator?.onLine===false;}
   function ticker(slate){
     if(!slate.length)return '';
     return `<div class="hubStrip" role="group" aria-label="Scoreboard, swipe for more">${slate.map(x=>{
@@ -96,6 +96,7 @@
       }
     }
     if(g.state!=='pre')story=`${club(g.away)} ${g.away.score??'—'} – ${g.home.score??'—'} ${club(g.home)} · ${g.statusText||day(g.date)}`;
+    if(g.state!=='pre'&&savedScore(x))label+=' / SAVED';
     const image=eagles?'<img referrerpolicy="no-referrer" src="https://static.clubs.nfl.com/image/upload/t_editorial_landscape_3_4_desktop_2x/f_auto/eagles/eoxhwvou7ae8o9svib9a.jpg" alt="Saquon Barkley against the Colts" data-team-logo>':'';
     return `<section class="hubHero">${btn(`<span class="hubWater">${drawLogo(x.sport,g.away,112)}${drawLogo(x.sport,g.home,112)}</span>${image}<span class="hubKicker">${esc(label)}</span><span class="hubStory"><b>${esc(title)}</b><span>${esc(story)}</span></span>`,wide()&&key(x)===selected&&!showReplay?'report:'+key(x):'select:'+key(x),'hubPhoto')}${save(x)}</section>`;
   }
@@ -107,7 +108,7 @@
       return btn(`${drawLogo(s,t,56)}<span><strong>${esc(club(t))}</strong><small>${esc(rec||s.toUpperCase())}</small></span>`,'route:'+path,'hubClub',club(t)+' · Open '+path);
     };
     const pre=g.state==='pre';
-    return `<div class="hubTeams">${side('away')}${btn(`<small>${esc(pre?wd(g.date)+', '+day(g.date):g.statusText||'Final')}</small><strong>${esc(pre?when(g.date)+' ET':(g.away.score??'—')+' – '+(g.home.score??'—'))}</strong><small>${esc(x.asOf?'Saved '+day(x.asOf):String(g.tv||s).toUpperCase())}</small>`,'report:'+key(x),'hubWhen','Game report · '+matchup(x))}${side('home')}</div>`;
+    return `<div class="hubTeams">${side('away')}${btn(`<small>${esc(pre?wd(g.date)+', '+day(g.date):g.statusText||(g.state==='in'?'In progress':'Final'))}</small><strong>${esc(pre?when(g.date)+' ET':(g.away.score??'—')+' – '+(g.home.score??'—'))}</strong><small>${esc(x.asOf?'Saved '+day(x.asOf):savedScore(x)?'Saved score':String(g.tv||s).toUpperCase())}</small>`,'report:'+key(x),'hubWhen','Game report · '+matchup(x)+(savedScore(x)?' · Saved score':''))}${side('home')}</div>`;
   }
   function record(s,a){
     const all=(root.HubRanks?.games?.()||[]).filter(g=>g.s===s&&g.status==='Final'&&[g.away.abbr,g.home.abbr].includes(a));
@@ -240,7 +241,7 @@
     return `<div class="hubDetail">${teams(x)}<nav class="hubTabs" aria-label="Game view">${tabs.map(([v,l])=>btn(l,'tab:'+v,v===tab?'active':'')).join('')}</nav>
       <div class="hubBody">${inside}</div>
       <div class="hubCta">${save(x)}${ranks?btn('Matchup Lab','lab:'+key(x),'link'):''}${btn('Full report '+arrow,'report:'+key(x),'hubOpen')}</div>
-      <small>${x.asOf?'Schedule snapshot · '+esc(stamp(x.asOf)):data.agendaErrors.includes(x.sport.toUpperCase())?'Schedule refresh unavailable':'ESPN · Times Eastern'}${data.cloudFailed?' · Saved forecasts, refresh unavailable':''}</small>
+      <small>${x.asOf?'Schedule snapshot · '+esc(stamp(x.asOf)):savedScore(x)?'Saved score · Times Eastern':data.agendaErrors.includes(x.sport.toUpperCase())?'Schedule refresh unavailable':'ESPN · Times Eastern'}${data.cloudFailed?' · Saved forecasts, refresh unavailable':''}</small>
       </div>`;
   }
   function cleanup(){if(unmount)unmount();unmount=null;}

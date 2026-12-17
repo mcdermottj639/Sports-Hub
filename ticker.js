@@ -144,7 +144,7 @@
     const lead = (mine, other) => hasScore && mine > other ? ' class="tk-lead"' : '';
     const fav = h.isFav ? h.isFav(sport, g) : false;
     let status;
-    if (state === 'live' && saved) status = '<span class="tk-final">Saved</span>';
+    if (state === 'live' && saved) status = `<span class="tk-final">${g.statusText ? esc(g.statusText) + ' · ' : ''}Saved</span>`;
     else if (state === 'live') status = `<span class="tk-live"><i></i>${esc(g.statusText || 'LIVE')}</span>`;
     else if (state === 'final') status = '<span class="tk-final">FINAL</span>';
     else status = `<span class="tk-when">${esc(h.when ? h.when(g) : (g.statusText || ''))}</span>`;
@@ -161,8 +161,7 @@
     const rank = { live: 0, scheduled: 1, final: 2 };
     return (list || []).filter((x) => x?.g?.id).map(({ sport, g, savedScore }) => buildScoreItem(sport, g, h, savedScore))
       .sort((a, b) => rank[a.state] - rank[b.state] || (b.fav ? 1 : 0) - (a.fav ? 1 : 0)
-        || (Date.parse(a.g.date) || 0) - (Date.parse(b.g.date) || 0))
-      .slice(0, SCORE_CAP);
+        || (Date.parse(a.g.date) || 0) - (Date.parse(b.g.date) || 0));
   }
 
   // Sections in reading order. Empty sections are omitted; a ticker with
@@ -191,8 +190,11 @@
   }
   function applyFilter(byKey, f) {
     const flt = normFilter(f), off = new Set(flt.off), hide = new Set(flt.hide);
-    return SECTIONS.filter(([key]) => !hide.has(key)).map(([key, label, cls]) => [label, cls,
-      (byKey[key] || []).filter((it) => !(it.sport && off.has(it.sport)) && !(key === 'scores' && flt.liveOnly && (it.state !== 'live' || it.savedScore)))]);
+    return SECTIONS.filter(([key]) => !hide.has(key)).map(([key, label, cls]) => {
+      const visible = (byKey[key] || []).filter(it => !off.has(it.sport) &&
+        (key !== 'scores' || !flt.liveOnly || (it.state === 'live' && !it.savedScore)));
+      return [label, cls, key === 'scores' ? visible.slice(0, SCORE_CAP) : visible];
+    });
   }
   function filterCount(f) { const x = normFilter(f); return x.off.length + x.hide.length + (x.liveOnly ? 1 : 0); }
 

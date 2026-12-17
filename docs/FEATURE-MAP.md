@@ -6,7 +6,7 @@ The 175 IDs follow the v394 capability inventory in order. This is a structural 
 
 | Open | What to inspect | Implementation |
 | --- | --- | --- |
-| Today · `#/today` | `#hub-today` score strip follows the ticker filters. Saved games keep a visible label. The cover and Your board follow. All games jumps to the original agenda. Header theme choice persists. | `duo-hub.js`, `duo-hub.css` |
+| Today · `#/today` | `#hub-today` score strip follows the ticker filters. Saved scores keep the last clock and a label in the strip, agenda, seated preview and detail. The cover and Your board follow. All games jumps to the original agenda. Header theme choice persists. | `duo-hub.js`, `duo-hub.css` |
 | Today › game | Compact sheet or Book detail pane. Overview and Market, plus NFL and NBA Team stats and Last five. Full report opens Matchup Lab for dated schedule snapshots. | `duo-hub.js`, `duo-ranks.js` |
 | Today › Your board › replay | Historical football play controls, field and win probability | `duo-replay.js` |
 | Models or Today › Your board | Market map compares pregame prices and forecasts. Return matrix opens game days, tickets and benchmarks. | `duo-models.js` |
@@ -50,7 +50,7 @@ The tables point to the original implementation where a new view adds a second e
 
 | ID | Capability | Where to check in v396 | Source |
 | --- | --- | --- | --- |
-| 017 | Ticker | Score rail › pause, open, filter by league or content, live only, reset | `ticker.js` |
+| 017 | Ticker | Score rail › pause, open, filter by league or content, live only, reset. Score filters apply before the 40-game cap | `ticker.js` |
 | 018 | Live scores | Score rail › visible live updates, reconnect and resume | `app.js` |
 | 019 | Headlines | More › News & scores › headline › summary and source | `app.js` |
 | 020 | My teams | News & scores › My Teams › game report | `app.js` |

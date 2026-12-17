@@ -117,3 +117,21 @@ test('v340 ticker headline excludes totals and shows them on their own line', ()
   assert.match(upd[0].html, /1-0<\/b> winner \+ spread/);
   assert.match(upd[1].html, /TOTALS.*0-2/);
 });
+
+test('saved scores retain the last escaped clock without a live indicator', () => {
+  const g = { id:'1', state:'in', statusText:'Q3 4:12 <last>' };
+  const [item] = T.buildScoreItems([{ sport:'nfl', g, savedScore:true }]);
+  assert.match(item.html, /Q3 4:12 &lt;last&gt; · Saved/);
+  assert.doesNotMatch(item.html, /tk-live|<last>/);
+});
+
+test('the first 40 saved games cannot hide the only live or enabled league match', () => {
+  const scores = T.buildScoreItems(Array.from({length:41}, (_, i) => ({
+    sport:i < 40 ? 'nba' : 'nfl', savedScore:i < 40, g:{ id:String(i + 1), state:'in' },
+  })));
+  const visible = filter => T.applyFilter({ scores }, filter)[0][2].map(x => x.id);
+  assert.equal(visible({}).length, 40);
+  assert.deepEqual(visible({ liveOnly:true }), ['41']);
+  assert.deepEqual(visible({ off:['nba'] }), ['41']);
+  assert.deepEqual(visible({ liveOnly:true, off:['nfl'] }), []);
+});

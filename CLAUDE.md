@@ -762,8 +762,13 @@ On compact screens, the league and Saved label sit below the start time
 or score status. Scheduled starts include ET. Both score strips mark cached
 or retained games as Saved and exclude them from Live scores only. A current
 daily game stays live if only the weekly feed fails. The ticker distinguishes
-its initial check from empty, filtered and offline states. The full agenda,
-refresh intervals, saved forecasts and widget publisher are unchanged.
+its initial check from empty, filtered and offline states. League and Live
+filters run before the 40-score cap. A refresh resolves one score per league
+and game ID. A final beats an in-progress result. Within a phase the sports
+day wins, then the device calendar day, then the weekly feed. Both days are
+checked when they differ. The agenda, seated preview and Today detail carry
+the same Saved state and last clock until a matching response arrives.
+The refresh interval, saved forecasts and widget publisher are unchanged.
 
 ### v395 — Today, Book matchup comparisons and model and fantasy detail
 

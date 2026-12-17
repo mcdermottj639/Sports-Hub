@@ -19,6 +19,7 @@ const slate={week:{number:11},season:{type:2,year:2026},events:[
   ev('9004','pre','Sun 4:25 PM',now+90000000,team('KC','Chiefs'),team('LV','Raiders'),'0','0'),
 ]};
 const poses={
+  desktop:{width:1440,height:900,timezoneId:'America/New_York'},
   seatedLate:{width:676,height:900},
   seated:{width:676,height:900,feature:{orientation:'horizontal',offset:450,maskLength:0}},
   seatedWide:{width:960,height:676,feature:{orientation:'horizontal',offset:338,maskLength:0}},
@@ -52,7 +53,7 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
   const failures=[];
   const open=async(name,hash='',noJsSegments=false)=>{
     const P=poses[name],mobile=P.width<761;
-    const context=await browser.newContext({viewport:{width:P.width,height:P.height},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'});
+    const context=await browser.newContext({viewport:{width:P.width,height:P.height},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block',timezoneId:P.timezoneId});
     const page=await context.newPage(),errors=[];page.setDefaultTimeout(6000);page.setDefaultNavigationTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
     if(manualMode && P.feature && P.feature.orientation==='horizontal') await page.addInitScript(()=>localStorage.setItem('sportshub:duo-mode','on'));
     if(P.outer) await page.addInitScript(()=>{
@@ -94,6 +95,71 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
   const check=async(label,fn)=>{try{await fn();console.log('ok  ',label);}catch(e){failures.push(label);console.log('FAIL',label,'—',e.message);}};
   const noOverflow=async page=>{const o=await page.evaluate(()=>({s:document.documentElement.scrollWidth,w:innerWidth}));assert.ok(o.s<=o.w,`scrollWidth ${o.s} > ${o.w}`);};
   try{
+    const nflFeed='**/football/nfl/scoreboard*';
+    await check('desktop: overnight reconnect refreshes both days and reconciles conflicting scores',async()=>{
+      const {page,context,errors}=await open('desktop');
+      try{
+        await page.clock.setFixedTime(new Date('2026-12-16T06:30:00Z')); // 1:30 a.m. Eastern
+        const dates=new Set();
+        const strip='.hubStrip [data-hub="select:nfl:9002"]';
+        const agenda='#desk-agenda [data-desk-game="nfl:9002"]';
+        const ticker='#ticker [data-k="s:nfl:9002"]';
+        await context.setOffline(true);
+        await page.locator(strip+' .clock').waitFor({state:'detached'});
+        await page.route(nflFeed,async route=>{
+          const day=new URL(route.request().url()).searchParams.get('dates');
+          dates.add(day);
+          const body=JSON.parse(JSON.stringify(slate));
+          if(day==='20261215'){
+            body.events[1].competitions[0].competitors[0].score='27';
+            body.events[1].status.type={state:'post',completed:true,shortDetail:'Final'};
+          }else if(day==='20261216'){
+            body.events=[body.events[2]];
+            body.events[0].status.type={state:'in',shortDetail:'1st 8:45'};
+          }else await new Promise(resolve=>setTimeout(resolve,140)); // late weekly: 13–10
+          return route.fulfill({json:body});
+        });
+        await context.setOffline(false);
+        await page.locator('.hubStrip [data-hub="select:nfl:9003"] .clock').waitFor();
+        await page.waitForFunction(()=>document.querySelector('#ticker [data-k="s:nfl:9002"]')?.textContent.includes('27'));
+        assert.deepEqual(dates,new Set(['20261215','20261216',null]));
+        for(const selector of [strip,agenda,ticker]){
+          const score=await page.locator(selector).first().textContent();
+          assert.match(score,/final/i);assert.match(score,/27/);assert.match(score,/10/);
+          assert.doesNotMatch(score,/2nd 4:12|Saved/);
+        }
+        assert.deepEqual(errors,[]);
+      }finally{await context.close();}
+    });
+    await check('seated: feature keeps the same saved clock after disconnect, failure and reload',async()=>{
+      const {page,context,errors}=await open('seated');
+      try{
+        const verify=async live=>{
+          for(const prefix of ['#duo-feature','#desk-agenda']){
+            const row=page.locator(prefix+' [data-desk-game="nfl:9002"]');
+            await row.locator(live?'.desk-live':'.desk-saved-progress').waitFor();
+            const status=await row.locator('.desk-game-meta').innerText();
+            assert.match(status,/4:12/);
+            assert.equal(/Saved/.test(status),!live);
+            assert.equal(await row.locator('.desk-live').count(),Number(live));
+          }
+        };
+        await verify(true);
+        await context.setOffline(true);await verify(false);
+        await page.route(nflFeed,r=>r.fulfill({status:503,body:'{}'}));
+        await context.setOffline(false);
+        await page.waitForFunction(()=>!liveScorePending);
+        await verify(false);
+        await page.reload({waitUntil:'load'});
+        await page.fold();
+        await page.waitForFunction(()=>!liveScorePending);
+        await verify(false);
+        await page.unroute(nflFeed);
+        await page.evaluate(()=>refreshLiveScores());
+        await verify(true);
+        assert.deepEqual(errors,[]);
+      }finally{await context.close();}
+    });
     // Seated: featured game above the fold, list + dock below.
     {const {page,context,errors}=await open('seated');
       await check('seated: pose detected from two stacked segments',async()=>{
@@ -396,6 +462,8 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
           await page.locator(next).waitFor();
           assert.match(await page.locator(next+' .hubStatus').innerText(),/ET\s+NFL/);
           await page.click('#ticker-filter');
+          const close=await page.locator('[data-tkf-close]').boundingBox();
+          assert.ok(close.width>=44 && close.height>=44);
           await page.click('[data-tkf-live]');
           await page.locator(next).waitFor({state:'detached'});
           assert.ok(await page.locator(live).isVisible());
@@ -432,7 +500,17 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
           await page.reload({waitUntil:'load'});
           await page.locator('#ticker .tk-score').first().waitFor();
           assert.match(await page.locator(live).innerText(),/NFL · Saved/);
-          assert.match(await page.locator('#ticker').innerText(),/Saved/);
+          assert.match(await page.locator('#ticker').innerText(),/4:12 · Saved/i);
+          const zoom=await page.addStyleTag({content:'.hubStatus,.hubStatus em{font-size:22px!important}'});
+          const fits=await page.locator(live).evaluate(el=>el.scrollHeight<=el.clientHeight+1 &&
+            el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().bottom<=el.nextElementSibling.getBoundingClientRect().top);
+          assert.ok(fits,'large text must clear the first team row');
+          await noOverflow(page);
+          await zoom.evaluate(el=>el.remove());
+          await page.locator('.hubStrip [data-hub="select:nfl:9002"]').click();
+          assert.match(await page.locator('#hub-sheet .hubWhen').innerText(),/Saved score/i);
+          assert.match(await page.locator('#hub-sheet .hubDetail>small').innerText(),/Saved score/i);
+          await page.keyboard.press('Escape');
           assert.equal(await page.locator('#ticker .tk-live, .hubStrip .clock').count(),0);
           await page.click('#ticker-filter');
           await page.click('[data-tkf-live]');
@@ -450,6 +528,24 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
           await context.setOffline(false);
         });
       }
+      if(name==='outerTiny')await check('320px: the active filter works when storage is blocked',async()=>{
+        await page.evaluate(()=>{
+          const set=Storage.prototype.setItem;
+          Storage.prototype.setItem=function(k,v){
+            if(k==='sportshub:ticker:filter:v1')throw new DOMException('Blocked','SecurityError');
+            return set.call(this,k,v);
+          };
+        });
+        await page.click('#ticker-filter');
+        if(await page.locator('[data-tkf-reset]').count())await page.click('[data-tkf-reset]');
+        await page.locator('.hubStrip').waitFor();
+        await page.click('[data-tkf-sport="nfl"]');
+        await page.locator('.hubStrip [data-hub="select:nfl:9002"]').waitFor({state:'detached'});
+        assert.equal(await page.locator('#ticker [data-k="s:nfl:9002"]').count(),0);
+        await page.click('[data-tkf-reset]');
+        await page.keyboard.press('Escape');
+        await page.locator('.hubStrip [data-hub="select:nfl:9002"]').waitFor();
+      });
       if(name==='outerTall'){
         await check('phone: compact layout survives toolbar-height changes above and below 720px',async()=>{
           for(const height of [719,721,844,677]){

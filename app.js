@@ -1623,8 +1623,10 @@ let liveFavSports = new Set();
 // ticker (SportsHubTicker.setScores) and the live pips on the tabs. League /
 // item filtering now lives in the ticker's own filter panel (ticker.js).
 // The name stays because refreshLiveScores and the boot path call it.
-const RAIL_SPORT_CAP = 30;   // a college Saturday can't fan out unbounded
-async function renderLiveRail(freshDaily) {
+// A single completed refresh drives the rail and the agenda. Keep the last
+// result across route repaints, including an empty result after a failed tick.
+let liveScoreRows = null, liveScoreDay = '';
+async function renderLiveRail() {
   const sports = sortedSports({ teamOnly: true });
   // getGames goes through fetchJSON's URL cache, so this shares the slate the
   // Home tab and the Board just pulled rather than doubling the traffic.
@@ -1634,8 +1636,12 @@ async function renderLiveRail(freshDaily) {
   res.forEach((r, i) => {
     if (r.status !== 'fulfilled' || !r.value.length) return;
     const sp = sports[i];
-    r.value.slice(0, RAIL_SPORT_CAP).forEach((g) => {
-      const savedScore = !!g.__stale || !!(freshDaily && !freshDaily.has(sp));
+    // The ticker caps the *filtered* list. A cached first page must not
+    // prevent a real live score later in this league from reaching the filter.
+    r.value.forEach((game) => {
+      const match = liveScoreRows?.get(sp + ':' + game.id);
+      const g = match?.g || game;
+      const savedScore = navigator.onLine === false || (match ? match.savedScore : !!game.__stale || liveScoreRows !== null);
       if (!savedScore && gameState(g) === 'live') {
         liveSports.add(sp);
         if (isFav(sp, g)) favLive.add(sp);
@@ -1702,34 +1708,69 @@ function bindLiveScore(card, sport, g) {
     });
   };
 }
-let liveScorePending = false;
+// A weekly scoreboard can lag the daily one (or vice versa). Resolve by
+// game, never by which request finishes last. At the same phase prefer the
+// sports day, then the device calendar day, then the weekly feed.
+function resolveScoreRows(slates, sportsDay) {
+  const rows = new Map();
+  const phase = { post: 2, in: 1, pre: 0 };
+  for (const { sport, priority, games } of slates) {
+    for (const g of games) {
+      if (g.id == null) continue;
+      const key = sport + ':' + g.id;
+      const rank = (phase[g.state] || 0) * 3 + priority;
+      if (!rows.has(key) || rank > rows.get(key).rank) rows.set(key, { sport, g, rank, savedScore: false });
+    }
+  }
+  // A later outage must not undo a final. Keep it as Saved until a
+  // matching final (including any correction) arrives or the day rolls over.
+  if (liveScoreDay === sportsDay && liveScoreRows) {
+    for (const [key, last] of liveScoreRows) {
+      if (last.g.state === 'post' && rows.get(key)?.g.state !== 'post') rows.set(key, { ...last, savedScore: true });
+    }
+  }
+  return rows;
+}
+
+let liveScorePending = false, scoreConnection = 0;
 async function refreshLiveScores() {
   if (document.hidden || navigator.onLine === false || liveScorePending) return;
   liveScorePending = true;
+  const connection = scoreConnection;
   try {
-    const sports = new Set([...sortedSports({ teamOnly: true }), 'nfl', 'cfb', 'mlb', 'nba']);
-    const updates = [], freshDaily = new Set();
+    const sports = new Set([...sortedSports({ teamOnly: true }), 'nfl', 'cfb', 'mlb', 'nba', 'cbb']);
+    const sportsDay = ymd(sportsDate()), calendarDay = ymd(new Date());
+    const slates = [];
     await Promise.allSettled([...sports].map(async sport => {
       const cfg = LEAGUES[sport];
-      const queries = [ymd(sportsDate()), ...(WEEK_SPORTS.has(sport) ? [null] : [])];
-      await Promise.allSettled(queries.map(async date => {
+      // The agenda also shows the device's calendar day. At 1 a.m. ET it
+      // differs from the sports day, which rolls over at 4 a.m. ET.
+      const queries = new Set([sportsDay, calendarDay]);
+      if (WEEK_SPORTS.has(sport)) queries.add(null);
+      await Promise.allSettled([...queries].map(async date => {
         const parts = [cfg.sbQuery, date ? `dates=${date}` : ''].filter(Boolean);
         const url = `${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`;
         // Wait for the network; disk stale-while-revalidate would paint the old score.
         const json = await fetchLive(url, LIVE_RAIL_MS);
-        if (date) freshDaily.add(sport);
-        updates.push(...(json.events || []).map(ev => ({ sport, g: normEvent(ev) })));
+        slates.push({ sport, priority: date === sportsDay ? 2 : date ? 1 : 0, games: (json.events || []).map(normEvent) });
       }));
     }));
-    if (document.hidden) return;
-    const byId = new Map(updates.map(x => [`${x.sport}:${x.g.id}`, x.g]));
+    if (document.hidden || navigator.onLine === false || connection !== scoreConnection) return;
+    liveScoreRows = resolveScoreRows(slates, sportsDay);
+    liveScoreDay = sportsDay;
+    const updates = Array.from(liveScoreRows.values());
     document.querySelectorAll('[data-live-sport][data-live-id]').forEach(card => {
-      const g = byId.get(`${card.dataset.liveSport}:${card.dataset.liveId}`);
-      if (g) card._updateLiveScore?.(g);
+      const row = liveScoreRows.get(`${card.dataset.liveSport}:${card.dataset.liveId}`);
+      if (row) card._updateLiveScore?.(row.g);
     });
     window.dispatchEvent(new CustomEvent('sportshub:live-scores', { detail: updates }));
-    await Promise.allSettled([renderLiveRail(freshDaily), refreshOpenGameDetail(updates)]);
-  } finally { liveScorePending = false; }
+    await Promise.allSettled([renderLiveRail(), refreshOpenGameDetail(updates)]);
+  } finally {
+    liveScorePending = false;
+    // An online event can race an old, still pending poll. Do not let that
+    // pre-disconnect response promote a saved score back to live.
+    if (connection !== scoreConnection && navigator.onLine !== false) refreshLiveScores().catch(() => {});
+  }
 }
 function startLiveRail() {
   const run = () => refreshLiveScores().catch(() => {});
@@ -1737,6 +1778,12 @@ function startLiveRail() {
   if (liveRailTimer) clearInterval(liveRailTimer);
   liveRailTimer = setInterval(run, LIVE_RAIL_MS);
   document.addEventListener('visibilitychange', run);
+  window.addEventListener('offline', () => {
+    scoreConnection++;
+    for (const row of liveScoreRows?.values() || []) row.savedScore = true;
+    liveFavSports = new Set();
+    paintLivePips(new Set());
+  });
   window.addEventListener('online', run);
 }
 

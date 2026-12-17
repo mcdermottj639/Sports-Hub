@@ -348,6 +348,8 @@
       for (var i = 0; i < list.length; i++) if (keyOf(list[i]) === picked) return list[i];
     }
     for (var j = 0; j < list.length; j++) if (list[j].querySelector('.desk-live')) return list[j];
+    // Preserve the featured matchup on disconnect without a live indicator.
+    for (var s = 0; s < list.length; s++) if (list[s].querySelector('.desk-saved-progress')) return list[s];
     for (var k = 0; k < list.length; k++) if (!list[k].querySelector('.desk-match-team > strong')) return list[k];
     return list[0] || null;
   }
