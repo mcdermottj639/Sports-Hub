@@ -113,3 +113,30 @@
   .hub-ranks .hr-compact {grid-template-columns:1fr}
   .hub-ranks .hr-compact .hr-radar {max-height:156px}
 }
+
+/* v397. The overview compares league positions on one scale. The complete
+   radar remains available inline and in Team stats, including partial states. */
+.hub-ranks .hr-compact {grid-template-columns:1fr;gap:8px}
+.hub-ranks .hr-compact .hr-chart {order:2}
+.hub-ranks .hr-compact button[data-hr-stat],.hub-ranks .hr-compact .hr-head {
+  grid-template-columns:minmax(74px,23%) minmax(24px,1fr) minmax(40px,12%) minmax(40px,12%);gap:9px;min-height:44px
+}
+.hub-ranks .hr-compact .hr-head {min-height:26px}
+.hr-head .hr-ends {display:flex;justify-content:space-between;font-size:11px;color:var(--hub-muted)}
+.hr-ends em {font-style:normal}
+.hr-rail {position:relative;border-radius:3px;height:4px;background:var(--hub-line)}
+.hr-rail i {position:absolute;left:min(var(--away),var(--home));right:calc(100% - max(var(--away),var(--home)));height:100%;background:color-mix(in srgb,var(--hub-accent) 38%,var(--hub-line))}
+.hr-rail:before,.hr-rail:after {content:"";position:absolute;z-index:1;left:var(--away);top:50%;width:11px;height:11px;transform:translate(-50%,-50%);border:2px solid var(--hub-paper);background:var(--hub-violet);border-radius:50%}
+.hr-rail:after {left:var(--home);background:var(--hub-good)}
+.hub-ranks .hr-side-1 {color:var(--hub-good)}
+.hub-ranks .hr-tip {gap:8px;flex-wrap:wrap;padding-block:10px;line-height:1.5}
+.hub-ranks .hr-compact .hr-radar {max-height:185px}
+@container (min-width:530px) {
+ .hub-ranks .hr-compact {grid-template-columns:minmax(0,1fr) 32%;gap:14px}
+ .hub-ranks .hr-compact button[data-hr-stat],.hub-ranks .hr-compact .hr-head {gap:14px;padding:0 10px;font-size:15px}
+ .hub-ranks .hr-compact button[data-hr-stat]>span,.hub-ranks .hr-head span,.hub-ranks .hr-tip,.hub-ranks .hr-source {font-size:14px}
+ .hub-ranks .hr-top strong {font-size:22px}
+ .hub-ranks.hr-full .hr-rows button,.hub-ranks.hr-full .hr-rows b {font-size:16px}
+ .hub-ranks .hr-box>div,.hub-ranks .hr-form summary {font-size:15px}
+}
+

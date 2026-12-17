@@ -55,6 +55,8 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
     const P=poses[name],mobile=P.width<761;
     const context=await browser.newContext({viewport:{width:P.width,height:P.height},isMobile:mobile,hasTouch:mobile,serviceWorkers:'block',timezoneId:P.timezoneId});
     const page=await context.newPage(),errors=[];page.setDefaultTimeout(6000);page.setDefaultNavigationTimeout(12000);page.on('pageerror',e=>errors.push(e.message));
+    // Sensor fixtures opt into Automatic. The default Full view has separate cases.
+    if(!manualMode && (P.feature || name==='seatedLate')) await page.addInitScript(()=>{if(!localStorage.getItem('sportshub:duo-mode'))localStorage.setItem('sportshub:duo-mode','auto')});
     if(manualMode && P.feature && P.feature.orientation==='horizontal') await page.addInitScript(()=>localStorage.setItem('sportshub:duo-mode','on'));
     if(P.outer) await page.addInitScript(()=>{
       if(!localStorage.getItem('sportshub:duo-mode'))localStorage.setItem('sportshub:duo-mode','off');
@@ -593,7 +595,7 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
         assert.equal(s.pose,undefined);assert.equal(s.pressed,'false');assert.match(s.text,/Book/);
         await page.locator('#duo-toggle').click();
         s=await state();
-        assert.equal(s.pose,'book');assert.equal(s.pressed,'true');assert.match(s.text,/Single page/);
+        assert.equal(s.pose,'book');assert.equal(s.pressed,'true');assert.match(s.text,/Full/);
         assert.ok(s.agenda.right<=463);assert.ok(s.stats.left>=487);
         await noOverflow(page);
         await page.reload({waitUntil:'load'});
@@ -619,12 +621,12 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
         stats:document.querySelector('.desk-stats').getBoundingClientRect().toJSON(),
         sw:document.documentElement.scrollWidth,w:innerWidth,mode:localStorage.getItem('sportshub:duo-mode')}));
       await check(`${name}: no fold reported, 📖 Book button visible, single page`,async()=>{
-        const s=await geo();assert.equal(s.pose,undefined);assert.equal(s.visible,true);assert.match(s.text,/📖 Book/);
+        const s=await geo();assert.equal(s.pose,undefined);assert.equal(s.visible,true);assert.match(s.text,/Book/);
       });
       await check(`${name}: Book via button splits at the middle, both halves usable, no overflow`,async()=>{
         await page.locator('#duo-toggle').click();
         const s=await geo();
-        assert.equal(s.pose,'book');assert.equal(s.mode,'book');assert.match(s.text,/✕ Single page/);
+        assert.equal(s.pose,'book');assert.equal(s.mode,'book');assert.match(s.text,/Full/);
         assert.equal(s.left,Math.round(half-12)+'px');assert.equal(s.right,Math.round(half+12)+'px');
         assert.ok(s.agenda.right<=half-12+1,`left page ends ${s.agenda.right}`);
         assert.ok(s.stats.left>=half+12-1,`right page starts ${s.stats.left}`);
@@ -687,10 +689,10 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
           assert.equal(r.panel,panel);assert.equal(r.hash,'#/models/all/picks');assert.equal(r.pose,undefined);
           await page.evaluate(()=>{location.hash='#/today';});await page.waitForTimeout(600);
         });
-        await check('bigWide: Settings (More) offers Automatic / Book / Top · bottom / Off and applies them',async()=>{
+        await check('bigWide: Settings (More) offers Full / Book / Top · bottom / Automatic and applies them',async()=>{
           await page.evaluate(()=>{location.hash='#/more';});await page.waitForTimeout(800);
           const labels=await page.locator('#duo-mode-choices [data-duo-mode]').allTextContents();
-          assert.deepEqual(labels,['Automatic','Book','Top · bottom','Off']);
+          assert.deepEqual(labels,['Full','Book','Top · bottom','Automatic']);
           await page.locator('#duo-mode-choices [data-duo-mode="book"]').click();
           let s=await page.evaluate(()=>({pose:document.documentElement.dataset.duoPose,
             pressed:document.querySelector('#duo-mode-choices [data-duo-mode="book"]').getAttribute('aria-pressed'),diag:document.getElementById('duo-fold-diag').textContent}));
@@ -830,6 +832,21 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
     // Flat screens: nothing from v372 applies.
     for(const name of ['folded','open','phone']){
       const {page,context,errors}=await open(name);
+      if(name==='open')await check('Full view gives the selected game a continuous canvas',async()=>{
+        const geo=await page.evaluate(()=>{
+          const rect=q=>document.querySelector(q).getBoundingClientRect().toJSON();
+          return {desk:rect('#hub-today'),detail:rect('#hub-detail'),strip:rect('.hubStrip'),board:rect('.hubBoard')};
+        });
+        assert.ok(geo.detail.width>geo.desk.width*.95,'no automatic 50/50 grid');
+        assert.ok(geo.strip.bottom<=geo.detail.top && geo.detail.bottom<=geo.board.top);
+        await page.locator('#hub-detail [data-hub="tab:ranks"]').click();
+        assert.equal(await page.locator('#hub-detail .hubTabs .active').textContent(),'Team stats');
+        await page.locator('#duo-toggle').click();
+        await page.waitForFunction(()=>document.documentElement.dataset.duoPose==='book');
+        await page.locator('#duo-toggle').click();
+        await page.waitForFunction(()=>!document.documentElement.dataset.duoPose);
+        assert.equal(await page.locator('#hub-detail .hubTabs .active').textContent(),'Team stats');
+      });
       await check(`${name}: no pose, no featured pane`,async()=>{
         const s=await page.evaluate(()=>({pose:document.documentElement.dataset.duoPose,pane:document.getElementById('duo-feature'),pt:getComputedStyle(document.body).paddingTop}));
         assert.equal(s.pose,undefined);assert.ok(!s.pane||s.pane.hidden);

@@ -95,16 +95,29 @@
     const [a,b] = teams.map(t=>t.stats[i]);
     const summary = teams.map(t=>`${t.abbr} ${fmt(t.stats[i])}, ${t.stats[i].rank}`).join(', ');
     const side = (q,j) => `<span class="hr-side-${j}"><b>${esc(fmt(q))}</b><small>${esc(q.rank)}</small></span>`;
+    // Exact rank and normalized plot share the same source. Omit the plot when a rank is missing.
+    const field = snapshot.leagues[s].teams.length;
+    const positions = [a,b].map(q => {
+      const rank = Number.parseInt(q.rank,10);
+      return field > 1 && rank >= 1 && rank <= field ? 100*(field-rank)/(field-1) : null;
+    });
+    const scale = positions.includes(null) ? '' :
+      `<i class="hr-rail" aria-hidden="true" style="--away:${positions[0]}%;--home:${positions[1]}%"><i></i></i>`;
     const bar = (q,j) => `<i class="hr-side-${j}" style="width:${(core.number(q.percent) || 0)/2}%"></i>`;
     return `<button type="button" data-hr-stat="${i}" aria-pressed="${i===selected}" aria-label="${esc(label+' · '+summary)}">
       ${full ? `${side(a,0)}<span>${label}<span class="hr-bars">${bar(a,0)}${bar(b,1)}</span></span>${side(b,1)}` :
-        `<span>${label}</span><b>${esc(a.rank)}</b><b>${esc(b.rank)}</b>`}
+        `<span>${label}</span>${scale || '<i aria-hidden="true"></i>'}<b>${esc(a.rank)}</b><b>${esc(b.rank)}</b>`}
     </button>`;
   }
 
   function readout(s, teams, i, full) {
     const values = teams.map(t=>esc(t.abbr)+' '+esc(fmt(t.stats[i]))).join(' vs ');
-    if (!full) return `<span><b>${config[s].names[i]}</b> · ${values}</span> ${source()}`;
+    if (!full) {
+      const [a,b]=teams.map(t=>Number.parseInt(t.stats[i].rank,10));
+      const gap=Math.abs(a-b);
+      const lead=Number.isFinite(gap) ? (gap===0 ? 'Tied' : esc(teams[a<b?0:1].abbr)+' ranks '+gap+' place'+(gap===1?'':'s')+' higher') : '';
+      return `<span><b>${config[s].names[i]}</b> · ${values}${lead?' · '+lead:''}</span> ${source()}`;
+    }
     const rows = snapshot.leagues[s].teams.map(t=>t.stats.find(q=>q.label===config[s].labels[i]))
       .map(q=>core.number(q?.value)).filter(n=>n!==null).sort((x,y)=>x-y);
     const mid = rows.length / 2;
@@ -130,7 +143,7 @@
     if (!full) return `<div class="hr-top"><strong>Team strength</strong><button type="button" data-hr-expand>All ranks <span aria-hidden="true">›</span></button></div>
       <div class="hr-compact">
         <button type="button" class="hr-chart" data-hr-expand aria-label="Explore all ${s.toUpperCase()} team ranks">${chart}</button>
-        <div><div class="hr-head"><span>${s.toUpperCase()} ranks</span><b class="hr-side-0">${a}</b><b class="hr-side-1">${b}</b></div>${rows}</div>
+        <div><div class="hr-head"><span>${s.toUpperCase()} ranks</span><i class="hr-ends" aria-hidden="true"><em>Last</em><em>1st</em></i><b class="hr-side-0">${a}</b><b class="hr-side-1">${b}</b></div>${rows}</div>
       </div>${tip}`;
     return `<div class="hr-top"><strong>Season comparison</strong>${source()}</div>
       <div class="hr-legend"><b class="hr-side-0">${a}</b><span>Outer edge is strongest</span><b class="hr-side-1">${b}</b></div>

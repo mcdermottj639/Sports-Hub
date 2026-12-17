@@ -48,13 +48,14 @@
   // Legacy values from v380–v390: 'on' (mid-fold split) -> seated, 'off' -> off.
   // ?duo=book|seated|off|auto overrides and is remembered, like CFP.
   var MODES = { auto: 1, book: 1, seated: 1, off: 1 };
-  var mode = 'auto';
+  // Full uses the existing off value, preserving explicit sensor and split choices.
+  var mode = 'off';
   function readMode(v) { return v === 'on' ? 'seated' : (MODES[v] ? v : ''); }
   try {
     var q = typeof location !== 'undefined' && location.search ?
-      (location.search.match(/[?&]duo=(book|seated|off|auto)\b/) || [])[1] : '';
-    if (q) localStorage.setItem(MODE_KEY, q);
-    mode = readMode(localStorage.getItem(MODE_KEY)) || 'auto';
+      (location.search.match(/[?&]duo=(book|seated|off|full|auto)\b/) || [])[1] : '';
+    if (q) { mode = q === 'full' ? 'off' : q; localStorage.setItem(MODE_KEY, mode); }
+    mode = readMode(localStorage.getItem(MODE_KEY)) || 'off';
   } catch (_) { /* The button still works when device storage is unavailable. */ }
   function setMode(m) {
     if (!MODES[m]) return;
@@ -218,21 +219,21 @@
       host.parentNode.appendChild(el);
     }
     el.title = txt;
-    var label = ' · ' + (name === 'book' ? 'Book' : name === 'seated' ? 'Top·bottom' : 'Single page');
+    var label = ' · ' + (name === 'book' ? 'Book' : name === 'seated' ? 'Top·bottom' : 'Full · Single page');
     if (el.textContent !== label) el.textContent = label;
   }
-  // v391: the visible button (big inner screen only, see duo.css) reads
-  // "📖 Book" in landscape, "⬒ Split" in portrait, "✕ Single page" while split.
+  // v397: the visible button (big inner screen only, see duo.css) reads
+  // Book in landscape, Split in portrait, Full while split.
   function syncButton(name) {
     var button = document.getElementById('duo-toggle');
     if (!button) return;
     var wide = window.innerWidth > window.innerHeight;
-    var text = name ? '✕ Single page' : (wide ? '📖 Book' : '⬒ Split');
+    var text = name ? 'Full' : (wide ? 'Book' : 'Split');
     var label = button.querySelector ? button.querySelector('span') : null;
     if (label) { if (label.textContent !== text) label.textContent = text; }
     else button.textContent = text;
     button.setAttribute('aria-pressed', String(!!name));
-    button.setAttribute('aria-label', name ? 'Single page: undo the fold split' :
+    button.setAttribute('aria-label', name ? 'Full view: undo the fold split' :
       (wide ? 'Book: split into two pages at the fold' : 'Split: top and bottom halves at the fold'));
     button.title = (root.getAttribute('data-duo-diag') || '') + ' — tap to ' +
       (name ? 'go back to one page' : (wide ? 'split into two pages at the crease' : 'split top / bottom at the crease'));
@@ -248,9 +249,9 @@
     var box = document.createElement('section');
     box.className = 'duo-settings';
     box.setAttribute('aria-label', 'Fold layout');
-    box.innerHTML = '<div><b>Fold layout (iPhone Duo)</b><p>Book and Top · bottom split at the middle even when Safari reports no fold. Only on the big inner screen.</p></div>' +
+    box.innerHTML = '<div><b>Fold layout (iPhone Duo)</b><p>Full uses the whole display. Choose Book for facing pages or Top · bottom for a fold. Automatic follows reported posture.</p></div>' +
       '<div class="duo-mode-row" id="duo-mode-choices" role="group" aria-label="Fold layout">' +
-      [['auto', 'Automatic'], ['book', 'Book'], ['seated', 'Top · bottom'], ['off', 'Off']].map(function (o) {
+      [['off', 'Full'], ['book', 'Book'], ['seated', 'Top · bottom'], ['auto', 'Automatic']].map(function (o) {
         return '<button type="button" data-duo-mode="' + o[0] + '" aria-pressed="' + (mode === o[0]) + '">' + o[1] + '</button>';
       }).join('') + '</div><small id="duo-fold-diag" class="duo-fold-diag"></small>';
     host.appendChild(box);

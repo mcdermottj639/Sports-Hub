@@ -97,9 +97,10 @@ desktop sidebar. More groups every existing destination by purpose, and global
 search finds features, current games and saved notes. News/team/golf content
 remains available in News & scores and the dedicated team pages.
 
-The v396 shell uses navy, blue and white, optional dark appearance, local fonts
-and ESPN team crests. Today starts with a score strip, featured game and
-Your board. It keeps the complete agenda and original brief below. Book
+The v397 shell uses navy, blue and white, optional dark appearance, local fonts
+and ESPN team crests. In Full, Today leads with a score strip and the selected
+game across the whole canvas, then featured coverage, Your board, the agenda
+and the complete brief. The theme extends through all main routes. Book
 pairs the games and shortcuts with the selected matchup on the right.
 Top · bottom keeps the ticker and game above the original scrollable agenda.
 Model forecasts put the game ladder immediately after a compact play count;
@@ -341,10 +342,10 @@ fantasy/golf data are not refreshed by this cycle.
   positive-safe-area fallback for hosts that actually report insets) plus the v372
   half-fold poses (`html[data-duo-pose]` seated/book from the Viewport Segments
   API; live ticker and featured-game pane `#duo-feature` above the fold on
-  every seated route, page and dock below at all viewport widths). Since v391 the
-  split follows CFP Study Lab's Book-mode rules: four modes (Automatic / Book /
-  Top · bottom / Off, chooser on the More page, `?duo=` override), and the header
-  button reads 📖 Book (landscape) / ⬒ Split (portrait) / ✕ Single page. It shows
+  every seated route, page and dock below at all viewport widths). The default
+  is Full (the existing off value). More offers Full / Book / Top · bottom /
+  Automatic, and `?duo=full|off|book|seated|auto` overrides it. The header button
+  reads Book (landscape), Split (portrait) or Full (return from a split). It shows
   only on the big inner screen (`html.duo-big`, both sides ≥ 600px) and splits at
   the middle when Safari reports no fold; the folded outer screen never splits from
   a choice. Responsive phone sizing is always on in every mode. The upper
@@ -752,7 +753,18 @@ claim a deployment is live merely because the branch update succeeded.
 Commit messages describe the change. Do not add a model identifier or a stale
 session attribution.
 
-Current version as of this writing: **v396** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+Current version as of this writing: **v397** (backend **b17-fantasy-league-rules**). v354 is reserved by the open, unmerged props PR #8.
+
+### v397 — Full view and linked matchup ranks
+
+Full is the default in new sessions without a saved preference. Existing manual
+choices, fold geometry when Automatic is requested, league filters, saved lines,
+replay, route history and scoring are retained. A single scroll connects Today's
+score strip, selected game, rank comparisons, featured story and full agenda.
+On the outer display the sheet opens below the status area with Close at left.
+League rank markers use the actual team count and skip incomplete pairs.
+More, research, model, watchlist, team, fantasy and other main views use
+the same color, typography and table system through their secondary content.
 
 ### v396 — Today score filters and saved game labels
 
@@ -848,6 +860,8 @@ API`. The Lab labels its source from the snapshot (`ESPN` or `DraftKings`).
 No model numbers, rules or odds changed.
 
 ### v391 — iPhone Duo Book button: CFP Study Lab's manual Book mode
+
+⚠️ SUPERSEDED in v397 for initial mode, labels and Full presentation.
 
 Jack, Nov 17 2026 (approved 9:00 PM ET, "Restart" 11:14 PM ET): Sports Hub
 "doesn't do the book fold" while CFP Study Lab does. Safari on his Duo reports
