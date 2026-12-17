@@ -100,6 +100,7 @@
     ['about', 'About & data', 'Data sources, collection and cached responses', 'about'],
   ];
   let todayGames = [], todayErrors = [];
+  const savedRow = row => ({ ...row, savedScore:true });
   let games = [], agendaFilter = 'all', agendaEdges = false, agendaLimit = 6, agendaErrors = [], agendaLoaded = false;
   let agendaPending = null, agendaAt = 0, boardPending = null, boardAt = 0;
   let currentRoute = { panel: 'home' }, routing = false, searchItems = [], searchInvoker = null;
@@ -327,6 +328,27 @@
     if (read.edge) parts.push(`<span class="desk-badge${read.edge.hot?' hot':''}" title="Model win chance minus the no-vig book chance at the saved price, same side">${escape(read.edge.tier ? read.edge.tier+' ' : 'Model ')}${read.edge.pts>0?'+':read.edge.pts<0?'\u2212':''}${escape(Math.abs(read.edge.pts).toFixed(1))} pts</span>`);
     return parts.join('');
   }
+  function updateAgendaScores(fresh) {
+    // Tick only games admitted by the slate. The raw live feed may omit
+    // ranks supplied by the poll. Never carry one over to a replacement team.
+    const update = row => {
+      const match = fresh.get(C.key(row.sport,row.g.id));
+      if (!match) return savedRow(row);
+      const { g:next, savedScore = false } = match;
+      if (row.sport !== 'cfb') return { ...row, g:next, savedScore };
+      const g = { ...next };
+      for (const side of ['home','away']) {
+        const before = row.g[side], after = next[side];
+        const sameTeam = before.id != null && after.id != null
+          ? String(before.id) === String(after.id)
+          : before.name && before.name === after.name;
+        if (sameTeam && after.rank == null && before.rank != null) g[side] = { ...after, rank:before.rank };
+      }
+      return g.home.rank || g.away.rank ? { ...row, g, savedScore } : null;
+    };
+    games = games.map(update).filter(Boolean);
+    todayGames = todayGames.map(update).filter(Boolean);
+  }
   async function loadAgenda(force = false) {
     if (agendaPending) return agendaPending;
     if (!force && agendaLoaded && Date.now() - agendaAt < 60000) { paintAgenda(); return; }
@@ -343,11 +365,14 @@
       const results = await weeklyPending;
       const dailyNext = [], dailyErrors = [];
       daily.forEach((r,i) => { if (r.status === 'fulfilled') dailyNext.push(...r.value.list.map(g => ({ sport:r.value.sport,g }))); else dailyErrors.push(sports[i].toUpperCase()); });
-      todayGames = [...dailyNext,...todayGames.filter(x=>dailyErrors.includes(x.sport.toUpperCase()))]; todayErrors = dailyErrors;
+      todayGames = [...dailyNext,...todayGames.filter(x=>dailyErrors.includes(x.sport.toUpperCase())).map(savedRow)]; todayErrors = dailyErrors;
       const next = [], errors = [];
       results.forEach((r,i) => { if (r.status === 'fulfilled') next.push(...r.value.list.map(g => ({ sport:r.value.sport,g }))); else errors.push(sports[i].toUpperCase()); });
       // Keep the last known schedule for an unavailable league and disclose it.
-      games = [...next,...games.filter(x=>errors.includes(x.sport.toUpperCase()))]; agendaErrors = errors; agendaLoaded = true; agendaAt = Date.now();
+      games = [...next,...games.filter(x=>errors.includes(x.sport.toUpperCase())).map(savedRow)]; agendaErrors = errors; agendaLoaded = true; agendaAt = Date.now();
+      // The calendar or rankings request may settle after the live tick.
+      // Apply the same resolved rows again so a late load cannot undo it.
+      if (typeof liveScoreRows !== 'undefined' && liveScoreRows) updateAgendaScores(liveScoreRows);
       setMode(errors.length < sports.length);
       paintAgenda(); paintWatchlist(); paintBrief();paintClubs();
     })().finally(() => { agendaPending = null; });
@@ -357,7 +382,10 @@
   function hubSnapshot() {
     const watch = readWatch();
     const cloud = root.SportsHubCloudAI?.cached?.() || {rows:[]};
-    return { items:C.agenda([...todayGames,...games],watch), watch, agendaAt, agendaLoaded,
+    // Daily and weekly calls can fail independently. Deduplication keeps the first row.
+    const rows = [...todayGames,...games].map(x => ({ ...x, savedScore:!!(x.savedScore || x.g.__stale) }));
+    rows.sort((a,b) => Number(a.savedScore) - Number(b.savedScore));
+    return { items:C.agenda(rows,watch), watch, agendaAt, agendaLoaded,
       agendaErrors, todayErrors, forecasts:C.gameForecasts(cloud.rows,officialVersion), cloudAt:cloud.at, cloudFailed,
       saved:(sport,id)=>pinned(sport,id), toggle:toggleGame, bookFor, toast };
   }
@@ -384,12 +412,13 @@
     if (errors.length) host.insertAdjacentHTML('beforeend',`<div class="desk-inline-note">${escape(errors.join(', '))} feed unavailable. <button type="button" data-desk-refresh>Retry</button></div>`);
     if (all.length) host.insertAdjacentHTML('beforeend',`<div class="desk-slate-strip" role="group" aria-label="Slate summary"><span>${isToday ? all.length : sum.games} ${(isToday ? all.length : sum.games)===1?"game":"games"}</span><span class="hot">${sum.edges} ${sum.edges===1?'edge':'edges'}</span><span class="flip">${sum.flips} dog ${sum.flips===1?'flip':'flips'}</span><button type="button" data-agenda-edges aria-pressed="${agendaEdges}">Edges only</button></div>`);
     if (!list.length) host.insertAdjacentHTML('beforeend',`<div class="desk-empty"><b>${agendaEdges && all.length ? 'No edges or dog flips in this view.' : agendaFilter==='watchlist' ? 'Give your radar a personal touch.' : errors.length ? 'Waiting for the schedule.' : isToday ? 'No games scheduled today.' : 'No games in this view.'}</b><p>${agendaEdges && all.length ? 'Turn off Edges only to see every game.' : agendaFilter==='watchlist' ? 'Save a game with the bookmark icon. It will be easy to find here and in your watchlist.' : errors.length ? 'Your saved results and notes are still available.' : isToday ? 'Try All to see the upcoming football slate.' : 'Football covers this week; baseball and basketball cover today. Try another league or explore saved model results.'}</p>${agendaFilter!=='all'||agendaEdges?'<button type="button" class="desk-link" data-agenda-reset>Show all games →</button>':''}${button('models/all/results','View performance')}</div>`);
-    list.slice(0,isToday ? list.length : agendaLimit).forEach(({sport,g,markets,book,read}) => {
+    list.slice(0,isToday ? list.length : agendaLimit).forEach(({sport,g,markets,book,read,savedScore}) => {
+      const saved = !!(savedScore || g.__stale || root.navigator?.onLine === false);
       const row = document.createElement('div'); row.className = 'desk-game' + (read.hot ? ' desk-game-hot' : '');
       const status = gameState(g), started = status !== 'scheduled';
-      const tag = status === 'live' ? (g.statusText || 'Live') : status === 'final' ? 'Final' : dateText(g.date);
+      const tag = status === 'live' ? (g.statusText || 'In progress') : status === 'final' ? 'Final' : dateText(g.date);
       const ml = side => !started && read.moneyline[side] ? `<small class="desk-ml">ML ${escape(read.moneyline[side])}</small>` : '';
-      row.innerHTML = `<button type="button" class="desk-game-main" data-desk-game="${escape(sport+':'+g.id)}" aria-label="Open ${escape(g.away.name)} at ${escape(g.home.name)} game report"><span class="desk-game-meta"><span class="desk-sport">${escape(LEAGUES[sport].label)}</span><span class="${status==='live'?'desk-live':''}">${escape(tag)}</span>${edgeBadge(read)}</span><span class="desk-matchup"><span class="desk-match-team">${teamMark(g.away)}<span><b>${escape(g.away.abbr || g.away.name)}</b>${ml('away')||`<small>${escape(g.away.name)}</small>`}</span>${started?`<strong>${escape(g.away.score??'–')}</strong>`:''}</span><span class="desk-versus">${started?'–':'at'}</span><span class="desk-match-team">${teamMark(g.home)}<span><b>${escape(g.home.abbr || g.home.name)}</b>${ml('home')||`<small>${escape(g.home.name)}</small>`}</span>${started?`<strong>${escape(g.home.score??'–')}</strong>`:''}</span></span>${liveField(sport,g,markets)}${readHTML(read,book,status)}</button>`;
+      row.innerHTML = `<button type="button" class="desk-game-main" data-desk-game="${escape(sport+':'+g.id)}" aria-label="Open ${escape(g.away.name)} at ${escape(g.home.name)} game report${saved?' · Saved score':''}"><span class="desk-game-meta"><span class="desk-sport">${escape(LEAGUES[sport].label)}</span><span class="${status==='live'?(saved?'desk-saved-progress':'desk-live'):''}">${escape(tag)}${saved?' · Saved':''}</span>${edgeBadge(read)}</span><span class="desk-matchup"><span class="desk-match-team">${teamMark(g.away)}<span><b>${escape(g.away.abbr || g.away.name)}</b>${ml('away')||`<small>${escape(g.away.name)}</small>`}</span>${started?`<strong>${escape(g.away.score??'–')}</strong>`:''}</span><span class="desk-versus">${started?'–':'at'}</span><span class="desk-match-team">${teamMark(g.home)}<span><b>${escape(g.home.abbr || g.home.name)}</b>${ml('home')||`<small>${escape(g.home.name)}</small>`}</span>${started?`<strong>${escape(g.home.score??'–')}</strong>`:''}</span></span>${saved?'':liveField(sport,g,markets)}${readHTML(read,book,status)}</button>`;
       addWatchControl(row,sport,g);
       const footer = document.createElement('div');footer.className='desk-game-footer';
       footer.innerHTML=gameContext(sport,g,markets);
@@ -594,26 +623,14 @@
     window.addEventListener('sportshub:fantasy-rendered',focusSection);
     window.addEventListener('sportshub:league-updated',paintBrief);
     window.addEventListener('storage',e=>{if(e.key===WATCH_KEY){paintWatchButtons();paintWatchlist();paintAgenda();paintBrief();}});
+    window.addEventListener('offline', () => {
+      games = games.map(savedRow);
+      todayGames = todayGames.map(savedRow);
+      paintAgenda();
+    });
     window.addEventListener('sportshub:live-scores', e => {
-      const fresh = new Map(e.detail.map(x => [C.key(x.sport,x.g.id),x.g]));
-      // Tick only games admitted by the slate. The raw live feed may omit
-      // ranks supplied by the poll. Never carry one over to a replacement team.
-      const update = row => {
-        const next = fresh.get(C.key(row.sport,row.g.id));
-        if (!next) return row;
-        if (row.sport !== 'cfb') return { ...row, g:next };
-        const g = { ...next };
-        for (const side of ['home','away']) {
-          const before = row.g[side], after = next[side];
-          const sameTeam = before.id != null && after.id != null
-            ? String(before.id) === String(after.id)
-            : before.name && before.name === after.name;
-          if (sameTeam && after.rank == null && before.rank != null) g[side] = { ...after, rank:before.rank };
-        }
-        return g.home.rank || g.away.rank ? { ...row, g } : null;
-      };
-      games = games.map(update).filter(Boolean);
-      todayGames = todayGames.map(update).filter(Boolean);
+      const fresh = new Map(e.detail.map(x => [C.key(x.sport,x.g.id),x]));
+      updateAgendaScores(fresh);
       if (currentTab === 'home' || currentTab === 'watchlist') { paintAgenda(); paintWatchlist(); paintClubs(); }
       else if (document.documentElement.dataset.duoPose === 'seated') paintAgenda(); // v378: the fold's featured game copies a games-ahead row on every route
     });

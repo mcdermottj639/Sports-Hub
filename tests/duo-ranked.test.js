@@ -44,7 +44,7 @@ function fixture() {
     sportsDate:()=>new Date(), ymd:()=>date.slice(0,10).replaceAll('-',''),
     slateDateFor:()=>'', gameState:g=>g.state==='post'?'final':g.state==='in'?'live':'scheduled',
     setMode(){}, paintAgenda(){}, paintWatchlist(){}, paintBrief(){}, paintClubs(){}, trackLines(){},
-    currentTab:'home', window:{addEventListener:(k,f)=>{events[k]=f;}},
+    currentTab:'home', navigator:{onLine:true}, window:{addEventListener:(k,f)=>{events[k]=f;}},
     sortedSports:()=>sports, paintLivePips(){}, isFav:()=>false
   });
   vm.runInContext(read('supabase/functions/_shared/cbb-model.js'),ctx);
@@ -55,9 +55,9 @@ function fixture() {
     part(app, 'function overallRecord(', 'function getStat('),
     part(app, 'async function getGames(', '// Device-local line tracking'),
     'let liveFavSports;',
-    part(app, 'const RAIL_SPORT_CAP', 'const TAB_SPORT'),
+    part(app, 'let liveScoreRows', 'const TAB_SPORT'),
     part(desk, 'let todayGames', 'let currentRoute'),
-    part(desk, 'async function loadAgenda(', 'function paintAgenda('),
+    part(desk, 'function updateAgendaScores(', 'function paintAgenda('),
     part(desk, "window.addEventListener('sportshub:live-scores'", "window.addEventListener('sportshub:duo-agenda'"),
     'function snapshot(){return {daily:todayGames,weekly:games,errors:todayErrors};}'
   ].join('\n'),ctx);

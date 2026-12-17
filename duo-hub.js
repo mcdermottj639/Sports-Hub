@@ -42,8 +42,8 @@
     try{localStorage.setItem('sportshub:appearance',dark?'dark':'light');}catch{}
   });
   function scoreList(){
-    let f={};
-    try{f=JSON.parse(localStorage.getItem('sportshub:ticker:filter:v1'))||{};}catch{}
+    // Use the active selection even when storage is disabled.
+    const f=root.SportsHubTicker?.getFilter?.()||{};
     const off=new Set(Array.isArray(f.off)?f.off:[]);
     const list=data.items.filter(x=>!off.has(x.sport)&&(x.sport!=="cbb"||root.SportsHubCBB.coverage(x.g).included));
     const fallback=[];
@@ -60,7 +60,7 @@
     const favorite=out.find(x=>x.sport==='nfl'&&has(x,'PHI')&&(x.g.state==='in'||(x.g.state==='pre'&&Date.parse(x.g.date)>now)))||
       out.find(x=>x.sport==='mlb'&&has(x,'BOS')&&x.g.state!=='post')||
       out.find(x=>x.pinned&&x.g.state!=='post')||out[0];
-    const strip=out.filter(x=>!f.liveOnly||x.g.state==='in').sort((a,b)=>{
+    const strip=out.filter(x=>!f.liveOnly||(x.g.state==='in'&&!savedScore(x))).sort((a,b)=>{
       const rank=x=>x.g.state==='in'?0:x.pinned?1:x.g.state==='post'&&now-Date.parse(x.g.date)<12*3600000?2:x.g.state==='pre'?3:4;
       return rank(a)-rank(b);
     });
@@ -69,14 +69,15 @@
     }
     return {out,favorite,strip:f.hide?.includes?.('scores')?[]:strip};
   }
+  function savedScore(x){return x.asOf||x.savedScore||x.g?.__stale||root.navigator?.onLine===false;}
   function ticker(slate){
     if(!slate.length)return '';
     return `<div class="hubStrip" role="group" aria-label="Scoreboard, swipe for more">${slate.map(x=>{
       const {sport:s,g}=x,soon=g.state==='pre',live=g.state==='in';
       const overdue=soon&&Date.parse(g.date)<Date.now();
-      const stale=x.asOf||data.todayErrors.includes(s.toUpperCase())||data.agendaErrors.includes(s.toUpperCase());
-      const status=soon?(overdue?'Check status':wd(g.date)+' · '+when(g.date)):live?(g.statusText||'In progress'):'Final';
-      return btn(`<span class="hubStatus ${live&&!stale?'clock':''}">${live&&!stale?'<i></i>':''}<span>${esc(status)}</span><em>${stale?'Saved':soon?'ET':s.toUpperCase()}</em></span>${['away','home'].map((k,i)=>`<span class="hubRow ${!soon&&g[k].score<g[i?'away':'home'].score?'loser':''}">${drawLogo(s,g[k],24)}<span>${esc(club(g[k]))}</span><strong>${soon?'':esc(g[k].score??'—')}</strong>${soon&&i&&g.tv?'<small>'+esc(String(g.tv).toUpperCase())+'</small>':''}</span>`).join('')}`,'select:'+key(x),key(x)===(wide()?selected:key(heroGame))&&!showReplay?'active':'');
+      const stale=savedScore(x);
+      const status=soon?(overdue?'Check status':wd(g.date)+' '+when(g.date)+' ET'):live?(g.statusText||'In progress'):'Final';
+      return btn(`<span class="hubStatus ${live&&!stale?'clock':''}">${live&&!stale?'<i></i>':''}<span>${esc(status)}</span><em>${esc(s.toUpperCase())}${stale?' · Saved':''}</em></span>${['away','home'].map((k,i)=>`<span class="hubRow ${!soon&&g[k].score<g[i?'away':'home'].score?'loser':''}">${drawLogo(s,g[k],24)}<span>${esc(club(g[k]))}</span><strong>${soon?'':esc(g[k].score??'—')}</strong>${soon&&i&&g.tv?'<small>'+esc(String(g.tv).toUpperCase())+'</small>':''}</span>`).join('')}`,'select:'+key(x),key(x)===(wide()?selected:key(heroGame))&&!showReplay?'active':'');
     }).join('')}</div>`;
   }
   const save=x=>btn(svg('M6 3H18V21L12 17L6 21Z'),'save:'+key(x),'ik'+(x.pinned?' active':''),(x.pinned?'Remove ':'Save ')+matchup(x));
@@ -95,6 +96,7 @@
       }
     }
     if(g.state!=='pre')story=`${club(g.away)} ${g.away.score??'—'} – ${g.home.score??'—'} ${club(g.home)} · ${g.statusText||day(g.date)}`;
+    if(g.state!=='pre'&&savedScore(x))label+=' / SAVED';
     const image=eagles?'<img referrerpolicy="no-referrer" src="https://static.clubs.nfl.com/image/upload/t_editorial_landscape_3_4_desktop_2x/f_auto/eagles/eoxhwvou7ae8o9svib9a.jpg" alt="Saquon Barkley against the Colts" data-team-logo>':'';
     return `<section class="hubHero">${btn(`<span class="hubWater">${drawLogo(x.sport,g.away,112)}${drawLogo(x.sport,g.home,112)}</span>${image}<span class="hubKicker">${esc(label)}</span><span class="hubStory"><b>${esc(title)}</b><span>${esc(story)}</span></span>`,wide()&&key(x)===selected&&!showReplay?'report:'+key(x):'select:'+key(x),'hubPhoto')}${save(x)}</section>`;
   }
@@ -106,7 +108,7 @@
       return btn(`${drawLogo(s,t,56)}<span><strong>${esc(club(t))}</strong><small>${esc(rec||s.toUpperCase())}</small></span>`,'route:'+path,'hubClub',club(t)+' · Open '+path);
     };
     const pre=g.state==='pre';
-    return `<div class="hubTeams">${side('away')}${btn(`<small>${esc(pre?wd(g.date)+', '+day(g.date):g.statusText||'Final')}</small><strong>${esc(pre?when(g.date)+' ET':(g.away.score??'—')+' – '+(g.home.score??'—'))}</strong><small>${esc(x.asOf?'Saved '+day(x.asOf):String(g.tv||s).toUpperCase())}</small>`,'report:'+key(x),'hubWhen','Game report · '+matchup(x))}${side('home')}</div>`;
+    return `<div class="hubTeams">${side('away')}${btn(`<small>${esc(pre?wd(g.date)+', '+day(g.date):g.statusText||(g.state==='in'?'In progress':'Final'))}</small><strong>${esc(pre?when(g.date)+' ET':(g.away.score??'—')+' – '+(g.home.score??'—'))}</strong><small>${esc(x.asOf?'Saved '+day(x.asOf):savedScore(x)?'Saved score':String(g.tv||s).toUpperCase())}</small>`,'report:'+key(x),'hubWhen','Game report · '+matchup(x)+(savedScore(x)?' · Saved score':''))}${side('home')}</div>`;
   }
   function record(s,a){
     const all=(root.HubRanks?.games?.()||[]).filter(g=>g.s===s&&g.status==='Final'&&[g.away.abbr,g.home.abbr].includes(a));
@@ -239,7 +241,7 @@
     return `<div class="hubDetail">${teams(x)}<nav class="hubTabs" aria-label="Game view">${tabs.map(([v,l])=>btn(l,'tab:'+v,v===tab?'active':'')).join('')}</nav>
       <div class="hubBody">${inside}</div>
       <div class="hubCta">${save(x)}${ranks?btn('Matchup Lab','lab:'+key(x),'link'):''}${btn('Full report '+arrow,'report:'+key(x),'hubOpen')}</div>
-      <small>${x.asOf?'Schedule snapshot · '+esc(stamp(x.asOf)):data.agendaErrors.includes(x.sport.toUpperCase())?'Schedule refresh unavailable':'ESPN · Times Eastern'}${data.cloudFailed?' · Saved forecasts, refresh unavailable':''}</small>
+      <small>${x.asOf?'Schedule snapshot · '+esc(stamp(x.asOf)):savedScore(x)?'Saved score · Times Eastern':data.agendaErrors.includes(x.sport.toUpperCase())?'Schedule refresh unavailable':'ESPN · Times Eastern'}${data.cloudFailed?' · Saved forecasts, refresh unavailable':''}</small>
       </div>`;
   }
   function cleanup(){if(unmount)unmount();unmount=null;}
@@ -343,7 +345,6 @@
   document.addEventListener('click',ev=>{
     const target=ev.target.closest?.('[data-hub]');
     if(!target){
-      if(ev.target.closest?.('[data-tkf-sport],[data-tkf-live],[data-tkf-kind],[data-tkf-reset]'))schedule();
       if(ev.target===sheet)closePanel();
       return;
     }
