@@ -22,7 +22,8 @@ function setup(options = {}) {
   const state = {
     width: 676, height: 900, segments: stacked(), posture: 'folded',
     js: true, postureApi: true, css: true, cssStacked: false,
-    cssBook: false, env: {}, ...options,
+    // Fold geometry tests exercise explicit Automatic. Fresh Full defaults have a separate fixture below.
+    savedMode: 'auto', cssBook: false, env: {}, ...options,
   };
   const listeners = new Map(), timers = new Map(), intervals = [], frames = [];
   const ids = new Map(), properties = {}, attributes = {};
@@ -294,7 +295,7 @@ test('v391 Book button works without any fold API: landscape book, remembered, t
   assert.equal(h.properties['--fold-right'], '492px');
   assert.equal(h.storage.get('sportshub:duo-mode'), 'book');
   assert.equal(h.toggle.getAttribute('aria-pressed'), 'true');
-  assert.match(h.toggle.textContent, /Single page/);
+  assert.equal(h.toggle.textContent, 'Full');
   assert.match(h.statusLabel(), /Book/);
   const reloaded = setup({ js:false, postureApi:false, css:false, width:960, height:676, savedMode:'book' });
   assert.equal(reloaded.pose(), 'book');
@@ -420,3 +421,14 @@ test('Duo transfers current scroll position between document and lower pane', ()
   assert.equal(h.main.scrollTop, 245);
 });
 
+
+test('v397 Full spans the open screen even when segments are present. Book is opt-in.', () => {
+  for(const savedMode of [undefined, 'bad', 'off']){
+    const h = setup({width:951,height:676,segments:sideBySide(),savedMode});
+    assert.equal(h.pose(),null);
+    h.clickDuo();
+    assert.equal(h.pose(),'book');
+    h.clickDuo();
+    assert.equal(h.pose(),null);
+  }
+});

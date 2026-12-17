@@ -13,7 +13,7 @@
   const num=n=>n!=null&&n!==''&&Number.isFinite(+n)?+n:null;
   const btn=(html,act,cls='',label='')=>`<button type="button" class="${cls}" data-hub="${esc(act)}" ${label?'aria-label="'+esc(label)+'"':''}>${html}</button>`;
   const book=()=>document.documentElement.dataset.duoPose==='book';
-  const wide=()=>book()||(!document.documentElement.dataset.duoPose&&innerWidth>=900);
+  const wide=()=>book()||(!document.documentElement.dataset.duoPose&&innerWidth>=650);
   const key=x=>C.key(x.sport,x.g.id);
   const has=(x,a)=>[x.g.away.abbr,x.g.home.abbr].includes(a);
   const club=(t)=>t.abbr||t.name||'—';
@@ -238,7 +238,7 @@
     const tabs=[['overview','Overview'],...(ranks?[['ranks','Team stats']]:[]),['market','Market'],...(ranks?[['recent','Last five']]:[])];
     let inside=tab==='market'?marketView(x):(tab==='overview'?forecast(x,false):'')+
       (ranks?root.HubRanks?.render(x.sport,x.g.away.abbr,x.g.home.abbr,tab,x.g.date)||'':'');
-    return `<div class="hubDetail">${teams(x)}<nav class="hubTabs" aria-label="Game view">${tabs.map(([v,l])=>btn(l,'tab:'+v,v===tab?'active':'')).join('')}</nav>
+    return `<div class="hubDetail" data-league="${esc(x.sport)}">${teams(x)}<nav class="hubTabs" aria-label="Game view">${tabs.map(([v,l])=>btn(l,'tab:'+v,v===tab?'active':'')).join('')}</nav>
       <div class="hubBody">${inside}</div>
       <div class="hubCta">${save(x)}${ranks?btn('Matchup Lab','lab:'+key(x),'link'):''}${btn('Full report '+arrow,'report:'+key(x),'hubOpen')}</div>
       <small>${x.asOf?'Schedule snapshot · '+esc(stamp(x.asOf)):savedScore(x)?'Saved score · Times Eastern':data.agendaErrors.includes(x.sport.toUpperCase())?'Schedule refresh unavailable':'ESPN · Times Eastern'}${data.cloudFailed?' · Saved forecasts, refresh unavailable':''}</small>
@@ -250,7 +250,7 @@
     if(!wide()&&(!sheet.open||sources))return;
     const x=items.find(i=>key(i)===selected)||heroGame;
     if(showReplay&&unmount&&host.querySelector('.hubGameTape'))return;
-    const next=(!wide()||showReplay?`<div class="between hubSheetTop"><b>${showReplay?'Eagles at Cowboys · Replay':'Matchup Lab'}</b>${btn(wide()?'Matchup '+arrow:'Close','close','link')}</div>`:'')+
+    const next=(!wide()||showReplay?`<div class="between hubSheetTop">${btn(wide()?'Matchup '+arrow:'Close','close','link')}<b>${showReplay?'Eagles at Cowboys · Replay':'Matchup Lab'}</b></div>`:'')+
       (showReplay?'<div class="hubGameTape"></div>':x?detail(x):'<div class="hubAwait">Choose a game when the schedule is available.</div>');
     if(host._last!==next||showReplay){
       const focus=host.contains(document.activeElement)?document.activeElement:null;
@@ -326,7 +326,7 @@
     update();
     if(!wide()){sheet.scrollTop=0;sheet.querySelector('[data-hub=close]')?.focus({preventScroll:true});}
     else if(book())window.scrollTo(0,0);
-    else right.scrollIntoView({block:'nearest'});
+    else right.scrollIntoView({block:'start'});
   }
   function setTab(view){
     tab=view;

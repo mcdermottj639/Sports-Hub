@@ -17,7 +17,7 @@
     return pending;
   }
   const label=g=>`${g.away.abbr} @ ${g.home.abbr}`;
-  function mark(t,abbr){const logo=/^https:\/\/(dkn\.gs|a\.espncdn\.com)\//.test(t?.logo||'')?`<img src="${esc(t.logo)}" alt="" loading="lazy" width="40" height="40">`:'';return `<span class="se-crest">${logo||esc(abbr)}</span>`;}
+  function mark(t,abbr){const logo=/^https:\/\/(dkn\.gs|a\.espncdn\.com)\//.test(t?.logo||'')?`<img data-team-logo src="${esc(t.logo)}" alt="" loading="lazy" width="40" height="40">`:'';return `<span class="se-crest">${logo}<b>${esc(abbr)}</b></span>`;}
   const prov=s=>/^ESPN/.test(s?.source||'')?'ESPN':'DraftKings';
   function sourceLine(s,full=false){const f=C.freshness(s);return `<p class="se-source"><span class="se-dot ${f.stale?'old':''}"></span>${prov(s)} snapshot · ${esc(time(s.capturedAt))}${f.stale?' · older than 36h':''}<span>${full?'ESPN lines &amp; game context':'ESPN supplies live scores'}</span></p>`;}
   function formHTML(f){return `<div class="se-form" aria-label="Recent results, oldest to newest">${f.rows.map(r=>`<span class="se-result ${r.result.toLowerCase()}" title="${esc(time(r.start)+' · '+(r.home?'vs ':'at ')+r.opponent+' · '+r.for+'–'+r.against)}">${r.result}</span>`).join('')||'<small>No earlier results</small>'}</div>`;}

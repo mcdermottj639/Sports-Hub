@@ -84,3 +84,21 @@ test('Today identifies saved starts and never marks an old game clock as live',(
   v.match.savedScore=false;
   assert.equal(v.scoreList().strip.length,1);
 });
+
+test('Full ranks plot the league order, keep partial stats unavailable, and retain exact ranks',async()=>{
+  const input={capturedAt:new Date().toISOString(),leagues:{nba:{games:[],teams:[
+    {abbr:'WA',stats:[{label:'PPG',rank:'3rd',value:90,percent:33}]},
+    {abbr:'BO',stats:[{label:'PPG',rank:'1st',value:106,percent:100}]},
+    {abbr:'TH',stats:[]}
+  ]}}};
+  const ctx={SportsHubEvidenceCore:require('../sports-evidence-core.js'),SportsHubEvidence:{load:async()=>input}};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../duo-ranks.js'),'utf8'),ctx);
+  await ctx.HubRanks.load();
+  const html=ctx.HubRanks.render('nba','WA','BO');
+  assert.match(html,/--away:0%;--home:100%/);
+  assert.match(html,/3rd.*1st/s);
+  assert.match(html,/BO ranks 2 places higher/);
+  assert.equal((html.match(/class="hr-rail"/g)||[]).length,1);
+  assert.match(html,/Partial ranks/);
+});
+
