@@ -212,6 +212,8 @@
   // number than the market closed at. Moneyline is price-based and not
   // measured here.
   const CLV_MARKETS = ['spread','total'];
+  // Sports whose last pregame quotes the odds collector saves (NBA since v352; lab/nightly).
+  const CLV_SPORTS = ['nfl','cfb','nba'];
   const CLV_LATE_MIN = 60; // quotes older than this before kickoff are flagged
   const quoteKey = r => `${r.sport}|${r.event_id}|${r.provider||''}`;
   function closingValue(r, quote) {
@@ -260,5 +262,5 @@
       })
       .map(rs=>rs.sort((a,b)=>MARKETS.indexOf(a.market)-MARKETS.indexOf(b.market)));
   }
-  return Object.freeze({SPORTS,MARKETS,HEADLINE_MARKETS,headline,legacy,valid,select,qualified,settled,summary,profit,series,weekly,benchmarks,splits,calibration,forecastErrors,games,fairAmerican,isFlip,flipStrength,flips,CLV_MARKETS,CLV_LATE_MIN,quoteKey,closingValue,clvSummary});
+  return Object.freeze({SPORTS,MARKETS,HEADLINE_MARKETS,headline,legacy,valid,select,qualified,settled,summary,profit,series,weekly,benchmarks,splits,calibration,forecastErrors,games,fairAmerican,isFlip,flipStrength,flips,CLV_MARKETS,CLV_SPORTS,CLV_LATE_MIN,quoteKey,closingValue,clvSummary});
 });

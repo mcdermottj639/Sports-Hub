@@ -32,3 +32,10 @@ test('clvSummary groups settled picks by market, counts beats and unread',()=>{
  assert.equal(s.spread.n,2);assert.equal(s.spread.avg,0.25);assert.equal(s.spread.beat,1);assert.equal(s.spread.tied,1);assert.equal(s.spread.worse,0);assert.equal(s.spread.pending,0);
  assert.equal(s.total.n,0);assert.equal(s.total.pending,1);
 });
+test('lab: NBA spreads and totals are CLV sports (collector quotes NBA since v352)',()=>{
+ assert.deepEqual([...C.CLV_SPORTS],['nfl','cfb','nba']);
+ const nba=pick({sport:'nba',model_version:'nba-v1',selection:'BOS -4.5',selection_home:true,line:-4.5});
+ assert.equal(C.closingValue(nba,q('spread',-6)).points,1.5);
+ const s=C.clvSummary([nba],{[C.quoteKey(nba)]:q('spread',-6)});
+ assert.equal(s.spread.n,1);assert.equal(s.spread.beat,1);
+});

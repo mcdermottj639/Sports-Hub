@@ -62,7 +62,7 @@
   let quotes=null, hydrating=false;
   function loadQuotes(){ if(quotes)return quotes; try{quotes=JSON.parse(localStorage.getItem(QKEY)||'{}');}catch(_){quotes={};} if(!quotes||typeof quotes!=='object')quotes={}; return quotes; }
   function saveQuotes(){ try{localStorage.setItem(QKEY,JSON.stringify(quotes));}catch(err){console.warn('[performance] quote cache save failed',err);} }
-  const clvEligible=r=>C.CLV_MARKETS.includes(r.market)&&['nfl','cfb'].includes(r.sport)&&C.settled(r)&&r.event_id&&r.starts_at;
+  const clvEligible=r=>C.CLV_MARKETS.includes(r.market)&&C.CLV_SPORTS.includes(r.sport)&&C.settled(r)&&r.event_id&&r.starts_at;
   function needsQuote(r){ const q=loadQuotes()[C.quoteKey(r)]; return !q||(q.miss&&Date.now()-Date.parse(q.at||0)>QMISS_MS); }
   async function hydrate(rows,repaint){
     const api=root.SportsHubCloudAI; if(hydrating||!api?.lastPregameQuotes)return;
@@ -87,12 +87,12 @@
     return `<div><dt>Last pregame quote</dt><dd>${sign(v.closeLine,1)}${r.market==='total'?'':' (your side)'}${v.minutesBefore!=null?` · ${v.minutesBefore} min out`:''}</dd></div><div><dt>Closing line value</dt><dd class="${tone(v.points)}">${sign(v.points,1)} pts${v.stale?' · early quote':''}</dd></div>`;
   }
   function clvSection(rows,open=false){
-    const nflcfb=rows.filter(r=>['nfl','cfb'].includes(r.sport));
-    if(!nflcfb.some(clvEligible))return '';
-    const sum=C.clvSummary(nflcfb,loadQuotes());
+    const clvRows=rows.filter(r=>C.CLV_SPORTS.includes(r.sport));
+    if(!clvRows.some(clvEligible))return '';
+    const sum=C.clvSummary(clvRows,loadQuotes());
     const cells=C.CLV_MARKETS.filter(m=>!prefs.market||prefs.market===m).map(m=>{const v=sum[m];
       return `<div><strong class="${v.n?tone(v.avg):''}">${v.n?sign(v.avg,2)+' pts':'—'}</strong><span>${names[m]} · avg CLV · ${v.n} picks${v.pending?` · ${v.pending} unread`:''}</span></div><div><strong>${v.n?fmt(v.beat/v.n*100,0)+'%':'—'}</strong><span>Beat the close · ${v.beat}W ${v.tied}T ${v.worse}L${v.stale?` · ${v.stale} early quotes`:''}</span></div>`;}).join('');
-    return `<details class="ph-detail"${open?' open':''}><summary>Closing line value <span>NFL + CFB spreads &amp; totals · vs last pregame quote</span></summary><div class="ph-stats">${cells}</div><p>Points from your seat: +0.5 means the pick's saved line was half a point better than the book's last pregame number. The quote is the odds collector's last DraftKings snapshot before kickoff (usually 5–10 minutes out for NFL), not a certified close; "early quote" marks a last snapshot more than ${C.CLV_LATE_MIN} minutes before kickoff. Beating the close consistently is the strongest sign a model has an edge; a win/loss record over a few dozen games is mostly luck. Moneyline picks are price-based and not measured here. Quotes exist from 30 Sep 2026; earlier picks read "Not saved".</p></details>`;
+    return `<details class="ph-detail"${open?' open':''}><summary>Closing line value <span>NFL, CFB + NBA spreads &amp; totals · vs last pregame quote</span></summary><div class="ph-stats">${cells}</div><p>Points from your seat: +0.5 means the pick's saved line was half a point better than the book's last pregame number. The quote is the odds collector's last DraftKings snapshot before kickoff (usually 5–10 minutes out for NFL), not a certified close; "early quote" marks a last snapshot more than ${C.CLV_LATE_MIN} minutes before kickoff. Beating the close consistently is the strongest sign a model has an edge; a win/loss record over a few dozen games is mostly luck. Moneyline picks are price-based and not measured here. Quotes exist from 30 Sep 2026; earlier picks read "Not saved".</p></details>`;
   }
   function teams(r) {
     const parts=String(r.matchup||'').split(/\s+@\s+/);
