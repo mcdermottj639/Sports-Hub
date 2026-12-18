@@ -382,6 +382,11 @@ Deno.serve(async(req:Request)=>{
             try{signals.graded+=await settleSignalGame(db,g);signals.missed+=await missedSignalWindows(db,g);}catch(_){signalError();}
             try{quotes=await captureSignalQuotes(db,g,`ai:${run.id}`,g.observedAt);signals.written+=quotes.length;if(quotes.length)signals.last_observed_at=g.observedAt;}catch(_){signalError();}
           }
+          // Dec 18 2026: CBB and MLB save closing quotes only (inside three hours of the start), so
+          // Market Check can score them. No decision rows, research sides or settlements.
+          if(captureSignals&&(sport==='cbb'||sport==='mlb')){
+            try{const saved=await captureSignalQuotes(db,g,`ai:${run.id}`,g.observedAt);signals.written+=saved.length;if(saved.length)signals.last_observed_at=g.observedAt;}catch(_){signalError();}
+          }
           if(!BUDGET.pregameEligible(g)){skipped++;continue;}
           if(sport==='nba')nba.eligible++;
           if(planForecast&&!planForecast.has(String(g.id))){
