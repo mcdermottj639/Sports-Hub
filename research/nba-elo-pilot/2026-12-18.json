@@ -1,0 +1,64 @@
+{
+  "asOf": "2026-12-18T14:19:29.000Z",
+  "audit": {
+    "warmup": {
+      "rows": 197,
+      "settled": 197
+    },
+    "historical": {
+      "rows": 186,
+      "settled": 186
+    },
+    "holdout": {
+      "rows": 32,
+      "settled": 16,
+      "unsettled": 16
+    }
+  },
+  "historical": {
+    "n": 186,
+    "slates": 28,
+    "live": 0.24984169,
+    "elo": 0.24289383,
+    "delta": -0.00694785,
+    "ci95": [
+      -0.02001326,
+      0.00821971
+    ]
+  },
+  "historicalDigest": "6d88204a9d010b045360b362ac6d7fb3f16427b0e92feba5ec1593dac9dd994b",
+  "holdout": {
+    "n": 16,
+    "slates": 2,
+    "live": 0.20006818,
+    "elo": 0.21719676,
+    "delta": 0.01712858,
+    "ci95": [
+      0.01414137,
+      0.01781793
+    ]
+  },
+  "precommittedSubset": {
+    "n": 16,
+    "slates": 2,
+    "live": 0.20006818,
+    "elo": 0.21719676,
+    "delta": 0.01712858,
+    "ci95": [
+      0.01414137,
+      0.01781793
+    ]
+  },
+  "locks": [
+    {
+      "at": "2026-12-16T14:11:32.000Z",
+      "n": 16,
+      "sha256": "dc87f7acf8b604cf77e143958731937b311fdcacca29be2a8655ee3dc5d8db77"
+    },
+    {
+      "at": "2026-12-18T14:19:29.000Z",
+      "n": 16,
+      "sha256": "1cfd19509b5b69eb03c1d65d19632cf562ab63a9e9305937b9383ed27cd55685"
+    }
+  ]
+}
