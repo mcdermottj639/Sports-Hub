@@ -253,6 +253,38 @@
     }
     return out;
   }
+  // Lab (lab/nightly): moneyline model vs the no-vig market on the same games,
+  // split at a date fixed in LAB-PLAN.md before any result was read. Measurement only.
+  const CONTEST_SPLIT = '2026-12-01T00:00:00Z';
+  const CONTEST_MIN_N = 30;
+  const GAP_BUCKETS = [
+    {key:'below',label:'Below market',lo:-Infinity,hi:0},
+    {key:'g0',label:'0–5 pts above',lo:0,hi:5},
+    {key:'g5',label:'5–10 pts above',lo:5,hi:10},
+    {key:'g10',label:'10+ pts above',lo:10,hi:Infinity}];
+  const logLoss=(p,y)=>{const q=Math.min(Math.max(p,1e-6),1-1e-6);return -(y*Math.log(q)+(1-y)*Math.log(1-q));};
+  function marketContest(rows, split = CONTEST_SPLIT) {
+    const cut=Date.parse(split);
+    const blank=()=>({n:0,modelLogLoss:null,marketLogLoss:null,modelBrier:null,marketBrier:null,
+      _ml:0,_kl:0,_mb:0,_kb:0,buckets:GAP_BUCKETS.map(b=>({key:b.key,label:b.label,n:0,w:0,l:0,priced:0,units:0,roi:null}))});
+    const out={split,minN:CONTEST_MIN_N,before:blank(),after:blank()};
+    for(const r of rows||[]){
+      if(r.market!=='moneyline'||(r.result!=='win'&&r.result!=='loss'))continue;
+      const pm=A.number(r.model_probability),pk=A.number(r.market_probability),start=Date.parse(r.starts_at);
+      if(pm==null||pk==null||!(pm>0&&pm<1)||!(pk>0&&pk<1)||!Number.isFinite(start))continue;
+      const g=start<cut?out.before:out.after,y=r.result==='win'?1:0;
+      g.n++;g._ml+=logLoss(pm,y);g._kl+=logLoss(pk,y);g._mb+=(pm-y)**2;g._kb+=(pk-y)**2;
+      const gap=(pm-pk)*100,i=GAP_BUCKETS.findIndex(b=>gap>=b.lo&&gap<b.hi),b=g.buckets[i];
+      b.n++;y?b.w++:b.l++;
+      const u=profit(r);if(u!=null){b.priced++;b.units+=u;}
+    }
+    for(const g of [out.before,out.after]){
+      if(g.n){g.modelLogLoss=g._ml/g.n;g.marketLogLoss=g._kl/g.n;g.modelBrier=g._mb/g.n;g.marketBrier=g._kb/g.n;}
+      delete g._ml;delete g._kl;delete g._mb;delete g._kb;
+      for(const b of g.buckets)b.roi=b.priced?b.units/b.priced:null;
+    }
+    return out;
+  }
   function games(rows, now = Date.now()) {
     const groups=new Map();for(const r of rows){const k=gameKey(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
     return [...groups.values()].sort((a,b)=>{
@@ -262,5 +294,5 @@
       })
       .map(rs=>rs.sort((a,b)=>MARKETS.indexOf(a.market)-MARKETS.indexOf(b.market)));
   }
-  return Object.freeze({SPORTS,MARKETS,HEADLINE_MARKETS,headline,legacy,valid,select,qualified,settled,summary,profit,series,weekly,benchmarks,splits,calibration,forecastErrors,games,fairAmerican,isFlip,flipStrength,flips,CLV_MARKETS,CLV_SPORTS,CLV_LATE_MIN,quoteKey,closingValue,clvSummary});
+  return Object.freeze({SPORTS,MARKETS,HEADLINE_MARKETS,headline,legacy,valid,select,qualified,settled,summary,profit,series,weekly,benchmarks,splits,calibration,forecastErrors,games,fairAmerican,isFlip,flipStrength,flips,CLV_MARKETS,CLV_SPORTS,CLV_LATE_MIN,quoteKey,closingValue,clvSummary,CONTEST_SPLIT,CONTEST_MIN_N,GAP_BUCKETS,marketContest});
 });

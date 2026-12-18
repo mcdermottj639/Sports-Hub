@@ -94,6 +94,17 @@
       return `<div><strong class="${v.n?tone(v.avg):''}">${v.n?sign(v.avg,2)+' pts':'—'}</strong><span>${names[m]} · avg CLV · ${v.n} picks${v.pending?` · ${v.pending} unread`:''}</span></div><div><strong>${v.n?fmt(v.beat/v.n*100,0)+'%':'—'}</strong><span>Beat the close · ${v.beat}W ${v.tied}T ${v.worse}L${v.stale?` · ${v.stale} early quotes`:''}</span></div>`;}).join('');
     return `<details class="ph-detail"${open?' open':''}><summary>Closing line value <span>NFL, CFB + NBA spreads &amp; totals · vs last pregame quote</span></summary><div class="ph-stats">${cells}</div><p>Points from your seat: +0.5 means the pick's saved line was half a point better than the book's last pregame number. The quote is the odds collector's last DraftKings snapshot before kickoff (usually 5–10 minutes out for NFL), not a certified close; "early quote" marks a last snapshot more than ${C.CLV_LATE_MIN} minutes before kickoff. Beating the close consistently is the strongest sign a model has an edge; a win/loss record over a few dozen games is mostly luck. Moneyline picks are price-based and not measured here. Quotes exist from 30 Sep 2026; earlier picks read "Not saved".</p></details>`;
   }
+  // Lab (lab/nightly): moneyline model vs no-vig market, same games, fixed date split.
+  function contestSection(rows){
+    if(prefs.market&&prefs.market!=='moneyline')return '';
+    const c=C.marketContest(rows),min=c.minN,since=new Date(c.split).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+    if(!c.before.n&&!c.after.n)return '';
+    const ll=v=>v==null?'—':Number(v).toFixed(3);
+    const verdict=g=>!g.n?'No games yet':g.n<min?`Not shown yet (n=${g.n})`:g.marketLogLoss<g.modelLogLoss?'Market was closer':g.modelLogLoss<g.marketLogLoss?'Model was closer':'Level';
+    const cell=(g,label)=>`<div><strong>${g.n>=min?ll(g.modelLogLoss)+' vs '+ll(g.marketLogLoss):'—'}</strong><span>${label} · model vs market miss score · n=${g.n} · ${verdict(g)}</span></div>`;
+    const bucket=b=>!b.n?'—':`${b.w}W · ${b.l}L${b.n>=min&&b.priced>=min?` · <span class="${tone(b.roi)}">${sign(b.roi*100,1)}%</span>`:` · not shown yet`} <small>(n=${b.n})</small>`;
+    return `<details class="ph-detail" data-ph-contest><summary>Model vs market <span>Moneyline · lab measurement, not a bet</span></summary><div class="ph-stats">${cell(c.before,'Before '+since)}${cell(c.after,'Since '+since)}</div><div class="ph-table-wrap"><table><thead><tr><th>Model gap</th><th>Before ${e(since)}</th><th>Since ${e(since)}</th></tr></thead><tbody>${c.before.buckets.map((b,i)=>`<tr><th>${e(b.label)}</th><td>${bucket(b)}</td><td>${bucket(c.after.buckets[i])}</td></tr>`).join('')}</tbody></table></div><p>Miss score is log loss: lower means the stated chances sat closer to what happened. "Market" is the saved book price for the picked side with the book's cut removed. Both are scored on the same settled moneyline picks. The ${e(since)} split was fixed before any result was read, so the later column is a check on the earlier one. Rows group picks by model chance minus market chance, in points; paper ROI appears only at ${min}+ priced picks. A row that made money before the split and not after it is not an edge. Nothing here is validated; it is a record, not advice.</p></details>`;
+  }
   function teams(r) {
     const parts=String(r.matchup||'').split(/\s+@\s+/);
     return parts.length===2?{away:parts[0],home:parts[1]}:{away:'Away team',home:'Home team'};
@@ -144,7 +155,7 @@
       ?C.SPORTS.map(k=>{const rs=head.filter(r=>r.sport===k);return sysCard({title:names[k],sub:split?'Winner + spread':'All markets',v:C.summary(rs),rows:rs,attr:`data-desk-route="${route(k,'trends')}"`});}).join('')
         +(split&&(totals.n||totals.pending)?sysCard({title:'Totals · all sports',sub:'Tracked separately',v:totals,rows:rows.filter(r=>r.market==='total'),attr:'data-ph-market="total"'}):'')
       :C.MARKETS.map(k=>{const rs=rows.filter(r=>r.market===k);return sysCard({title:names[k],sub:split&&k==='total'?'Not in headline':`${names[sport]||''} model`,v:C.summary(rs),rows:rs,attr:`data-ph-market="${k}"`});}).join('');
-    return `${stats(s)}<p class="ph-caption">${split?'Winner + spread picks · totals tracked separately':'All saved model picks'} · 1 unit per priced bet · ${s.n<30?'Early sample; trends are still developing.':'Past results; multiple markets on one game are correlated.'}</p>${chart(C.series(head),split?'Winner + spread · cumulative profit':'All model picks · cumulative profit')}${clvSection(rows,true)}<div class="ph-section-head"><h3>${sport==='all'?'By sport':'By market'}</h3><span>${split?'Sport records exclude totals · ':''}Tap a row to inspect trends</span></div><div class="ph-sys-grid">${list}</div>${flipsSection(rows,sport)}<div class="ph-section-head"><h3>Latest settled games</h3>${link(sport,'recent','Full game history')}</div>${C.games(rows.filter(C.settled)).slice(0,5).map(gameCard).join('')||'<p class="ph-empty">No settled games in this view yet.</p>'}`;
+    return `${stats(s)}<p class="ph-caption">${split?'Winner + spread picks · totals tracked separately':'All saved model picks'} · 1 unit per priced bet · ${s.n<30?'Early sample; trends are still developing.':'Past results; multiple markets on one game are correlated.'}</p>${chart(C.series(head),split?'Winner + spread · cumulative profit':'All model picks · cumulative profit')}${clvSection(rows,true)}${contestSection(rows)}<div class="ph-section-head"><h3>${sport==='all'?'By sport':'By market'}</h3><span>${split?'Sport records exclude totals · ':''}Tap a row to inspect trends</span></div><div class="ph-sys-grid">${list}</div>${flipsSection(rows,sport)}<div class="ph-section-head"><h3>Latest settled games</h3>${link(sport,'recent','Full game history')}</div>${C.games(rows.filter(C.settled)).slice(0,5).map(gameCard).join('')||'<p class="ph-empty">No settled games in this view yet.</p>'}`;
   }
   function panel({sport='all',view='record',versionFor,cache,officialHTML=''}) {
     const host=document.createElement('section');host.className='ph-hub';
@@ -160,5 +171,5 @@
     function paintAndHydrate(){ paint(); const all=cache?.rows||[]; hydrate(C.select(all,{...prefs,query:'',sport,versionFor}),paintAndHydrate); }
     paintAndHydrate();return host;
   }
-  root.SportsHubPerformanceUI=Object.freeze({panel,chart,gameCard,flipsSection,flipRow});
+  root.SportsHubPerformanceUI=Object.freeze({panel,chart,gameCard,flipsSection,flipRow,contestSection});
 })(globalThis);

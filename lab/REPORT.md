@@ -1,16 +1,20 @@
-ran_at: 2026-12-17T00:45:50-05:00
+ran_at: 2026-12-17T23:02:23-05:00
 
-Sports Hub lab, Dec 17: the betting market beats the model on held-out games
+Sports Hub lab, Dec 17: model-vs-market scoreboard added; market still ahead on NBA
 
-| Held-out moneylines (lab measurement, not a bet) | tonight (was —) |
+| Moneylines since Dec 1 (lab measurement, not a bet) | tonight (was) |
 |---|---|
-| NBA log loss: model vs market | 0.690 vs 0.656 (n=100) |
-| NFL log loss: model vs market | 0.644 vs 0.594 (n=28, thin) |
-| Best blend weight on the model (fit games) | NBA 5%, NFL 0% |
-| NBA picks stated 65-70%, actual wins | 54.7% (n=53) |
+| NBA miss score, model vs market (lower is better) | 0.688 vs 0.654, n=102 (was 0.690 vs 0.656, n=100) |
+| NBA model pulled 10% toward 50/50 | 0.677, n=102 (was —) |
+| CBB miss score, model vs market | 0.446 vs 0.452, n=47, too close to call (was —) |
+| Spread/total picks with a closing line | 81.2%, 1186 of 1461 (was 81.0%) |
 
-Kept as a measurement only; nothing in the app changed tonight. Blending the model into the market line did not help, so no blend is proposed.
+Kept: a new "Model vs market" block on the Performance page, plus a lab leaderboard. Not kept: changing the NBA model's confidence (helps a little, still behind the market, one test window only).
 
-Not in your real app yet: last run's NBA closing-line-value display. Say 'ship it' for the Sports Hub lab in a Claude chat to put it live.
+Test it: https://claude.ai/artifact/GZyFiUkx22paRzbvbtFW3x → Models → Performance → open "Model vs market". That link was not updated by this run; the 7:37 AM refresh rebuilds it.
 
-Waiting on you: the CBB/MLB closing-odds collector proposal (lab/proposals). Tonight's score row was not copied (Task storage tool unavailable).
+Not in your real app yet. Say 'ship it' for the Sports Hub lab in a Claude chat to put it live.
+
+Checked and cleared: the NBA games sharing one price are coincidence, not a data fault.
+Waiting on you: the CBB/MLB closing-odds proposal (lab/proposals).
+Out of your control: last night's score row counted old retired NFL picks (126-72); the right figure is 100-50. Model Watch owns that row.

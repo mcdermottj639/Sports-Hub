@@ -1,0 +1,101 @@
+{
+ "cfb/moneyline": {
+  "avg": -0.292,
+  "beat": 60,
+  "late": 164,
+  "n": 227,
+  "quote": 176,
+  "sum": -36.53,
+  "tied": 9,
+  "valued": 125,
+  "worse": 56
+ },
+ "cfb/spread": {
+  "avg": 0.302,
+  "beat": 80,
+  "late": 160,
+  "n": 207,
+  "quote": 174,
+  "sum": 52.5,
+  "tied": 30,
+  "valued": 174,
+  "worse": 64
+ },
+ "cfb/total": {
+  "avg": -0.279,
+  "beat": 54,
+  "late": 151,
+  "n": 171,
+  "quote": 165,
+  "sum": -46.0,
+  "tied": 38,
+  "valued": 165,
+  "worse": 73
+ },
+ "nba/moneyline": {
+  "avg": 0.152,
+  "beat": 8,
+  "late": 280,
+  "n": 398,
+  "quote": 280,
+  "sum": 2.28,
+  "tied": 0,
+  "valued": 15,
+  "worse": 7
+ },
+ "nba/spread": {
+  "avg": 0.293,
+  "beat": 131,
+  "late": 280,
+  "n": 398,
+  "quote": 280,
+  "sum": 82.0,
+  "tied": 68,
+  "valued": 280,
+  "worse": 81
+ },
+ "nba/total": {
+  "avg": 0.057,
+  "beat": 123,
+  "late": 280,
+  "n": 398,
+  "quote": 280,
+  "sum": 16.0,
+  "tied": 45,
+  "valued": 280,
+  "worse": 112
+ },
+ "nfl/moneyline": {
+  "avg": 0.399,
+  "beat": 65,
+  "late": 150,
+  "n": 150,
+  "quote": 150,
+  "sum": 55.46,
+  "tied": 9,
+  "valued": 139,
+  "worse": 65
+ },
+ "nfl/spread": {
+  "avg": 0.153,
+  "beat": 55,
+  "late": 144,
+  "n": 144,
+  "quote": 144,
+  "sum": 22.0,
+  "tied": 48,
+  "valued": 144,
+  "worse": 41
+ },
+ "nfl/total": {
+  "avg": -0.147,
+  "beat": 48,
+  "late": 143,
+  "n": 143,
+  "quote": 143,
+  "sum": -21.0,
+  "tied": 42,
+  "valued": 143,
+  "worse": 53
+ }
+}

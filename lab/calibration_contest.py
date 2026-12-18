@@ -4,7 +4,7 @@ Split (LAB-PLAN.md, written once): fit < 2026-12-01T00:00Z, held-out >= it.
 One pick per game per market (earliest capture), official versions only.
 Blend weight w (p = w*model + (1-w)*market) is chosen on FIT games only by log loss,
 per sport, grid 0..1 step 0.05; held-out is never used to choose anything.
-Usage: python3 lab/calibration_contest.py OUTFILE
+Usage: python3 lab/calibration_contest.py OUTFILE [LEADERBOARD_JSON]
 """
 import json, sys, math, urllib.request
 K = 'sb_publishable_d5Jshv1Nakib7ROsgHVIVA_xHjp9QQV'
@@ -64,11 +64,18 @@ def evaluate(games):
     if len(fitm) >= 30:
         best = min((sum(ll(w / 20 * g['pm'] + (1 - w / 20) * g['pk'], g['y']) for g in fitm), w / 20) for w in range(21))
         w = best[1]; out['blend_w_model'] = w
+        # shrink toward 50%: p' = 0.5 + k*(p-0.5), k chosen on FIT games only (grid 0..1.5 step 0.05)
+        k = min((sum(ll(0.5 + j / 20 * (g['pm'] - 0.5), g['y']) for g in fitm), j / 20) for j in range(31))[1]
+        out['shrink_k'] = k
         if hom:
             ys = [g['y'] for g in hom]
             out['heldout'] = {'model': score([g['pm'] for g in hom], ys),
                               'market': score([g['pk'] for g in hom], ys),
-                              'blend': score([w * g['pm'] + (1 - w) * g['pk'] for g in hom], ys)}
+                              'blend': score([w * g['pm'] + (1 - w) * g['pk'] for g in hom], ys),
+                              'shrunk_model': score([0.5 + k * (g['pm'] - 0.5) for g in hom], ys)}
+    elif hom:  # no fit sample: only untuned entrants can be scored
+        ys = [g['y'] for g in hom]
+        out['heldout'] = {'model': score([g['pm'] for g in hom], ys), 'market': score([g['pk'] for g in hom], ys)}
     return out
 
 def main(path):
@@ -83,6 +90,15 @@ def main(path):
         allg += games
         res['sports'][s] = evaluate(games)
     json.dump(res, open(path, 'w'), indent=1)
+    board = {'note': 'Lab measurement, not a bet. Held-out moneyline games only (start >= split). Lower log loss is better. Under n=30 a row is not shown yet.',
+             'split': SPLIT, 'sports': {}}
+    for s, o in res['sports'].items():
+        h = o.get('heldout')
+        if not h: continue
+        ranked = sorted(({'entrant': k, **v} for k, v in h.items() if v), key=lambda r: r['logloss'])
+        board['sports'][s] = {'n': o['heldout_priced'], 'shown': o['heldout_priced'] >= 30,
+                              'blend_w_model': o.get('blend_w_model'), 'shrink_k': o.get('shrink_k'), 'rows': ranked}
+    if len(sys.argv) > 2: json.dump(board, open(sys.argv[2], 'w'), indent=1)
     return res
 
 if __name__ == '__main__':

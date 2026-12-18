@@ -10,4 +10,6 @@ assert o['heldout']['model']['logloss'] < o['heldout']['market']['logloss']
 assert c.pick_games([{'event_id': 1, 'result': 'win', 'model_probability': 0.6, 'captured_at': 'b'},
                      {'event_id': 1, 'result': 'win', 'model_probability': 0.7, 'captured_at': 'a'},
                      {'event_id': 2, 'result': 'push', 'model_probability': 0.6, 'captured_at': 'a'}])[0]['model_probability'] == 0.7
+assert o['shrink_k'] == 0.25, o['shrink_k']   # 0.5+k*0.4=0.6 on fit; held-out all-wins must not move k
+assert 'shrunk_model' in o['heldout']
 print('ok')

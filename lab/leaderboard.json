@@ -1,0 +1,122 @@
+{
+ "note": "Lab measurement, not a bet. Held-out moneyline games only (start >= split). Lower log loss is better. Under n=30 a row is not shown yet.",
+ "split": "2026-12-01T00:00:00+00:00",
+ "sports": {
+  "nfl": {
+   "n": 28,
+   "shown": false,
+   "blend_w_model": 0.0,
+   "shrink_k": 1.1,
+   "rows": [
+    {
+     "entrant": "market",
+     "n": 28,
+     "logloss": 0.5941,
+     "brier": 0.2047
+    },
+    {
+     "entrant": "blend",
+     "n": 28,
+     "logloss": 0.5941,
+     "brier": 0.2047
+    },
+    {
+     "entrant": "shrunk_model",
+     "n": 28,
+     "logloss": 0.643,
+     "brier": 0.2267
+    },
+    {
+     "entrant": "model",
+     "n": 28,
+     "logloss": 0.6435,
+     "brier": 0.2268
+    }
+   ]
+  },
+  "cfb": {
+   "n": 4,
+   "shown": false,
+   "blend_w_model": 0.0,
+   "shrink_k": 0.95,
+   "rows": [
+    {
+     "entrant": "model",
+     "n": 4,
+     "logloss": 0.5869,
+     "brier": 0.2015
+    },
+    {
+     "entrant": "shrunk_model",
+     "n": 4,
+     "logloss": 0.5887,
+     "brier": 0.2019
+    },
+    {
+     "entrant": "market",
+     "n": 4,
+     "logloss": 0.8452,
+     "brier": 0.3107
+    },
+    {
+     "entrant": "blend",
+     "n": 4,
+     "logloss": 0.8452,
+     "brier": 0.3107
+    }
+   ]
+  },
+  "nba": {
+   "n": 102,
+   "shown": true,
+   "blend_w_model": 0.05,
+   "shrink_k": 0.9,
+   "rows": [
+    {
+     "entrant": "market",
+     "n": 102,
+     "logloss": 0.6542,
+     "brier": 0.2305
+    },
+    {
+     "entrant": "blend",
+     "n": 102,
+     "logloss": 0.6548,
+     "brier": 0.2308
+    },
+    {
+     "entrant": "shrunk_model",
+     "n": 102,
+     "logloss": 0.6765,
+     "brier": 0.2397
+    },
+    {
+     "entrant": "model",
+     "n": 102,
+     "logloss": 0.6875,
+     "brier": 0.2429
+    }
+   ]
+  },
+  "cbb": {
+   "n": 47,
+   "shown": true,
+   "blend_w_model": null,
+   "shrink_k": null,
+   "rows": [
+    {
+     "entrant": "model",
+     "n": 47,
+     "logloss": 0.446,
+     "brier": 0.1503
+    },
+    {
+     "entrant": "market",
+     "n": 47,
+     "logloss": 0.4524,
+     "brier": 0.1548
+    }
+   ]
+  }
+ }
+}
