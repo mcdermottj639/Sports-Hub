@@ -5,11 +5,14 @@ const C = (globalThis as any).SportsHubSignalsCore;
 type DB = (path:string, init?:RequestInit)=>Promise<any>;
 type Json = Record<string,any>;
 const VERSION='signals-v2', POLICY='tminus_30_60_v1';
-const sportOf=(g:any)=>g.sport==='cfb'?'cfb':g.sport==='nba'?'nba':'nfl';
+const sportOf=(g:any)=>['cfb','nba','cbb','mlb'].includes(g.sport)?g.sport:'nfl';
 const site=(sport:string)=>sport==='nba'?'https://site.api.espn.com/apis/site/v2/sports/basketball/nba':'https://site.api.espn.com/apis/site/v2/sports/football/'+(sport==='cfb'?'college-football':'nfl');
 // v352 — NBA research saves quotes only in the last 3 hours before tip (enough for the 30–60 min freeze and
 // movement) so a nightly slate does not multiply storage/egress; football keeps its full observation history.
 export const NBA_QUOTE_WINDOW_MS=3*3600e3;
+// Leagues whose quotes are saved only inside that window. CBB and MLB are quote-only (Dec 18 2026):
+// closing lines for Market Check, with no decision rows, research sides or settlements.
+export const QUOTE_WINDOW_SPORTS=['nba','cbb','mlb'];
 const SITE=site('nfl');
 const encode=encodeURIComponent;
 export const signalsCore=C;
@@ -21,7 +24,7 @@ export async function signalsEnabled(db:DB){return (await db('betting_signals_co
 export async function claimSignalsRun(db:DB,id:string){const rows=await db('betting_capture_locks?on_conflict=slot',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=representation'},body:JSON.stringify({slot:id})});return !!rows?.length;}
 async function hash(v:any){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v)));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}
 const instance=(g:any)=>new Date(g.date).toISOString();
-export async function captureSignalQuotes(db:DB,g:any,runId:string,observedAt:string){if((sportOf(g)==='cfb'&&!C.top25(g))||!C.pregame(g)||!C.pregame(g,observedAt))return [];if(sportOf(g)==='nba'&&Date.parse(g.date)-Date.parse(observedAt)>NBA_QUOTE_WINDOW_MS)return [];const rawHash=await hash(g.odds);if(!C.pregame(g))return [];const rows=C.normalizeOdds(g.odds,g).filter((q:any)=>q.line!=null||[q.home_price,q.away_price,q.over_price,q.under_price].some(x=>x!=null)).map((q:any)=>({...q,sport:sportOf(g),event_id:g.id,schedule_instance:instance(g),scheduled_start_at:g.date,observed_at:observedAt,raw_payload_hash:rawHash,collector_version:VERSION,capture_run_id:runId}));if(!rows.length)return [];await db('betting_quote_snapshots?on_conflict=capture_run_id,sport,event_id,provider_id,market',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows)});return await db(`betting_quote_snapshots?sport=eq.${sportOf(g)}&capture_run_id=eq.${encode(runId)}&event_id=eq.${encode(g.id)}&select=*`);}
+export async function captureSignalQuotes(db:DB,g:any,runId:string,observedAt:string){if((sportOf(g)==='cfb'&&!C.top25(g))||!C.pregame(g)||!C.pregame(g,observedAt))return [];if(QUOTE_WINDOW_SPORTS.includes(sportOf(g))&&Date.parse(g.date)-Date.parse(observedAt)>NBA_QUOTE_WINDOW_MS)return [];const rawHash=await hash(g.odds);if(!C.pregame(g))return [];const rows=C.normalizeOdds(g.odds,g).filter((q:any)=>q.line!=null||[q.home_price,q.away_price,q.over_price,q.under_price].some(x=>x!=null)).map((q:any)=>({...q,sport:sportOf(g),event_id:g.id,schedule_instance:instance(g),scheduled_start_at:g.date,observed_at:observedAt,raw_payload_hash:rawHash,collector_version:VERSION,capture_run_id:runId}));if(!rows.length)return [];await db('betting_quote_snapshots?on_conflict=capture_run_id,sport,event_id,provider_id,market',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(rows)});return await db(`betting_quote_snapshots?sport=eq.${sportOf(g)}&capture_run_id=eq.${encode(runId)}&event_id=eq.${encode(g.id)}&select=*`);}
 // Current-season schedules and season-specific standings, never model-capped rest values.
 const divisionCache=new Map<string,Promise<Json>>();
 async function divisions(year:number,sport='nfl'){if(sport==='nba')return {};const key=sport+year;if(!divisionCache.has(key))divisionCache.set(key,(async()=>{const data=await signalFetch(`https://site.api.espn.com/apis/v2/sports/football/${sport==='cfb'?'college-football':'nfl'}/standings?season=${year}&level=${sport==='cfb'?2:3}`),out:Json={};const walk=(n:any,path:string[])=>{const p=[...path,String(n.name||n.abbreviation||n.id||'')];if(n.standings?.entries&&(sport==='cfb'||p.length>=2))for(const e of n.standings.entries)if(e.team?.id)out[String(e.team.id)]=p.join('/');for(const ch of n.children||[])walk(ch,p);};for(const ch of data.children||[])walk(ch,[]);return out;})().catch(()=>({})));return await divisionCache.get(key)!;}

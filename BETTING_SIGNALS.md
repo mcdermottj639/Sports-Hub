@@ -81,3 +81,15 @@ Retain pilot quotes through the season plus 30 days; retain decisions and settle
 Run `node --test tests/*.test.js` plus syntax checks on edited JavaScript. Tests cover current ESPN prices, pairing, invalid and missing prices, DST rest, collection clocks, idempotence, immutable freeze, reschedule/correction settlement, ROI, pagination and stale UI. Production verification must include successful background observations and current evidence, anonymous read-only privileges, then enable UI. Use real collecting states; fixtures belong only in tests.
 
 One full NFL week of collection, shared cross-device history and usage measurement is the pilot acceptance period. It cannot be completed on deployment day. Forward outcomes begin after saved entries and actual final games.
+
+## Quote-only leagues: college basketball and MLB (Dec 18 2026)
+
+Jack approved saving closing lines for CBB and MLB so every league can be scored the same
+way. `sports-hub-ai` now calls `captureSignalQuotes` for the CBB games it already covers
+(Top 25 and tournaments) and for MLB games, only inside three hours of the start
+(`QUOTE_WINDOW_SPORTS`, the same window NBA uses). These leagues are quote-only: no decision
+rows, research sides, settlements or live signal cards. Migration
+`20261218233000_cbb_mlb_closing_quotes.sql` widens the sport check on
+`betting_quote_snapshots` only. Rollback: repin the `sports-hub-ai` shim to the previous
+commit; saved quote rows can stay.
+
