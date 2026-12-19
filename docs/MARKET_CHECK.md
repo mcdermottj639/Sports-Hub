@@ -136,3 +136,23 @@ picks: expected return at the saved prices was −3.0%, against −4.5% for no s
   `data/market-check.json` and keeps closing quotes in `data/market-check-close.json`.
 - `data/market-check-lock.json`: the frozen starting tiers. Never regenerated.
 - `market-check.html`, `market-check.js`, `market-check.css`: the page.
+
+## Updates since the lock
+
+The rules above are unchanged. These are facts and tooling added afterwards.
+
+- Dec 18 2026, 6:37 PM ET: the collector began saving DraftKings quotes for college
+  basketball inside three hours of the start (MLB uses the same path in season). Jack
+  approved it; `sports-hub-ai` is pinned to main `99b23a1`. CBB and MLB units now fall
+  under the same forward gate as every other unit once their games have closing quotes.
+  The page reads no number from fewer than 30 picks with a closing line.
+- `data/market-check.json` keeps every label change since the lock in `changes`
+  (unit, from, to, date), and `coverage`: games started in the last 3 days and how many
+  have a closing quote. `scripts/market-check.mjs` prints a line starting `PROBLEM:`
+  when a league with 6 or more such games has under 60% saved.
+- `scripts/market-check-preview.mjs <out-dir>` builds a self-contained copy of the page
+  (numbers written into the page) for Jack's private preview link.
+- Daily refresh: the scheduled task "Sports Hub Market Check refresh (daily)" runs the
+  script at 6:23 AM ET, commits the two data files on `lab/nightly` and updates the
+  private preview. It changes nothing else.
+

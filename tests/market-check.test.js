@@ -151,3 +151,45 @@ test('the committed lock matches the rules and covers every league and market', 
   for (const s of M.SPORTS) for (const m of M.MARKETS) assert.ok(['lead', 'losing', 'none'].includes(lock.tiers[M.unitKey(s, m)]), `${s} ${m}`);
   assert.ok(Date.parse(lock.lockedAt) < Date.parse(M.FORWARD_START), 'locked before the first forward game');
 });
+
+test('label changes are listed only between documents built under the same rules', () => {
+  const doc = (status, rules = M.RULES) => ({ rules, generatedAt: '2026-12-27T11:23:00Z',
+    leagues: [{ sport: 'nba', units: [{ sport: 'nba', market: 'spread', status }, { sport: 'nba', market: 'total', status: 'forecast' }] }] });
+  assert.deepEqual(M.statusChanges(doc('watch'), doc('forecast')), [{ unit: 'nba|spread', from: 'watch', to: 'forecast', at: '2026-12-27T11:23:00Z' }]);
+  assert.deepEqual(M.statusChanges(doc('watch'), doc('watch')), []);
+  assert.deepEqual(M.statusChanges(null, doc('watch')), []);
+  assert.deepEqual(M.statusChanges(doc('watch', 'market-check-v0'), doc('forecast')), []);   // new rules are not a label change
+});
+
+test('closing-line coverage counts each recent game once and skips games before a league started saving', () => {
+  const now = Date.parse('2026-12-21T12:00:00Z');
+  const picks = [
+    row({ event_id: 'a' }), row({ event_id: 'a', market: 'total', selection: 'OVER 220.5', line: 220.5 }),       // one game, two picks, quote saved
+    row({ event_id: 'b' }),                                                                                       // no quote
+    row({ event_id: 'late', starts_at: '2026-12-20T18:00:00Z' }),                                                 // quote saved too early to count
+    row({ event_id: 'old', starts_at: '2026-12-15T18:00:00Z' }),                                                  // older than 3 days
+    row({ event_id: 'next', starts_at: '2026-12-22T18:00:00Z' }),                                                 // not started
+    row({ sport: 'cbb', event_id: 'before', starts_at: '2026-12-18T23:00:00Z', captured_at: '2026-12-18T12:00:00Z' }),
+    row({ sport: 'cbb', event_id: 'after', starts_at: '2026-12-19T01:00:00Z', captured_at: '2026-12-18T12:00:00Z' }),
+  ];
+  const quotes = { 'nba|a': { spread: quote() }, 'nba|late': { spread: quote({ observed_at: '2026-12-20T12:00:00Z' }) },
+    'cbb|after': { total: quote({ observed_at: '2026-12-19T00:37:00Z', line: 150.5, over_price: -110, under_price: -110 }) } };
+  const cov = M.coverage(picks, quotes, { now, hours: 72, since: { cbb: '2026-12-19T00:00:00Z' } });
+  assert.deepEqual(cov, { nba: { games: 3, saved: 1 }, cbb: { games: 1, saved: 1 } });
+});
+
+test('the preview copy carries the numbers inside the page and nothing that needs a request', async () => {
+  const { previewHtml } = await import('../scripts/market-check-preview.mjs');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'market-check.html'), 'utf8');
+  const doc = { leagues: [], note: '</script><b>x' };
+  const out = previewHtml(page, doc);
+  assert.ok(out.startsWith('<!DOCTYPE html>'));
+  assert.ok(out.includes('<title>Sports Hub Market Check (LAB)</title>'));
+  assert.ok(out.includes('window.MARKET_CHECK_DATA={"leagues":[],"note":"\\u003c/script>\\u003cb>x"};'), 'data is inline and cannot close the script tag');
+  assert.ok(out.indexOf('window.MARKET_CHECK_DATA=') < out.indexOf('<script src="market-check.js">'));
+  assert.ok(!/\?v=\d/.test(out) && !out.includes('favicon.png') && !out.includes('./#/models'));
+  assert.equal((out.match(/<\/script>/g) || []).length, (page.match(/<\/script>/g) || []).length + 1);
+  assert.throws(() => previewHtml(page, null));
+  assert.throws(() => previewHtml('<html></html>', doc), /page changed/);
+});
+

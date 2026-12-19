@@ -45,6 +45,11 @@ h1,h2,h3,p{margin:0}
   background:var(--s-bg);border:1px solid var(--s-bd);color:var(--s-fg)}
 .mc-verdict b{font:900 24px/1.05 var(--display);letter-spacing:.005em;text-transform:uppercase;color:var(--s-strong)}
 .mc-verdict span{font-size:13px;font-weight:700}
+.mc-changes{display:grid;gap:4px;margin:-4px 0 12px}
+.mc-changes p{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;padding:8px 12px;border-radius:10px;background:var(--paper);border:1px solid var(--line);font-size:13px;font-weight:700}
+.mc-changes span{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.mc-changes i{font-style:normal;padding:2px 7px;border-radius:999px;background:var(--s-bg);border:1px solid var(--s-bd);color:var(--s-strong);font-size:12px;font-weight:800}
+.mc-changes small{margin-left:auto;font-size:11px;font-weight:700;color:var(--muted)}
 
 .mc-card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}
 .mc-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}

@@ -301,6 +301,29 @@
       gate: GATE, closeWindowMin: CLOSE_WINDOW_MIN, leagues, upcoming: upcoming(picks, now, statusOf) };
   }
 
+  /** Labels that differ between the previous document and this one (same rules only). */
+  function statusChanges(prev, next) {
+    if (!prev || !Array.isArray(prev.leagues) || prev.rules !== next.rules) return [];
+    const was = new Map(prev.leagues.flatMap(l => l.units).map(u => [unitKey(u.sport, u.market), u.status]));
+    return next.leagues.flatMap(l => l.units).map(u => ({ unit: unitKey(u.sport, u.market), from: was.get(unitKey(u.sport, u.market)), to: u.status, at: next.generatedAt }))
+      .filter(c => c.from && c.from !== c.to);
+  }
+
+  /** Of the games that started in the last `hours`, how many have a usable closing quote, per league.
+   *  `since` maps a league to the first start time its quotes could have been saved. */
+  function coverage(picks, quotes, { now = Date.now(), hours = 72, since = {} } = {}) {
+    const out = {}, seen = new Set();
+    for (const r of picks || []) {
+      const start = Date.parse(r.starts_at), k = eventKey(r);
+      if (seen.has(k) || !(start <= now) || start < now - hours * 36e5 || start < (Date.parse(since[r.sport]) || 0)) continue;
+      seen.add(k);
+      const o = out[r.sport] || (out[r.sport] = { games: 0, saved: 0 });
+      o.games++;
+      if (MARKETS.some(m => usableClose(r, quotes?.[k]?.[m]))) o.saved++;
+    }
+    return out;
+  }
+
   /** The frozen starting point, written once when the rules are locked. */
   function makeLock(rows, quotes, { now = Date.now(), forwardStart = FORWARD_START, versionOf = versionFor } = {}) {
     const doc = build(rows, quotes, { now, forwardStart, versionOf });
@@ -315,5 +338,5 @@
 
   return Object.freeze({ RULES, FORWARD_START, SPORTS, MARKETS, NAMES, CLOSE_WINDOW_MIN, GATE, SPLIT, versionFor, unitKey, eventKey,
     implied, decimal, noVig, isDraftKings, official, usableClose, baselineSide, disagreement, closing, residual, profit, stat,
-    expectedReturn, windowStats, historyTier, forwardStatus, decide, unit, upcoming, build, makeLock });
+    expectedReturn, windowStats, historyTier, forwardStatus, decide, unit, upcoming, build, makeLock, statusChanges, coverage });
 });

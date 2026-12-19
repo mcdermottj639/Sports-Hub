@@ -15,6 +15,7 @@
   const pct = (v, d = 1) => (v == null ? '\u2014' : signed(v * 100, d) + '%');
   const hit = v => (v == null ? '\u2014' : (v * 100).toFixed(1) + '%');
   const day = (iso, opt) => new Date(iso).toLocaleString('en-US', { timeZone: 'America/New_York', ...opt });
+  const MIN_READ = 30; // fewer picks with a closing line than this is too few to read
   const state = { open: null, filter: 'all', more: {}, game: null };
   let doc = null;
 
@@ -39,6 +40,7 @@
       ? `Won only ${hit(w.winPct)} of ${w.decided} picks. Its picks get no label.`
       : `Behind the later line on ${n} picks. Its picks get no label.`;
     if (!u.hasClose) return u.active ? 'No closing line is saved for this league yet, so it cannot be checked.' : 'Off-season. No closing line was saved for these games.';
+    if (n < MIN_READ) return `Closing lines are being saved now: ${n} ${n === 1 ? 'pick' : 'picks'} checked so far. Too few to read until ${MIN_READ}.`;
     return `No sign of an edge: ${signed(w.clv.mean)} ${unitOfPts(u)} vs the later line over ${n} picks, inside the noise.`;
   }
 
@@ -71,19 +73,20 @@
 
   function detail(u) {
     const a = both(u), w = lead(u), f = u.forward;
+    const read = u.hasClose && w.close.n >= MIN_READ;
     const goal = u.status === 'watch' && u.decidedBy === 'forward' ? 150 : u.need;
     const tiles = [
-      ['Record', `${a.w}\u2013${a.l}${a.p ? '\u2013' + a.p : ''}`, `${hit(a.pct)} of ${a.picks}`, ''],
+      ['Record', `${a.w}\u2013${a.l}${a.p ? '\u2013' + a.p : ''}`, `${hit(a.pct)} of ${a.w + a.l} decided`, ''],
       ['Paper return', pct(a.roi), `no skill ${pct(w.noSkill)}`, a.roi > 0 ? 'pos' : 'neg'],
-      ['Vs later line', u.hasClose ? signed(w.clv.mean) : '\u2014', u.hasClose ? `${unitOfPts(u)} · ${w.close.n} picks` : 'not saved yet', w.clv.mean > 0 ? 'pos' : ''],
+      ['Vs later line', read ? signed(w.clv.mean) : '\u2014', read ? `${unitOfPts(u)} · ${w.close.n} picks` : u.hasClose ? `${w.close.n} of ${MIN_READ} picks` : 'not saved yet', read && w.clv.mean > 0 ? 'pos' : ''],
       ['New games', `${u.have} of ${goal}`, 'since Dec 19', ''],
     ].map(([k, v, s, t]) => `<div class="mc-tile"><span>${k}</span><b class="${t}">${v}</b><small>${s}</small></div>`).join('');
     const meter = `<div class="mc-meter" role="img" aria-label="${u.have} of ${goal} new games"><i style="width:${Math.min(100, u.have / goal * 100).toFixed(0)}%"></i></div>`;
-    const expected = u.hasClose && w.ev.mean != null ? `<p class="mc-note">Where the line closed, these picks were worth <b>${pct(w.ev.mean)}</b> at the saved prices. Above 0% is what beats the sportsbook's fee.</p>` : '';
+    const expected = read && w.ev.mean != null ? `<p class="mc-note">Where the line closed, these picks were worth <b>${pct(w.ev.mean)}</b> at the saved prices. Above 0% is what beats the sportsbook's fee.</p>` : '';
     return `<div class="mc-detail st-${u.status}" id="mc-detail">
       <p class="mc-why"><b>${SHORT[u.sport]} ${MARKET[u.market].toLowerCase()}: ${LABEL[u.status]}</b>${esc(why(u))}</p>
       <div class="mc-tiles">${tiles}</div>${meter}
-      ${u.hasClose ? band(w.excess, unitOfPts(u)) : ''}${expected}${u.hasClose ? weeks(u) : ''}${split(u)}
+      ${read ? band(w.excess, unitOfPts(u)) : ''}${expected}${read ? weeks(u) : ''}${split(u)}
       <details class="mc-more"><summary>How this is measured</summary><p>"Later line" is the last DraftKings number saved within three hours of the start. "More than chance" removes what a random picker with the same mix of underdogs and favorites (or overs and unders) would have got. Bars show the likely range. ${u.decidedBy === 'forward' ? 'New games decide this label.' : `History sets this label until ${u.need} new games are in${u.hasClose ? '' : ' with a closing line'}.`}</p></details>
     </div>`;
   }
@@ -108,6 +111,17 @@
     const head = s.edge ? `${s.edge} proven ${s.edge === 1 ? 'edge' : 'edges'}` : 'No proven edge yet';
     const parts = [s.watch ? `${s.watch} on watch` : '', s.pass ? `${s.pass} turned off` : '', `${s.forecast} plain ${s.forecast === 1 ? 'forecast' : 'forecasts'}`].filter(Boolean).join(' · ');
     return `<div class="mc-verdict st-${tone}"><b>${head}</b><span>${parts}</span></div>`;
+  }
+
+  // Label changes in the last two weeks, newest first.
+  function changes() {
+    const cut = Date.parse(doc.generatedAt) - 14 * 864e5;
+    const list = (doc.changes || []).filter(c => Date.parse(c.at) >= cut && LABEL[c.from] && LABEL[c.to]).slice(-3).reverse();
+    if (!list.length) return '';
+    return `<div class="mc-changes" aria-label="Label changes">${list.map(c => {
+      const [s, m] = String(c.unit).split('|');
+      return `<p><span>Changed</span><b>${esc(SHORT[s] || s)} ${esc((MARKET[m] || m).toLowerCase())}</b><i class="st-${c.from}">${LABEL[c.from]}</i>\u2192<i class="st-${c.to}">${LABEL[c.to]}</i><small>${esc(day(c.at, { month: 'short', day: 'numeric' }))}</small></p>`;
+    }).join('')}</div>`;
   }
 
   function chip(g, m) {
@@ -170,7 +184,7 @@
   function render() {
     const stamp = document.getElementById('mc-stamp');
     if (stamp) stamp.textContent = day(doc.generatedAt, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
-    host.innerHTML = `${verdict()}<div class="mc-grid"><div>${board()}${legend()}</div><div>${games()}</div></div>`;
+    host.innerHTML = `${verdict()}${changes()}<div class="mc-grid"><div>${board()}${legend()}</div><div>${games()}</div></div>`;
   }
 
   host.addEventListener('click', e => {
