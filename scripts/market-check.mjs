@@ -7,7 +7,7 @@
 // read-only key and never writes to Supabase. Closing quotes cannot change once a game
 // has started, so each started game is read once and kept in data/market-check-close.json.
 //
-// Run: node scripts/market-check.mjs            daily refresh (prints PROBLEM lines when closing lines stop saving)
+// Run: node scripts/market-check.mjs            daily refresh (prints a PROBLEM line the first time a league's closing lines stop saving)
 //      node scripts/market-check.mjs --init-lock  once, when the rules are locked
 //      node scripts/market-check.mjs --rows rows.json --quotes quotes.json --now ISO   offline
 
@@ -28,7 +28,8 @@ const QUOTE_FIELDS = 'market,line,home_price,away_price,over_price,under_price,p
 // The collector began saving quotes for these leagues on Dec 18 2026 (6:37 PM ET run), so
 // games that started earlier can never have one and do not count as a gap.
 const QUOTES_SINCE = { cbb: '2026-12-19T00:00:00Z', mlb: '2026-12-19T00:00:00Z' };
-// A league with 6 or more games in the last 3 days and under 60% of them saved prints PROBLEM.
+// A league with 6 or more games in the last 3 days and under 60% of them saved is a gap. The
+// first run that sees a gap prints PROBLEM (the daily task tells Jack once); later runs print STILL.
 const WATCH = { hours: 72, minGames: 6, minShare: 0.6 };
 
 async function get(path) {
@@ -124,14 +125,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const fresh = Core.statusChanges(prev, doc);
   doc.changes = [...(prev && prev.rules === doc.rules ? prev.changes || [] : []), ...fresh].slice(-40);
   doc.coverage = Core.coverage(picks, quotes, { now, hours: WATCH.hours, since: QUOTES_SINCE });
+  doc.gaps = Core.coverageGaps(doc.coverage, WATCH);
   writeFileSync(join(dir, FILES.doc), JSON.stringify(doc) + '\n');
   const line = doc.leagues.map(l => `${l.sport} ${l.units.map(u => u.status).join('/')}`).join(' · ');
   console.log(`market-check: ${line} · ${doc.upcoming.length} upcoming games · ${doc.summary.forwardPicks} forward picks with a closing quote`);
   console.log(`market-check: label changes: ${fresh.length ? fresh.map(c => `${c.unit} ${c.from} -> ${c.to}`).join(', ') : 'none'}`);
   const cov = Core.SPORTS.filter(s => doc.coverage[s]).map(s => `${s} ${doc.coverage[s].saved}/${doc.coverage[s].games}`);
   console.log(`market-check: closing lines saved, games started in the last 3 days: ${cov.join(' · ') || 'no games'}`);
-  for (const s of Core.SPORTS) {
+  const known = new Set(prev && Array.isArray(prev.gaps) ? prev.gaps : []);
+  for (const s of doc.gaps) {
     const c = doc.coverage[s];
-    if (c && c.games >= WATCH.minGames && c.saved / c.games < WATCH.minShare) console.log(`PROBLEM: closing lines are not saving for ${s.toUpperCase()}: ${c.saved} of ${c.games} games started in the last 3 days have one`);
+    console.log(`${known.has(s) ? 'STILL' : 'PROBLEM'}: closing lines are not saving for ${s.toUpperCase()}: ${c.saved} of ${c.games} games started in the last 3 days have one`);
   }
 }

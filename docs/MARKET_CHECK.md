@@ -148,8 +148,9 @@ The rules above are unchanged. These are facts and tooling added afterwards.
   The page reads no number from fewer than 30 picks with a closing line.
 - `data/market-check.json` keeps every label change since the lock in `changes`
   (unit, from, to, date), and `coverage`: games started in the last 3 days and how many
-  have a closing quote. `scripts/market-check.mjs` prints a line starting `PROBLEM:`
-  when a league with 6 or more such games has under 60% saved.
+  have a closing quote. A league with 6 or more such games and under 60% saved is listed
+  in `gaps`; `scripts/market-check.mjs` prints a line starting `PROBLEM:` the first run
+  it appears (`STILL:` after that), and the page says the league is not being checked.
 - `scripts/market-check-preview.mjs <out-dir>` builds a self-contained copy of the page
   (numbers written into the page) for Jack's private preview link.
 - Daily refresh: the scheduled task "Sports Hub Market Check refresh (daily)" runs the

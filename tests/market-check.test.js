@@ -176,6 +176,8 @@ test('closing-line coverage counts each recent game once and skips games before 
     'cbb|after': { total: quote({ observed_at: '2026-12-19T00:37:00Z', line: 150.5, over_price: -110, under_price: -110 }) } };
   const cov = M.coverage(picks, quotes, { now, hours: 72, since: { cbb: '2026-12-19T00:00:00Z' } });
   assert.deepEqual(cov, { nba: { games: 3, saved: 1 }, cbb: { games: 1, saved: 1 } });
+  assert.deepEqual(M.coverageGaps(cov), []);                                              // 3 games is too few to judge
+  assert.deepEqual(M.coverageGaps({ nba: { games: 21, saved: 21 }, cbb: { games: 10, saved: 5 }, nfl: { games: 6, saved: 4 } }), ['cbb']);
 });
 
 test('the preview copy carries the numbers inside the page and nothing that needs a request', async () => {

@@ -324,6 +324,11 @@
     return out;
   }
 
+  /** Leagues with enough recent games to judge whose closing quotes are mostly missing. */
+  function coverageGaps(cov, { minGames = 6, minShare = 0.6 } = {}) {
+    return SPORTS.filter(s => cov?.[s] && cov[s].games >= minGames && cov[s].saved / cov[s].games < minShare);
+  }
+
   /** The frozen starting point, written once when the rules are locked. */
   function makeLock(rows, quotes, { now = Date.now(), forwardStart = FORWARD_START, versionOf = versionFor } = {}) {
     const doc = build(rows, quotes, { now, forwardStart, versionOf });
@@ -338,5 +343,5 @@
 
   return Object.freeze({ RULES, FORWARD_START, SPORTS, MARKETS, NAMES, CLOSE_WINDOW_MIN, GATE, SPLIT, versionFor, unitKey, eventKey,
     implied, decimal, noVig, isDraftKings, official, usableClose, baselineSide, disagreement, closing, residual, profit, stat,
-    expectedReturn, windowStats, historyTier, forwardStatus, decide, unit, upcoming, build, makeLock, statusChanges, coverage });
+    expectedReturn, windowStats, historyTier, forwardStatus, decide, unit, upcoming, build, makeLock, statusChanges, coverage, coverageGaps });
 });

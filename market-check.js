@@ -113,15 +113,17 @@
     return `<div class="mc-verdict st-${tone}"><b>${head}</b><span>${parts}</span></div>`;
   }
 
-  // Label changes in the last two weeks, newest first.
+  // Label changes in the last two weeks, newest first, and any league whose closing lines stopped saving.
   function changes() {
     const cut = Date.parse(doc.generatedAt) - 14 * 864e5;
     const list = (doc.changes || []).filter(c => Date.parse(c.at) >= cut && LABEL[c.from] && LABEL[c.to]).slice(-3).reverse();
-    if (!list.length) return '';
+    const gaps = (doc.gaps || []).filter(s => SHORT[s]);
+    const warn = gaps.length ? `<p class="mc-note warn">Closing lines are not saving for ${gaps.map(s => SHORT[s]).join(', ')} right now, so ${gaps.length === 1 ? 'that league is' : 'those leagues are'} not being checked.</p>` : '';
+    if (!list.length) return warn;
     return `<div class="mc-changes" aria-label="Label changes">${list.map(c => {
       const [s, m] = String(c.unit).split('|');
       return `<p><span>Changed</span><b>${esc(SHORT[s] || s)} ${esc((MARKET[m] || m).toLowerCase())}</b><i class="st-${c.from}">${LABEL[c.from]}</i>\u2192<i class="st-${c.to}">${LABEL[c.to]}</i><small>${esc(day(c.at, { month: 'short', day: 'numeric' }))}</small></p>`;
-    }).join('')}</div>`;
+    }).join('')}</div>${warn}`;
   }
 
   function chip(g, m) {
