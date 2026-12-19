@@ -12,7 +12,7 @@ const row = (o) => ({ sport: 'nba', market: 'moneyline', model_version: 'nba-v1'
   selection: 'Cleveland Cavaliers', price: -395, tier: null, confidence: 82, result: 'pending',
   starts_at: new Date(NOW + 2 * H).toISOString(), graded_at: null, ...o });
 
-test('picks: current versions only, pending, 30h window, tiered first', () => {
+test('picks: current versions only, pending, 30h window; a saved tier earns no badge or priority', () => {
   const items = T.buildPickItems([
     row({ event_id: 'a' }),
     row({ event_id: 'b', tier: 'best', starts_at: new Date(NOW + 10 * H).toISOString() }),
@@ -20,9 +20,9 @@ test('picks: current versions only, pending, 30h window, tiered first', () => {
     row({ event_id: 'd', starts_at: new Date(NOW + 40 * H).toISOString() }), // too far out
     row({ event_id: 'e', result: 'win' }),
   ], NOW);
-  assert.deepEqual(items.map((i) => i.id), ['b', 'a']);
-  assert.match(items[0].html, /LARGEST GAP/);
-  assert.match(items[1].html, /Cleveland Cavaliers ML \(-395\) · 82%/);
+  assert.deepEqual(items.map((i) => i.id), ['a', 'b']);
+  assert.doesNotMatch(items.map((i) => i.html).join(''), /LARGEST GAP|RED ALERT|EDGE|WATCH|tk-tier/);
+  assert.match(items[0].html, /Cleveland Cavaliers ML \(-395\) · 82%/);
 });
 
 test('results and 24h record count only graded current rows', () => {

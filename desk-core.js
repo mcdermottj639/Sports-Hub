@@ -123,11 +123,15 @@
   // pregame forecast rows (`markets` = gameForecasts(...).get(key)). Nothing is
   // predicted, recorded or graded here.
   //   odds: normOdds() shape — spread is HOME-oriented (negative = home favored).
-  const HOT = ['alert', 'best', 'edge'];
   const num = v => (v == null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v));
   const signed = v => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : `${v}`);
   const tierName = t => (t ? t[0].toUpperCase() + t.slice(1) : null);
-  function gameRead(markets, odds, g) {
+  function gameRead(markets, odds, g, statusOf) {
+    // Market Check (lab): what each market of this league may say. statusOf(market) returns
+    // edge | watch | forecast | pass | null from the validated snapshot; null (no snapshot)
+    // promotes nothing. The saved tier stays on the chip as history and never drives a badge.
+    const st = m => (typeof statusOf === 'function' ? statusOf(m) ?? null : null);
+    const lit = m => { const s = st(m); return s === 'edge' || s === 'watch'; };
     const ab = home => { const t = home ? g?.home : g?.away; return t?.abbr || t?.name || (home ? 'Home' : 'Away'); };
     const ml = markets?.get?.('moneyline') || null, sp = markets?.get?.('spread') || null, tot = markets?.get?.('total') || null;
     // Book line.
@@ -142,17 +146,19 @@
     const chips = [];
     if (ml) {
       const pct = num(ml.confidence) ?? (num(ml.model_probability) != null ? num(ml.model_probability) * 100 : null);
-      chips.push({ market: 'winner', label: 'ML', value: `${ab(!!ml.selection_home)}${pct != null ? ` ${Math.round(pct)}%` : ''}`, tier: ml.tier || null, hot: HOT.includes(ml.tier) });
+      chips.push({ market: 'winner', label: 'ML', value: `${ab(!!ml.selection_home)}${pct != null ? ` ${Math.round(pct)}%` : ''}`, tier: ml.tier || null, status: st('moneyline'), hot: lit('moneyline') });
     }
-    if (sp) chips.push({ market: 'spread', label: 'Spread', value: String(sp.selection || '').replace(/ -(?=\d)/, ' −'), tier: sp.tier || null, hot: HOT.includes(sp.tier) });
+    if (sp) chips.push({ market: 'spread', label: 'Spread', value: String(sp.selection || '').replace(/ -(?=\d)/, ' −'), tier: sp.tier || null, status: st('spread'), hot: lit('spread') });
     if (tot) {
       const over = /^over/i.test(String(tot.selection || ''));
-      chips.push({ market: 'total', label: 'Total', value: `${over ? 'O' : 'U'} ${num(tot.line) ?? String(tot.selection || '').replace(/^\D+/, '')}`, tier: tot.tier || null, hot: HOT.includes(tot.tier) });
+      chips.push({ market: 'total', label: 'Total', value: `${over ? 'O' : 'U'} ${num(tot.line) ?? String(tot.selection || '').replace(/^\D+/, '')}`, tier: tot.tier || null, status: st('total'), hot: lit('total') });
     }
+    // A Pass unit shows no pick label: the chip says the market is off.
+    chips.forEach(c => { if (c.status === 'pass') { c.value = 'off'; c.off = true; } });
     // Edge: model win chance minus the no-vig market chance for the same side.
     const mp = num(ml?.model_probability), mk = num(ml?.market_probability);
     const edge = ml && mp != null && mk != null
-      ? { pts: Math.round((mp - mk) * 1000) / 10, tier: tierName(ml.tier), hot: HOT.includes(ml.tier) } : null;
+      ? { pts: Math.round((mp - mk) * 1000) / 10, tier: tierName(ml.tier), status: st('moneyline'), hot: lit('moneyline') } : null;
     // Underdog flip — same rule as Performance (v327): book has plus money, model > 50%.
     const flip = !!(ml && num(ml.price) >= 100 && mp != null && mp > 0.5);
     // Projected score from the saved forecast (margin is HOME-oriented).
@@ -195,11 +201,12 @@
       }
     }
     moves.sort((a,b)=>['moneyline','spread','total'].indexOf(a.market)-['moneyline','spread','total'].indexOf(b.market));
-    return { line, moneyline, chips, edge, flip, proj, savedAt, moves, hot: HOT.includes(ml?.tier) };
+    const marks = chips.map(c => c.status);
+    return { line, moneyline, chips, edge, flip, proj, savedAt, moves, hot: chips.some(c => c.hot), mark: marks.includes('edge') ? 'edge' : marks.includes('watch') ? 'watch' : null };
   }
   function slateSummary(reads) {
     const list = reads || [];
-    return { games: list.length, edges: list.filter(r => r?.hot).length, flips: list.filter(r => r?.flip).length };
+    return { games: list.length, edges: list.filter(r => r?.mark === 'edge').length, watch: list.filter(r => r?.mark === 'watch').length, flips: list.filter(r => r?.flip).length };
   }
   function agenda(games, watch, filter = 'all', now = Date.now()) {
     const day = value => { const d = new Date(value); return Number.isFinite(d.getTime()) ? `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}` : null; };

@@ -156,4 +156,17 @@ The rules above are unchanged. These are facts and tooling added afterwards.
 - Daily refresh: the scheduled task "Sports Hub Market Check refresh (daily)" runs the
   script at 6:23 AM ET, commits the two data files on `lab/nightly` and updates the
   private preview. It changes nothing else.
-
+- Dec 18 2026, 11:05 PM ET (lab, not live): the app's pick displays now read these
+  statuses through one shared source, `market-check-status.js`. It loads
+  `data/market-check.json`, accepts it only when the schema and rules version match and
+  the snapshot is under 48 hours old, and answers `status(league, market)`. Nothing is
+  calculated from a model gap. Wired so far: the ticker's Model picks (Edge and Watch
+  lead and carry a badge, Pass picks are not listed), Today's game rows (chips, points
+  badge, the count strip and its "Marked only" filter; a Pass market reads "off"), the
+  Home board card badge and bottom-bar count ("model gap", never "edge"), and a
+  Market Check table at the top of Models → Performance. A missing, stale or invalid
+  snapshot marks nothing. A league listed in `gaps` cannot hold Edge or Watch. Saved
+  tiers, picks, grades and thresholds are unchanged and still feed the by-tier record.
+  Not wired yet: the Models board section headings and league slate cards (still grouped
+  by saved gap size), game reports, and the duo Today hub. Tests:
+  `tests/market-check-status.test.js`, `lab/market-status-ui-check.cjs`.
