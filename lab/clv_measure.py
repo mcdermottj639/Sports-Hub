@@ -10,7 +10,7 @@ Usage: python3 lab/clv_measure.py OUTDIR
 import json, sys, os, urllib.request, urllib.parse, datetime as dt
 K = 'sb_publishable_d5Jshv1Nakib7ROsgHVIVA_xHjp9QQV'
 U = 'https://oqrfdhoyyogjmiqmjhnp.supabase.co/rest/v1/'
-OFFICIAL = {'nfl': 'nfl-football-v1', 'cfb': 'v239', 'nba': 'nba-v1'}
+OFFICIAL = {'nfl': 'nfl-football-v1', 'cfb': 'v239', 'nba': 'nba-v1', 'cbb': 'cbb-v1'}
 LATE_MIN = 60
 
 def get(path):
@@ -20,7 +20,7 @@ def get(path):
 
 def picks(sport, ver):
     out, off = [], 0
-    sel = 'id,event_id,sport,market,model_version,starts_at,captured_at,selection,selection_home,price,line,provider,result,snapshot->odds'
+    sel = 'id,event_id,sport,market,model_version,starts_at,captured_at,selection,selection_home,price,line,provider,result,market_probability,snapshot->odds,priced:snapshot->pricedOdds'
     while True:
         rows = get(f'ai_predictions?select={sel}&sport=eq.{sport}&model_version=eq.{ver}&order=id&offset={off}&limit=1000')
         out += rows
@@ -80,9 +80,13 @@ def main(outdir):
                     over = str(r['selection']).upper().startswith('OVER')
                     val = (close - pick) if over else (pick - close)
             elif m == 'moneyline' and isinstance(r['selection_home'], bool):
-                o = r.get('odds') or {}
-                ph, pa = o.get('hML'), o.get('aML')
-                side_now = novig(ph, pa) if r['selection_home'] else novig(pa, ph)
+                # pick-time fair chance of the picked side: the saved market_probability,
+                # else the odds the saved price was filled from (pricedOdds), else capture odds
+                side_now = r.get('market_probability')
+                for o in (r.get('priced') or {}, r.get('odds') or {}):
+                    if side_now is not None: break
+                    ph, pa = o.get('hML'), o.get('aML')
+                    side_now = novig(ph, pa) if r['selection_home'] else novig(pa, ph)
                 side_close = novig(q['home_price'], q['away_price']) if r['selection_home'] else novig(q['away_price'], q['home_price'])
                 if side_now is not None and side_close is not None:
                     val = 100 * (side_close - side_now)  # +pts = market moved toward the pick

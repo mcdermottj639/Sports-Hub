@@ -212,17 +212,44 @@
   // number than the market closed at. Moneyline is price-based and not
   // measured here.
   const CLV_MARKETS = ['spread','total'];
-  // Sports whose last pregame quotes the odds collector saves (NBA since v352; lab/nightly).
-  const CLV_SPORTS = ['nfl','cfb','nba'];
+  // Lab (lab/nightly): moneyline is measured too, in chance points. Pick side's
+  // no-vig chance at the saved price vs at the last pregame quote; positive =
+  // the market moved toward the pick after it was saved.
+  const CLV_ALL = ['moneyline','spread','total'];
+  const CLV_MIN_N = 30; // averages under this many picks are not shown yet
+  // Sports whose last pregame quotes the odds collector saves (NBA since v352, CBB since 18 Dec 2026; lab/nightly).
+  const CLV_SPORTS = ['nfl','cfb','nba','cbb'];
   const CLV_LATE_MIN = 60; // quotes older than this before kickoff are flagged
   const quoteKey = r => `${r.sport}|${r.event_id}|${r.provider||''}`;
+  function fairSide(home, hML, aML) {
+    const h=A.implied(A.number(hML)), a=A.implied(A.number(aML));
+    if(!(h>0)||!(a>0))return null;
+    return (home?h:a)/(h+a);
+  }
+  // Pick-time fair chance of the picked side: the saved market_probability,
+  // else the odds the saved price was filled from, else the capture odds.
+  function pickFair(r) {
+    const mp=A.number(r.market_probability);
+    if(mp!=null&&mp>0&&mp<1)return mp;
+    for(const o of [r.snapshot?.pricedOdds,r.snapshot?.odds]){ const p=o?fairSide(r.selection_home,o.hML,o.aML):null; if(p!=null)return p; }
+    return null;
+  }
   function closingValue(r, quote) {
-    if(!r||!CLV_MARKETS.includes(r.market))return null;
+    if(!r||!CLV_ALL.includes(r.market))return null;
     const q=quote?.[r.market];
-    const pick=A.number(r.line), close=A.number(q?.line);
-    if(pick==null||close==null)return {status:'unavailable'};
+    if(!q)return {status:'unavailable'};
     const start=Date.parse(r.starts_at), seen=Date.parse(q.observed_at);
     const minutesBefore=Number.isFinite(start)&&Number.isFinite(seen)?Math.round((start-seen)/60000):null;
+    const tail={minutesBefore,stale:minutesBefore!=null&&minutesBefore>CLV_LATE_MIN,provider:q.provider_name||r.provider||null};
+    if(r.market==='moneyline'){
+      if(typeof r.selection_home!=='boolean')return {status:'unavailable'};
+      const pickProb=pickFair(r), closeProb=fairSide(r.selection_home,q.home_price,q.away_price);
+      if(pickProb==null||closeProb==null)return {status:'unavailable'};
+      return {status:'ok',unit:'chance',points:Math.round((closeProb-pickProb)*1000)/10,pickProb,closeProb,
+        closePrice:A.number(r.selection_home?q.home_price:q.away_price),...tail};
+    }
+    const pick=A.number(r.line), close=A.number(q.line);
+    if(pick==null||close==null)return {status:'unavailable'};
     let points, pickSel, closeSel;
     if(r.market==='spread'){
       if(typeof r.selection_home!=='boolean')return {status:'unavailable'};
@@ -234,12 +261,11 @@
       pickSel=pick; closeSel=close;
       points=over?close-pick:pick-close;
     }
-    return {status:'ok',points,pickLine:pickSel,closeLine:closeSel,minutesBefore,
-      stale:minutesBefore!=null&&minutesBefore>CLV_LATE_MIN,provider:q.provider_name||r.provider||null};
+    return {status:'ok',unit:'points',points,pickLine:pickSel,closeLine:closeSel,...tail};
   }
   function clvSummary(rows, quotes) {
     const out={};
-    for(const m of CLV_MARKETS){
+    for(const m of CLV_ALL){
       const vals=[];
       for(const r of rows||[]){
         if(r.market!==m||!settled(r))continue;
@@ -247,7 +273,7 @@
         if(v?.status==='ok')vals.push(v);
       }
       const n=vals.length, sum=vals.reduce((t,v)=>t+v.points,0);
-      out[m]={n,avg:n?sum/n:null,beat:vals.filter(v=>v.points>0).length,tied:vals.filter(v=>v.points===0).length,
+      out[m]={n,shown:n>=CLV_MIN_N,avg:n?sum/n:null,beat:vals.filter(v=>v.points>0).length,tied:vals.filter(v=>v.points===0).length,
         worse:vals.filter(v=>v.points<0).length,stale:vals.filter(v=>v.stale).length,
         pending:(rows||[]).filter(r=>r.market===m&&settled(r)).length-n};
     }
@@ -294,5 +320,5 @@
       })
       .map(rs=>rs.sort((a,b)=>MARKETS.indexOf(a.market)-MARKETS.indexOf(b.market)));
   }
-  return Object.freeze({SPORTS,MARKETS,HEADLINE_MARKETS,headline,legacy,valid,select,qualified,settled,summary,profit,series,weekly,benchmarks,splits,calibration,forecastErrors,games,fairAmerican,isFlip,flipStrength,flips,CLV_MARKETS,CLV_SPORTS,CLV_LATE_MIN,quoteKey,closingValue,clvSummary,CONTEST_SPLIT,CONTEST_MIN_N,GAP_BUCKETS,marketContest});
+  return Object.freeze({SPORTS,MARKETS,HEADLINE_MARKETS,headline,legacy,valid,select,qualified,settled,summary,profit,series,weekly,benchmarks,splits,calibration,forecastErrors,games,fairAmerican,isFlip,flipStrength,flips,CLV_MARKETS,CLV_ALL,CLV_MIN_N,CLV_SPORTS,CLV_LATE_MIN,quoteKey,closingValue,clvSummary,CONTEST_SPLIT,CONTEST_MIN_N,GAP_BUCKETS,marketContest});
 });
