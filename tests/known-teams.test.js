@@ -1,7 +1,8 @@
 'use strict';
 // v402: no pick until both teams are known. The scheduled collector is run whole here, with
 // ESPN and the database replaced by small stand-ins, so every sport and every version it
-// writes goes through the real code. Placeholder teams are copied from ESPN's live feed.
+// writes goes through the real code. The TBD teams are copied from ESPN's live feed. The
+// two-name ones come from picks saved in October; their ids were not kept, so these are made up.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
