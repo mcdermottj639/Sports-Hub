@@ -153,9 +153,10 @@ The rules above are unchanged. These are facts and tooling added afterwards.
   it appears (`STILL:` after that), and the page says the league is not being checked.
 - `scripts/market-check-preview.mjs <out-dir>` builds a self-contained copy of the page
   (numbers written into the page) for Jack's private preview link.
-- Daily refresh: the scheduled task "Sports Hub Market Check refresh (daily)" runs the
-  script at 6:23 AM ET, commits the two data files on `lab/nightly` and updates the
-  private preview. It changes nothing else.
+- Daily refresh: `.github/workflows/market-check-data.yml` on main, 11:23 UTC. It commits only
+  the two data files. The Claude task that refreshed `lab/nightly` at 6:23 AM ET was turned off
+  on Dec 23 2026 (Jack), so the lab gets new numbers when it merges main. The private preview
+  page is no longer updated. The app has the same page.
 - Dec 18 2026, 11:05 PM ET (lab, not live): the app's pick displays now read these
   statuses through one shared source, `market-check-status.js`. It loads
   `data/market-check.json`, accepts it only when the schema and rules version match and
