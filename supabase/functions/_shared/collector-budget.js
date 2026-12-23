@@ -15,8 +15,10 @@
  *    ahead still gets its first pregame observation well before tip-off)
  * Price enrichment still runs for every eligible game in the caller.
  *
- * `pregameEligible` is the collector's eligibility predicate, extracted verbatim
- * so it is testable; it is unchanged.
+ * `pregameEligible` is the collector's one eligibility rule, for every sport and every
+ * version it writes. v402: both teams must be known (known-teams.js, loaded first). A
+ * game with an open side is skipped like a started one: no forecast, no error, no use
+ * of the cap, and it is forecast on the first run after ESPN names both teams.
  *
  * CFB uses the same plan with no cap, and two extra guards: a game is reused only
  * when its first research observation (`requireVersions`) is saved too, and never
@@ -28,7 +30,7 @@
  const DEFAULT_CAP=6;
  function pregameEligible(g,now){
   const t=typeof now==='number'?now:Date.now();
-  return !(g.state!=='pre'||g.seasonType===1||!(Date.parse(g.date)>t)||/postpon|cancel|suspend|delay/i.test(String(g.status||'')));
+  return root.SportsHubKnownTeams.both(g)&&!(g.state!=='pre'||g.seasonType===1||!(Date.parse(g.date)>t)||/postpon|cancel|suspend|delay/i.test(String(g.status||'')));
  }
  // Markets this run could still write for a game, given the posted odds.
  // A moneyline is always written when a forecast exists; spread/total need a

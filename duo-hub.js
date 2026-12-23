@@ -66,7 +66,7 @@
       const rank=x=>x.g.state==='in'?0:x.pinned?1:x.g.state==='post'&&now-Date.parse(x.g.date)<12*3600000?2:x.g.state==='pre'?3:4;
       return rank(a)-rank(b);
     });
-    const automatic=eligible.filter(x=>!manualOnly(x));
+    const automatic=eligible.filter(x=>!manualOnly(x)&&!root.SportsHubKnownTeams?.waiting(x.g));
     let live,next,final;
     for(const x of automatic){
       const time=Date.parse(x.g.date);
@@ -179,7 +179,7 @@
     const bars=m!=null?`<div class="between hubForecastTop">${btn(esc(side)+' '+(research?'research %':g.state==='pre'?'win probability':'pregame win %')+swap,'flip','hubFlip','Switch forecast to '+club(home?g.away:g.home))}
       ${btn((p==null?'No market':signed(100*(m-p))+' pp')+svg('M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5M12 7v.1'),'market:'+key(x),'hubGap','Inspect forecast and market data')}</div>
       ${btn([['Model',m],['Market',p]].map(([name,v])=>`<span><span>${name}</span><i><em style="width:${(v||0)*100}%"></em></i><b>${pct(v)}</b></span>`).join(''),'market:'+key(x),'hubMeter','Inspect the pregame lines')}`:
-      `<div class="hubAwait">${esc(data.cloudFailed?'Saved forecasts unavailable':data.cloudAt?'No official pregame forecast for this game':'Checking saved forecasts…')}</div>`;
+      `<div class="hubAwait">${esc(root.SportsHubKnownTeams?.waiting(x.g)?'Waiting for both teams':data.cloudFailed?'Saved forecasts unavailable':data.cloudAt?'No official pregame forecast for this game':'Checking saved forecasts…')}</div>`;
     const proj=num(sp?.projection);
     const details=[['Saved spread',sp?.selection],['Projection',proj===null?'—':proj===0?'Even':club(proj<0?g.away:g.home)+' by '+Math.abs(proj).toFixed(1)],[tot?.snapshot?.researchOnly||['cfb','cbb'].includes(x.sport)?'Research total':'Total forecast',num(tot?.projection)?.toFixed(1)]];
     const line=[sp?.selection,tot?.line!=null?'O/U '+tot.line:''].filter(Boolean).join(' · ');
@@ -222,7 +222,7 @@
   }
   function board(){
     const card=(logo,title,small,value,act,cls='')=>btn(`<span class="hubAvatar">${logo}</span><span class="grow"><b>${esc(title)}</b><small>${esc(small)}</small></span><span class="hubValue">${value}</span>${arrow}`,act,'hubItem '+cls);
-    const cand=items.filter(x=>x.g.state==='pre'&&Date.parse(x.g.date)>Date.now()).map(x=>{
+    const cand=items.filter(x=>x.g.state==='pre'&&Date.parse(x.g.date)>Date.now()&&!root.SportsHubKnownTeams?.waiting(x.g)).map(x=>{
       const ml=data.forecasts.get(key(x))?.get('moneyline');
       return {x,ml,gap:num(ml?.market_probability)!=null&&num(ml.model_probability)!=null?100*(ml.model_probability-ml.market_probability):null};
     });

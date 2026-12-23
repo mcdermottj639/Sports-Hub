@@ -109,6 +109,7 @@
     const result = new Map();
     for (const r of rows || []) {
       if (r.model_version !== wanted(version, r.sport) || r.result === 'void' || !SPORTS.includes(r.sport)
+        || globalThis.SportsHubKnownTeams?.open(r.matchup) // v402: saved before both teams were known
         || !['moneyline','spread','total'].includes(r.market)
         || !(Date.parse(r.captured_at) < Date.parse(r.starts_at))) continue;
       const k = key(r.sport, r.event_id);

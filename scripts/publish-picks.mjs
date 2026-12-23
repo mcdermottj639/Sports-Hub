@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+require('../supabase/functions/_shared/known-teams.js');
 const Desk = require('../desk-core.js');
 const Live = require('../supabase/functions/_shared/nfl-live.js');
 

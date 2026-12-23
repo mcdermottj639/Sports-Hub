@@ -48,7 +48,7 @@
   function buildPickItems(rows, now = Date.now(), statusOf = (sport, market) => root.SportsHubMarketStatus?.status(sport, market) ?? null) {
     const rank = (r) => { const s = statusOf(r.sport, r.market); return s === 'edge' ? 0 : s === 'watch' ? 1 : 2; };
     return (rows || [])
-      .filter((r) => isCurrent(r) && r.result === 'pending')
+      .filter((r) => isCurrent(r) && r.result === 'pending' && !root.SportsHubKnownTeams?.open(r.matchup))
       .filter((r) => { const t = Date.parse(r.starts_at); return t > now - 4 * HR && t < now + 30 * HR; })
       .filter((r) => statusOf(r.sport, r.market) !== 'pass' && !root.SportsHubMarketStatus?.projectionOnly(r.sport, r.market))
       .sort((a, b) => rank(a) - rank(b)
@@ -167,7 +167,7 @@
   }
   function buildScoreItems(list, h = {}) {
     const rank = { live: 0, scheduled: 1, final: 2 };
-    return (list || []).filter((x) => x?.g?.id).map(({ sport, g, savedScore }) => buildScoreItem(sport, g, h, savedScore))
+    return (list || []).filter((x) => x?.g?.id && !root.SportsHubKnownTeams?.waiting(x.g)).map(({ sport, g, savedScore }) => buildScoreItem(sport, g, h, savedScore))
       .sort((a, b) => rank[a.state] - rank[b.state] || (b.fav ? 1 : 0) - (a.fav ? 1 : 0)
         || (Date.parse(a.g.date) || 0) - (Date.parse(b.g.date) || 0));
   }

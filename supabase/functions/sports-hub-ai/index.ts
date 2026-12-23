@@ -2,6 +2,7 @@ import '../_shared/nba-model-config.js';
 import '../_shared/nba-model.js';
 import '../_shared/cbb-model.js';
 import '../_shared/cbb-model-config.js';
+import '../_shared/known-teams.js';
 import '../_shared/collector-budget.js';
 import {footballEvidence, researchRows} from './football-research.ts';
 import '../_shared/market-probability-config.js';
@@ -10,7 +11,7 @@ import {signalsEnabled, captureSignalQuotes, signalInputs, saveSignalDecision, s
 const MODEL_VERSION = 'v239'; // CFB/MLB and the retained NFL comparison.
 const NFL_LIVE = (globalThis as any).SportsHubNFLLive;
 const modelVersionFor = (sport:string) => NFL_LIVE.versionFor(sport);
-const APP_VERSION = 'v400';
+const APP_VERSION = 'v402';
 const BUDGET = (globalThis as any).SportsHubCollectorBudget;
 const SPORTS = ['nfl', 'cfb', 'mlb', 'nba', 'cbb'] as const;
 type Sport = typeof SPORTS[number];
@@ -347,7 +348,7 @@ Deno.serve(async(req:Request)=>{
     run=(await db('ai_job_runs',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({started_at:started,sports:[...SPORTS]})}))[0];
     captureSignals=await signalsEnabled(db).catch(()=>{signalError();return false;});
     graded=await gradePending(async(g:any)=>{
-      if(!['nfl','cfb'].includes(g.sport)||(globalThis as any).SportsHubFootballResearch.phase(g.date,new Date().toISOString())!=='near')return;
+      if(!['nfl','cfb'].includes(g.sport)||!(globalThis as any).SportsHubKnownTeams.both(g)||(globalThis as any).SportsHubFootballResearch.phase(g.date,new Date().toISOString())!=='near')return;
       try {
         const version=(globalThis as any).SportsHubFootballResearch.versionFor(g.sport);
         const existing=await db(`ai_predictions?event_id=eq.${encodeURIComponent(g.id)}&model_version=eq.${version}-near&select=id&limit=1`);
