@@ -9,7 +9,7 @@ const NFL_FIT = require('../nfl-model.js');
 function load() {
   const storage = new Map();
   const live = require('../supabase/functions/_shared/nfl-live.js');
-  const s = vm.createContext({ AI_MATH, NFL_FIT, Date, console, SportsHubNFLLive:live, modelVersionFor:live.versionFor, SportsHubMarketProbability: require('../supabase/functions/_shared/market-probability.js'), SportsHubSignalsCore: require('../supabase/functions/_shared/betting-signals-core.js'),
+  const s = vm.createContext({ AI_MATH, NFL_FIT, Date, console, SportsHubNFLLive:live, modelVersionFor:live.versionFor, SportsHubMarketStatus: require('../market-check-status.js'), SportsHubMarketProbability: require('../supabase/functions/_shared/market-probability.js'), SportsHubSignalsCore: require('../supabase/functions/_shared/betting-signals-core.js'),
     localStorage: { getItem: (k) => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)) },
     clamp: (v, lo, hi) => Math.max(lo, Math.min(hi, v)), logistic: (z) => 1 / (1 + Math.exp(-z)),
     esc: (x) => String(x ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
@@ -33,7 +33,7 @@ function load() {
     }
     script.runInContext(s);
   }
-  for (const name of ['statVal', 'shrinkERA', 'cfbTierFromName', 'cfbRating', 'normCdf', 'invNorm', 'projMarginFor', 'predictGame', 'computePregamePrediction', 'restoreForecast', 'normOdds', 'marketHomeProb', 'pickedPrice', 'pickTier', 'marketGap', 'atsRead', 'atsCall', 'totalRead', 'recordResult', 'recordPick', 'recordAtsPick', 'recordTotalPick', 'atsResult', 'gradePending', 'tallyStats', 'marketProbabilityFor', 'marketProbabilityHTML', 'pickSnapshot', 'commitRow', 'slateDateFor', 'savedPickForGame', 'nextWeekRequest', 'comparisonGraphic', 'moneylineValuesHTML', 'nflNoBet', 'marketRowsHTML']) {
+  for (const name of ['statVal', 'shrinkERA', 'cfbTierFromName', 'cfbRating', 'normCdf', 'invNorm', 'projMarginFor', 'predictGame', 'computePregamePrediction', 'restoreForecast', 'normOdds', 'marketHomeProb', 'pickedPrice', 'pickTier', 'marketGap', 'atsRead', 'atsCall', 'projectionOnly', 'projectionText', 'totalRead', 'recordResult', 'recordPick', 'recordAtsPick', 'recordTotalPick', 'atsResult', 'gradePending', 'tallyStats', 'marketProbabilityFor', 'marketProbabilityHTML', 'pickSnapshot', 'commitRow', 'slateDateFor', 'savedPickForGame', 'nextWeekRequest', 'comparisonGraphic', 'moneylineValuesHTML', 'nflNoBet', 'marketRowsHTML']) {
     const match = source.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'));
     assert.ok(match, name); vm.runInContext(match[0], s);
   }
@@ -201,11 +201,11 @@ test('market graphics name the projected winner, not the side taking points', ()
   assert.match(html, /Compare both moneyline prices/); assert.match(html, /role="img"/);
   assert.doesNotMatch(html, /NaN|undefined|guaranteed/i);
 });
-test('NFL no-bet label is display-only: under-60% winners and every total', () => {
+test('NFL no-bet label is display-only: winners under 60%, and no longer totals', () => {
   const s = load();
   assert.match(s.nflNoBet('nfl', 'winner', { conf: 59 }), /No-bet/);
   assert.equal(s.nflNoBet('nfl', 'winner', { conf: 60 }), '');
-  assert.match(s.nflNoBet('nfl', 'total', { conf: 80 }), /No-bet/);
+  assert.equal(s.nflNoBet('nfl', 'total', { conf: 80 }), ''); // v401: totals show no side to label
   assert.equal(s.nflNoBet('cfb', 'total', { conf: 50 }), '');
   assert.equal(s.nflNoBet('mlb', 'winner', { conf: 51 }), '');
 });

@@ -126,9 +126,15 @@
     }).join('')}</div>${warn}`;
   }
 
+  // v401: football totals show the model's number and the line, never a side
+  // (same rule and wording as market-check-status.js; this page loads alone).
+  const onlyProjection = (g, m) => m === 'total' && (g.sport === 'nfl' || g.sport === 'cfb');
+  const projectionText = k => `${k.model == null ? 'No projection saved' : `Model ${Number(k.model).toFixed(1)}`} \u00b7 ${k.line == null ? 'no line' : `line ${Number(k.line)}`}`;
+
   function chip(g, m) {
     const k = g.markets[m];
     if (!k) return '';
+    if (onlyProjection(g, m)) return `<i class="st-forecast">${esc(projectionText(k))}</i>`;
     if (k.status === 'pass') return `<i class="st-pass">${MARKET[m]} off</i>`;
     let text = k.pick;
     if (m === 'moneyline') text = `${k.side === 'home' ? g.home : k.side === 'away' ? g.away : k.pick}${k.model != null ? ' ' + Math.round(k.model * 100) + '%' : ''}`;
@@ -139,6 +145,7 @@
   function gameDetail(g) {
     const rows = ['moneyline', 'spread', 'total'].filter(m => g.markets[m]).map(m => {
       const k = g.markets[m];
+      if (onlyProjection(g, m)) return `<div class="mc-gd-row st-forecast"><span>${MARKET[m]}<small>Projection</small></span><b>${esc(projectionText(k))}</b></div>`;
       const gap = k.gap == null ? '\u2014' : m === 'moneyline' ? `${signed(k.gap, 1)} pts of chance` : `${k.gap.toFixed(1)} pts from the line`;
       return `<div class="mc-gd-row st-${k.status}"><span>${MARKET[m]}<small>${LABEL[k.status]}</small></span><b>${esc(k.pick)}${k.price != null ? `<small>${signed(k.price, 0)}</small>` : ''}</b><em>${gap}</em></div>`;
     }).join('');

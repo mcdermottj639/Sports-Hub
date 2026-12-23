@@ -43,13 +43,14 @@
   // Badges come from Market Check (league × market status in the validated
   // snapshot), never from the saved tier or a model gap: Edge and Watch units
   // lead and carry their badge, Forecast units carry none, Pass units are not
-  // listed. No snapshot (statusOf returns null) = no badge.
+  // listed. No snapshot (statusOf returns null) = no badge. Football totals are
+  // projections, not picks (v401), so they are never listed here.
   function buildPickItems(rows, now = Date.now(), statusOf = (sport, market) => root.SportsHubMarketStatus?.status(sport, market) ?? null) {
     const rank = (r) => { const s = statusOf(r.sport, r.market); return s === 'edge' ? 0 : s === 'watch' ? 1 : 2; };
     return (rows || [])
       .filter((r) => isCurrent(r) && r.result === 'pending')
       .filter((r) => { const t = Date.parse(r.starts_at); return t > now - 4 * HR && t < now + 30 * HR; })
-      .filter((r) => statusOf(r.sport, r.market) !== 'pass')
+      .filter((r) => statusOf(r.sport, r.market) !== 'pass' && !root.SportsHubMarketStatus?.projectionOnly(r.sport, r.market))
       .sort((a, b) => rank(a) - rank(b)
         || Date.parse(a.starts_at) - Date.parse(b.starts_at) || String(a.event_id).localeCompare(String(b.event_id)))
       .slice(0, PICK_CAP)

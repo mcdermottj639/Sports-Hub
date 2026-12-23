@@ -72,6 +72,22 @@
   const shown = (sport, m) => status(sport, m) !== 'pass';
   const rank = (sport, m) => { const s = status(sport, m); return s === 'edge' ? 0 : s === 'watch' ? 1 : 2; };
 
+  // v401: football totals are a projection, not a pick. On games the models had
+  // not seen, the betting line missed by less than they did (Performance >
+  // Football totals test), so every screen prints "Model 46.1 · line 44.5" and
+  // never an over or under. A fixed list, not a snapshot status: Market Check
+  // cannot switch a side back on. Settled rows keep the side they were saved with.
+  const PROJECTION_ONLY = ['nfl|total', 'cfb|total'];
+  const projectionOnly = (sport, m) => PROJECTION_ONLY.includes(key(sport, m));
+  /** The one wording for those markets. */
+  const projectionText = (projection, line) => {
+    const n = (v) => (v == null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+    const p = n(projection), l = n(line);
+    return `${p == null ? 'No projection saved' : `Model ${p.toFixed(1)}`} \u00b7 ${l == null ? 'no line' : `line ${l}`}`;
+  };
+  /** True when a saved row must be shown without its side. */
+  const sideHidden = (r) => projectionOnly(r?.sport, r?.market) && !['win', 'loss', 'push'].includes(r?.result);
+
   let loading = null;
   /** Read the snapshot once per page load; consumers repaint on `sportshub:market-status`. */
   function load(fetchImpl = root && root.fetch) {
@@ -89,5 +105,6 @@
   }
   if (root && root.document && typeof root.fetch === 'function') load();
 
-  return Object.freeze({ RULES, STATUSES, LABEL, MAX_AGE_H, MIN_CLOSE, parse, set, clear, state, status, badge, shown, rank, load });
+  return Object.freeze({ RULES, STATUSES, LABEL, MAX_AGE_H, MIN_CLOSE, parse, set, clear, state, status, badge, shown, rank,
+    projectionOnly, projectionText, sideHidden, load });
 });

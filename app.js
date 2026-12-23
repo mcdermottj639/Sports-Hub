@@ -1,7 +1,7 @@
 // Sports-Hub — static browser UI. Live cards come straight from ESPN; durable
 // AI Picks history is read from the scheduled Supabase collector.
 
-const APP_VERSION = 'v400';
+const APP_VERSION = 'v401';
 // UI-only releases must not reset the model's evaluation cohort.
 const AI_MODEL_VERSION = 'v239'; // Other leagues and the archived NFL baseline.
 function modelVersionFor(sport) { return globalThis.SportsHubNFLLive.versionFor(sport); }
@@ -2584,7 +2584,7 @@ async function predictGame(sport, g, opts) {
     return saved ? { ...saved, savedFallback: true } : null;
   }
   const info = normOdds(g.odds, g.home.name, g.away.name, g.home.abbr, g.away.abbr);
-  const r = {g,sport,p,info,atsR:atsRead(sport,g,p,info),totR:totalRead(sport,p,info)};
+  const r = {g,sport,p,info,atsR:atsRead(sport,g,p,info),totR:totalRead(sport,p,info,true)};
   lock.capture(sport,g,p,info,{spread:marketProbabilityFor(r,'spread'),total:marketProbabilityFor(r,'total')});
   return p;
 }
@@ -2873,7 +2873,10 @@ function aiPickHead(pred, sport, g, info) {
       <span class="ai-sel bb-muted">no spread posted</span></div>`);
   }
 
-  if (tot) {
+  if (tot?.projectionOnly) {
+    rows.push(`<div class="ai-play"><span class="ai-mkt">Total</span>
+      <span class="ai-sel"><b>${projectionText(tot.proj, tot.line)}</b></span></div>`);
+  } else if (tot) {
     rows.push(`<div class="ai-play"><span class="ai-mkt">Total</span>
       <span class="ai-sel"><b>${tot.side} ${tot.line}</b></span>
       ${pill(`${Math.abs(tot.diff).toFixed(1)} pts`, tot.diff, TOT_EDGE_MIN[sport] ?? 1)}</div>`);
@@ -2890,7 +2893,7 @@ function aiPickHead(pred, sport, g, info) {
   // Which rows are bets and which are only reads. The heat colour already
   // carries the magnitude (cold = under the bar), so this stays to one short
   // line rather than the three it used to run to.
-  const soft = [ats && !ats.pinned && !ats.qualifies ? 'spread' : '', tot && !tot.qualifies ? 'total' : '']
+  const soft = [ats && !ats.pinned && !ats.qualifies ? 'spread' : '', tot && !tot.projectionOnly && !tot.qualifies ? 'total' : '']
     .filter(Boolean);
   const softNote = soft.length
     ? `<div class="ai-why">The ${soft.join(' and ')} ${soft.length > 1 ? 'reads do' : 'read does'} not qualify — a threshold or data-quality check is unmet. Shown for context, not counted as a play.</div>`
@@ -3590,13 +3593,14 @@ function gameReportHTML(sport, g, pred, info, report, data) {
 
     // ---- Total ---------------------------------------------------------------
     if (pred.projTotal != null) {
-      const tr = totalRead(sport, pred, info);
+      const tr = totalRead(sport, pred, info), only = projectionOnly(sport, 'total');
       const line = info?.ou != null ? Number(info.ou) : null;
-      // model 50.7 vs 52.5 → Under.
-      const side = line != null ? (pred.projTotal < line ? 'Under' : pred.projTotal > line ? 'Over' : null) : null;
-      const pill = !tr ? (side == null && line != null ? '<span class="gr-pill none">model lands on the number</span>' : '')
+      // model 50.7 vs 52.5 → Under. Football totals name no side (v401).
+      const side = line != null && !only ? (pred.projTotal < line ? 'Under' : pred.projTotal > line ? 'Over' : null) : null;
+      const pill = only ? `<span class="gr-pill none">${isFinal ? `final total ${hs + as}` : tr?.broken ? 'data hole — ignore this number' : 'projection only'}</span>`
+        : !tr ? (side == null && line != null ? '<span class="gr-pill none">model lands on the number</span>' : '')
         : tr.broken ? '<span class="gr-pill none">data hole — not a play</span>'
-        : `<span class="gr-pill ${heatCls(tr.diff, TOT_EDGE_MIN[sport] ?? 1)}">${tr.side === 'OVER' ? 'Over' : 'Under'} ${tr.line} · ${Math.abs(tr.diff).toFixed(1)} ${sport === 'mlb' ? 'runs' : 'pts'}${sport === 'nfl' && typeof nflNoBet === 'function' && nflNoBet(sport, 'total', pred) ? ' · no-bet' : tr.qualifies ? '' : ' · read only'}</span>`;
+        : `<span class="gr-pill ${heatCls(tr.diff, TOT_EDGE_MIN[sport] ?? 1)}">${tr.side === 'OVER' ? 'Over' : 'Under'} ${tr.line} · ${Math.abs(tr.diff).toFixed(1)} ${sport === 'mlb' ? 'runs' : 'pts'}${tr.qualifies ? '' : ' · read only'}</span>`;
       const model = `<div class="gr-big">${pred.projTotal.toFixed(1)}</div><div class="gr-sm">model total${side ? ` → ${side}` : ''}</div>`;
       const book = `<div class="gr-big">${line != null ? `O/U ${line}` : '<span class="gr-none">no total posted</span>'}</div>
         <div class="gr-sm">${moveTxt(mv?.first?.ou, mv?.last?.ou, (v) => String(v))}</div>`;
@@ -3605,13 +3609,9 @@ function gameReportHTML(sport, g, pred, info, report, data) {
       const rows = sp ? [{ label: 'Over', handle: sp.away?.total_handle, bets: sp.away?.total_bets }, { label: 'Under', handle: sp.home?.total_handle, bets: sp.home?.total_bets }] : [];
       const ln = leanOf(rows);
       const extras = [moneyRows(rows), ln ? flag(`Dollars lean the ${esc(ln.label)} — ${Math.round(ln.handle)}% of $ on ${Math.round(ln.bets)}% of bets`) : ''];
-      // One caveat line, not two: the NFL no-bet label and the under-bar read
-      // are both reasons this is not a play, so they share a sentence.
-      const noBetT = sport === 'nfl' && typeof nflNoBet === 'function' ? nflNoBet(sport, 'total', pred) : '';
-      const underT = tr && !tr.broken && !tr.qualifies ? `${Math.abs(tr.diff).toFixed(1)} ${sport === 'mlb' ? 'runs' : 'pts'} is under the ${TOT_EDGE_MIN[sport] ?? 1}-${sport === 'mlb' ? 'run' : 'pt'} play bar — still tracked, not a play` : '';
-      if (noBetT) extras.push(`<div class="ai-nobet">${esc(noBetT)}${underT ? ` · ${underT}` : ''}.</div>`);
-      else if (underT) extras.push(`<div class="ai-why">${underT}.</div>`);
-      const toP = tr && typeof marketProbabilityFor === 'function' ? marketProbabilityFor({ g, sport, p: pred, totR: tr }, 'total') : null;
+      if (only) extras.push('<div class="ai-why">A projection, not a pick. On football totals the betting line has been closer than the model.</div>');
+      else if (tr && !tr.broken && !tr.qualifies) extras.push(`<div class="ai-why">${Math.abs(tr.diff).toFixed(1)} ${sport === 'mlb' ? 'runs' : 'pts'} is under the ${TOT_EDGE_MIN[sport] ?? 1}-${sport === 'mlb' ? 'run' : 'pt'} play bar — still tracked, not a play.</div>`);
+      const toP = tr && !only && typeof marketProbabilityFor === 'function' ? marketProbabilityFor({ g, sport, p: pred, totR: tr }, 'total') : null;
       if (toP) extras.push(`<div class="ai-why">Experimental hit chance ${(toP.prob * 100).toFixed(1)}% excluding pushes (${toP.n} past errors).</div>`);
       const tot = isFinal && line != null && side ? hs + as : null;
       const toRes = tot == null ? null : tot === line ? 'push' : (tot > line) === (side === 'Over');
@@ -4510,7 +4510,7 @@ function recordPanel(det, pend, sport) {
       const d = String(e.date || '');
       const dd = d.length === 8 ? `${Number(d.slice(4, 6))}/${Number(d.slice(6, 8))}` : '';
       const mark = e.a ? '📐' : e.t ? '🎯' : '';
-      const pk = e.t ? `${e.pick} ${e.line}` : e.pick;
+      const pk = !e.t ? e.pick : projectionOnly(e.sport, 'total') ? projectionText(e.proj, e.line) : `${e.pick} ${e.line}`;
       return `<div class="rep-pick" style="opacity:.72"><span class="rep-i">⏳${mark}</span><span class="rep-m">${esc(e.m || '')}</span><span class="rep-p">${esc(pk || '')}${e.conf ? ` <span class="rep-cf">${e.conf}%</span>` : ''}</span><span class="rep-d">${dd}</span></div>`;
     }).join('');
     box.insertAdjacentHTML('beforeend', pRows + pShRow + pendRows +
@@ -4568,9 +4568,9 @@ const MODEL_NOTES = {
   cfb: {
     fitted: [
       ['tier points P4 +12 / G5 0 / FCS −12', 'v205, matched to the market across 19 games by matchup type — so a cupcake prices like a cupcake'],
-      ['total −2.6 pts', 'v318, fitted to the book on 64 pre-change saved totals (raw total ran +2.58 above the line; 57 of 64 picks OVER) — totals stay research-only'],
+      ['total −2.6 pts', 'v318, fitted to the book on 64 pre-change saved totals (raw total ran +2.58 above the line; 57 of 64 picks OVER) — totals show a projection only'],
     ],
-    guesses: ['shrink 0.8', 'cap 90%', 'home field 3 pts', 'sharp 3 pts/unit', 'form ×0.25', 'totals floor 6'],
+    guesses: ['shrink 0.8', 'cap 90%', 'home field 3 pts', 'sharp 3 pts/unit', 'form ×0.25'],
     open: 'Margin vs the book should sit near <b>0.0</b> with the dog-side share near <b>50%</b>. Before v205 it read −11.8 with the model on the dog side of <b>19 of 19</b> spreads. Fit from that instrument on 🧪 Calibration — <b>never from the ATS picks this model itself produced.</b>',
   },
   nfl: {
@@ -4579,7 +4579,7 @@ const MODEL_NOTES = {
       ['QB and matchup inputs', 'opponent-adjusted pass/rush efficiency, QB changes and accuracy, protection, explosives and pace'],
       ['Historical result', 'total MAE 10.59 vs old 10.87; margin 10.24 vs 10.14; winner Brier .226 vs .218 (lower is better)'],
     ],
-    guesses: ['ATS floor 2 pts', 'totals floor 4 pts', 'Future calibration remains unproven'],
+    guesses: ['ATS floor 2 pts', 'Future calibration remains unproven'],
     open: 'The former challenger is now <b>the live NFL model</b> by owner choice. The historical performance gate has not passed. New official results start with nfl-football-v1; v239 remains the saved comparison. Coaching, clutch and weather add zero extra points. No betting profitability is established.',
   },
   nba: {
@@ -4700,7 +4700,9 @@ function modelPanel(sport) {
     ${ATS_SPORTS.has(sport)
       ? row('Spread', `plays at ${n(ATS_EDGE_MIN[sport] + '+')} points off the number${sport === 'nfl' && NFL_FIT ? '. The NFL margin is fitted directly in points and has no artificial probability ceiling.' : sport === 'nfl' ? `. The fallback projected margin comes back out of the win probability (spread SD ${PD_SD.nfl}), so it tops out around ${(PD_SD.nfl * 2.054).toFixed(1)} points — past that the model is pinned and refuses the play.` : ''}`)
       : row('Spread', 'not played — the model only takes a spread where the market is a spread market first.')}
-    ${row('Total', `plays at ${n(totFloor + '+')} ${unit} off the O/U · <b>refused</b> past ${n(totMax)} ${unit}, where the projection is a data hole rather than a bold call${sport === 'mlb' ? `. Park run environment is applied at ×${PARK_WEIGHT}.` : ''}`)}
+    ${projectionOnly(sport, 'total')
+      ? row('Total', 'a projection beside the line, never an over or under. On football totals the betting line has been closer than the model. <b>Performance › Football totals test</b> has the numbers.')
+      : row('Total', `plays at ${n(totFloor + '+')} ${unit} off the O/U · <b>refused</b> past ${n(totMax)} ${unit}, where the projection is a data hole rather than a bold call${sport === 'mlb' ? `. Park run environment is applied at ×${PARK_WEIGHT}.` : ''}`)}
     ${sec('How much to trust the numbers')}`;
   h += row('Calibration evidence', notes.fitted.length
     ? notes.fitted.map(([t, why]) => `${pill(t, 'fit')}<span class="mc-why">${why}</span>`).join('')
@@ -4870,17 +4872,28 @@ function heatCls(edge, bar) {
   return (HEAT_STEPS.find((h) => r < h.under) || HEAT_STEPS[HEAT_STEPS.length - 1]).cls;
 }
 
+// v401: which markets show a projection and never a side (market-check-status.js).
+function projectionOnly(sport, market) { return !!globalThis.SportsHubMarketStatus?.projectionOnly(sport, market); }
+function projectionText(projection, line) { return globalThis.SportsHubMarketStatus.projectionText(projection, line); }
+
 // The model's raw totals read, same idea: always computed, flagged for whether
 // it clears the sport's own floor.
-function totalRead(sport, pred, info) {
+//
+// v401: a football total is a projection, not a pick, so its read carries no
+// side. `forRecord` is the raw read this device has always saved and graded.
+function totalRead(sport, pred, info, forRecord = false) {
   if (pred?.projTotal == null || info?.ou == null) return null;
   const line = Number(info.ou);
   if (!isFinite(line)) return null;
   const diff = pred.projTotal - line;
-  if (!isFinite(diff) || diff === 0) return null;
+  if (!isFinite(diff)) return null;
   // broken (v204): past TOT_MAX_DIFF the projection is a data hole, not a
   // read. Shown so the card can say so; never a play.
   const broken = Math.abs(diff) > (TOT_MAX_DIFF[sport] ?? 4);
+  if (!forRecord && projectionOnly(sport, 'total')) {
+    return { side: null, projectionOnly: true, qualifies: false, line, proj: pred.projTotal, diff, broken };
+  }
+  if (diff === 0) return null;
   return { side: diff > 0 ? 'OVER' : 'UNDER', line, proj: pred.projTotal, diff, broken,
     qualifies: !pred.researchOnly && !pred.thin && !pred.blockedReasons?.length && !broken && Math.abs(diff) >= (TOT_EDGE_MIN[sport] ?? 1) };
 }
@@ -4907,7 +4920,7 @@ async function buildBoard(sport, games, opts = {}) {
     const info = p?.locked ? p.lockedOdds : p ? normOdds(g.odds, g.home.name, g.away.name, g.home.abbr, g.away.abbr) : null;
     const gap = p && info ? marketGap(p, info) : null;
     const tier = pickTier(p, info, gap);
-    let tot = null;
+    let tot = null, totRec = null;
     if (p?.projTotal != null && info?.ou != null) {
       const diff = p.projTotal - Number(info.ou);
       // Sample EVERY priced game: the floor below decides what becomes a PICK,
@@ -4917,7 +4930,7 @@ async function buildBoard(sport, games, opts = {}) {
       const floor = TOT_EDGE_MIN[sport] ?? 1;
       // v204: a projection past TOT_MAX_DIFF is refused here, not promoted —
       // the tier ladder is what turned a 17.3-run total into a "best bet".
-      if (totalRead(sport, p, info)?.qualifies) {
+      if (totalRead(sport, p, info, true)?.qualifies) {
         // Totals are tiered on the same ladder as the moneyline, in units of
         // the sport's own floor: 2× the floor is a best bet, 1× an edge. A
         // totals disagreement is an edge like any other, and without a tier it
@@ -4925,6 +4938,9 @@ async function buildBoard(sport, games, opts = {}) {
         tot = { side: diff > 0 ? 'OVER' : 'UNDER', line: Number(info.ou), proj: p.projTotal, diff,
                 researchOnly: sport === 'cfb',
                 tier: sport !== 'cfb' ? (Math.abs(diff) >= floor * 2 ? 'best' : 'edge') : null };
+        // v401: every lane, badge and pick count reads `tot`, so a football
+        // total leaves all of them here. commitRow still saves it from totRec.
+        if (projectionOnly(sport, 'total')) { totRec = tot; tot = null; }
       }
     }
     // ATS (football only). `spread` is home-oriented, so the market's implied
@@ -4965,7 +4981,7 @@ async function buildBoard(sport, games, opts = {}) {
     // "the backend was asleep and the factor never ran", and it was the
     // second one ~99% of the time without anything saying so. That ambiguity
     // is exactly what hid this bug for forty versions.
-    return { g, sport, p, info, gap, tier, tot, ats, atsR, totR,
+    return { g, sport, p, info, gap, tier, tot, totRec, ats, atsR, totR,
       shownInfo: shown.info, shownGap: p && shown.info ? marketGap(p, shown.info) : null,
       linePregame: shown.pregame, lineAt: shown.at,
       shLive: !!report?.splits?.ok,
@@ -5031,7 +5047,7 @@ function pickSnapshot(r, market) {
     ...(market === 'moneyline' ? { features: p.features, rating: p.rating } : {}) };
 }
 function commitRow(r, dateStr, opts = {}) {
-  const { g, sport, p, info, gap, tier, tot, isEdge, shLive } = r;
+  const { g, sport, p, info, gap, tier, isEdge, shLive } = r;
   if (!p || !g?.id) return null;
   if (gameState(g) === 'final') {
     const saved = getTally()[g.id];
@@ -5043,12 +5059,13 @@ function commitRow(r, dateStr, opts = {}) {
   // Check both the state and the clock: cached "pre" data can outlive kickoff.
   // v307: a restored saved forecast is already on record where it was made.
   if (opts.record === false || !AI_MATH.pregame(g) || p?.savedFallback) return null;
+  const row = r.totRec ? { ...r, tot: r.totRec } : r, tot = row.tot;
   const label = matchupLabel(sport, g);
   recordPick(g.id, sport, dateStr, p.winner.name, info?.favName, p.conf, isEdge,
     { sh: p.sharp?.pts ?? null, sr: shLive ? 1 : null, gp: gap, tr: tier, m: label,
-      st: g.seasonType ?? null, q: pickSnapshot(r, 'moneyline') });
-  if (tot) recordTotalPick(g.id, sport, dateStr, tot.side, tot.line, tot.proj, tot.tier, label, g.seasonType, pickSnapshot(r, 'total'));
-  if (r.ats) recordAtsPick(g.id, sport, dateStr, r.ats, label, g.seasonType, pickSnapshot(r, 'spread'));
+      st: g.seasonType ?? null, q: pickSnapshot(row, 'moneyline') });
+  if (tot) recordTotalPick(g.id, sport, dateStr, tot.side, tot.line, tot.proj, tot.tier, label, g.seasonType, pickSnapshot(row, 'total'));
+  if (r.ats) recordAtsPick(g.id, sport, dateStr, r.ats, label, g.seasonType, pickSnapshot(row, 'spread'));
   return null;
 }
 
@@ -5243,13 +5260,13 @@ function moneylineValuesHTML(p, g, info) {
     }).join('')}</div><p>Needed = win rate to break even at that price. EV = hypothetical return per unit staked if the model probability is right; it is not measured ROI. Both sides are shown, including underdogs below 50%. This comparison does not create a second tracked pick.</p></details>`;
 }
 // v303 display-only calibration filter (Oct 2026 read): NFL winners under 60%
-// went 7-15 and NFL totals 9-14 since v231. Labels only — nothing about what is
+// went 7-15 since v231. (Its totals half left in v401: football totals no
+// longer show a side.) Labels only — nothing about what is
 // computed, saved or graded changes, and no model constant moves.
 function nflNoBet(sport, market, p) {
   const NFL_NOBET_CONF = 60;
   if (sport !== 'nfl' || !p) return '';
   if (market === 'winner' && p.conf < NFL_NOBET_CONF) return `No-bet: NFL winners under ${NFL_NOBET_CONF}% are 7-15 this season`;
-  if (market === 'total') return 'No-bet: NFL totals are 9-14 this season';
   return '';
 }
 // Compact slate reads use the same raw market calculations as the full report.
@@ -5262,7 +5279,8 @@ function compactMarketsHTML({ g, sport, p, info, atsR, totR, tier }) {
   return `<div class="slate-markets${spread ? '' : ' two-markets'}" aria-label="Model leans">${ 
     cell('Winner', `${esc(winner)} <strong>${p.conf}%</strong>`, nflNoBet(sport, 'winner', p) ? 'No-bet' : status(!!tier && tier !== 'lean'))}${
     spread ? cell('Spread', atsR ? esc(atsR.label) : '—', atsR ? (atsR.pinned ? 'Model limit' : status(atsR.qualifies)) : info?.spread != null ? 'Unavailable' : 'No line') : ''}${
-    cell('Total', totR ? `${totR.side === 'OVER' ? 'O' : 'U'}${esc(totR.line)}` : '—', totR ? (nflNoBet(sport, 'total', p) ? 'No-bet' : p.locked || gameState(g) !== 'scheduled' ? 'Locked' : p.blockedReasons?.length || totR.broken ? 'Data check' : sport === 'cfb' ? 'Research' : status(totR.qualifies)) : p.locked ? 'Not saved' : info?.ou != null ? 'No lean' : 'No line')}</div>${p.provisional || p.football?.candidate?.provisional ? `<p class="ai-read-foot">${esc(p.football?.candidate?.mainUncertainty || 'Lineup or conditions uncertain')}</p>` : ''}`;
+    projectionOnly(sport, 'total') && p.projTotal != null ? cell('Total', `Model ${p.projTotal.toFixed(1)}`, totR?.broken ? 'Data check' : totR ? `line ${esc(totR.line)}` : 'no line')
+      : cell('Total', totR ? `${totR.side === 'OVER' ? 'O' : 'U'}${esc(totR.line)}` : '—', totR ? (p.locked || gameState(g) !== 'scheduled' ? 'Locked' : p.blockedReasons?.length || totR.broken ? 'Data check' : status(totR.qualifies)) : p.locked ? 'Not saved' : info?.ou != null ? 'No lean' : 'No line')}</div>${p.provisional || p.football?.candidate?.provisional ? `<p class="ai-read-foot">${esc(p.football?.candidate?.mainUncertainty || 'Lineup or conditions uncertain')}</p>` : ''}`;
 }
 
 function marketRowsHTML(r) {
@@ -5289,8 +5307,10 @@ function marketRowsHTML(r) {
     ar ? `<p>Projected winner: ${esc(marginWinner.abbr || marginWinner.name)} by ${Math.abs(ar.proj).toFixed(1)}. Difference: <b>${Math.abs(ar.edge).toFixed(1)} points</b> toward ${esc(ar.abbr)} covering. ${ar.pinned ? 'Projection limit reached; no signal.' : ''}</p>
       ${comparisonGraphic(ar.proj, -ar.homeSpread, '', true, g)}<small>${ATS_EDGE_MIN[sport]}-point signal threshold. Probability estimates are experimental.</small>${marketProbabilityHTML(spreadProbability)}`
       : '<p>A winner forecast is not a spread pick.</p>');
-  const total = section('Total', 'How much will both teams score?', tr ? `${tr.side} ${tr.line}${totalProbability ? ` · ${(totalProbability.prob * 100).toFixed(0)}% experimental` : ''}` : p.projTotal != null && info?.ou != null ? 'No difference / no signal' : 'Waiting for a total', tr && nflNoBet(sport, 'total', p) ? 'No-bet' : live ? 'Locked' : blocked || tr?.broken ? 'Data check' : sport === 'cfb' ? 'Research' : status(!!tr?.qualifies),
-    tr ? `${nflNoBet(sport, 'total', p) ? `<p class="ai-nobet">${esc(nflNoBet(sport, 'total', p))}. Still tracked and graded.</p>` : ''}<p>${sport === 'cfb' ? 'Tracked for evaluation; not a promoted pick. ' : ''}${Math.abs(tr.diff).toFixed(1)} ${sport === 'mlb' ? 'runs' : 'points'} ${tr.diff > 0 ? 'above' : 'below'} the book. ${tr.broken ? '<b>Outside the sanity limit — not a signal.</b>' : ''}</p>
+  const total = tr?.projectionOnly ? section('Total', 'How much will both teams score?', projectionText(tr.proj, tr.line), tr.broken ? 'Data check' : 'Projection',
+    `<p>${tr.broken ? '<b>Too far from the line to trust. Check the inputs.</b> ' : ''}A projection, not a pick. On football totals the betting line has been closer than the model.</p>${comparisonGraphic(tr.proj, tr.line, '')}`)
+    : section('Total', 'How much will both teams score?', tr ? `${tr.side} ${tr.line}${totalProbability ? ` · ${(totalProbability.prob * 100).toFixed(0)}% experimental` : ''}` : p.projTotal != null && info?.ou != null ? 'No difference / no signal' : 'Waiting for a total', live ? 'Locked' : blocked || tr?.broken ? 'Data check' : status(!!tr?.qualifies),
+    tr ? `<p>${Math.abs(tr.diff).toFixed(1)} ${sport === 'mlb' ? 'runs' : 'points'} ${tr.diff > 0 ? 'above' : 'below'} the book. ${tr.broken ? '<b>Outside the sanity limit — not a signal.</b>' : ''}</p>
       ${comparisonGraphic(tr.proj, tr.line, '')}<small>${TOT_EDGE_MIN[sport] ?? 1}-${sport === 'mlb' ? 'run' : 'point'} signal threshold. Probability estimates are experimental.</small>${marketProbabilityHTML(totalProbability)}`
       : '<p>No total signal without both a projection and a line.</p>');
   const provenance = r.linePregame ? `Saved pregame line${lineAtLabel(r.lineAt) ? ' · ' + lineAtLabel(r.lineAt) : ''}. Model and lines are locked to saved pregame evidence.` : info?.provider ? `Odds source: ${info.provider}.` : 'Odds source unavailable.';
@@ -5707,7 +5727,7 @@ function aiGuideHTML(sub, sport) {
   return `<details class="desk-model-guide"><summary>How to read this board <span>Markets, evidence &amp; saved forecasts</span></summary><div class="ai-guide-card"><div class="ai-guide-top"><span class="ai-eyebrow">READ THE PICK, NOT JUST THE COLOR</span><span>${sport === 'all' ? 'All leagues' : esc(LEAGUES[sport]?.label || sport)} · ${APP_VERSION}</span></div>
     <div class="ai-note">${esc(cloudLine)}</div>
     <div class="ai-guide-steps"><div><b>1 · Choose the market</b><p>Winner, cover and total are three different predictions.</p></div><div><b>2 · Compare model & book</b><p>A gap is a disagreement. It does not prove an advantage.</p></div><div><b>3 · Check the evidence</b><p>Missing data means watch only. Review results before trusting a signal.</p></div></div>
-    <details><summary>Quick glossary & what gets saved</summary><div class="ai-glossary"><p><b>Moneyline:</b> pick the winner. 60% means about 6 wins in 10 similar games if calibrated, not certainty.</p><p><b>Spread:</b> the handicap. +7.5 can cover even in a loss by 7; −7.5 needs a win by 8 or more.</p><p><b>Total:</b> combined score. OVER 8.5 needs 9+ runs; UNDER needs 8 or fewer.</p><p><b>pp vs points:</b> 60% vs 55% is +5 percentage points. A projected margin of 7 vs a line of 3 is 4 scoring points.</p><p><b>Tracking:</b> first pregame forecasts are frozen with version, timestamp and inputs. Missing prices may be filled before kickoff only at the same saved line and provider. The scheduled collector runs even when the app is closed; official performance uses cloud history; device-only history is retained separately.</p><p><b>Experimental signals:</b> moneyline tiers require a positive model return at a real quote and two-sided market odds. Spread/total signals use projection thresholds. Their experimental probabilities are tracked separately and do not change signal ranking. No market has proven profit.</p></div></details></div></details>`;
+    <details><summary>Quick glossary & what gets saved</summary><div class="ai-glossary"><p><b>Moneyline:</b> pick the winner. 60% means about 6 wins in 10 similar games if calibrated, not certainty.</p><p><b>Spread:</b> the handicap. +7.5 can cover even in a loss by 7; −7.5 needs a win by 8 or more.</p><p><b>Total:</b> combined score. OVER 8.5 needs 9+ runs; UNDER needs 8 or fewer. Football totals show the model’s projection and the line, with no over or under.</p><p><b>pp vs points:</b> 60% vs 55% is +5 percentage points. A projected margin of 7 vs a line of 3 is 4 scoring points.</p><p><b>Tracking:</b> first pregame forecasts are frozen with version, timestamp and inputs. Missing prices may be filled before kickoff only at the same saved line and provider. The scheduled collector runs even when the app is closed; official performance uses cloud history; device-only history is retained separately.</p><p><b>Experimental signals:</b> moneyline tiers require a positive model return at a real quote and two-sided market odds. Spread/total signals use projection thresholds. Their experimental probabilities are tracked separately and do not change signal ranking. No market has proven profit.</p></div></details></div></details>`;
 }
 // Display the same frozen coefficients used by the live football engine.
 function nflModelWeightsHTML() {
@@ -5736,7 +5756,7 @@ function nflModelWeightsHTML() {
   return `<section class="nfl-model-weights"><h3>How it picks · actual weights</h3><p>Each weight multiplies its factor. These are coefficients, not percentages of importance: factors use different units. Values below are rounded to four decimals; calculations use full precision.</p>${[
     ['moneyline', 'Winner · win probability', 'Weights add to a home-win log-odds score, converted to probability and bounded to 2–98%.'],
     ['margin', 'Spread · projected margin', 'Weights add to the projected home scoring margin in points. Positive means home leads; the saved spread determines the cover pick.'],
-    ['total', 'Total · combined points', 'Weights add to projected combined points, compared with the saved total to pick over or under.'],
+    ['total', 'Total · combined points', 'Weights add to projected combined points. Shown beside the line as a projection, not a pick.'],
   ].map(([key,title,description],index) => {
     const model = models[key];
     return `<details class="nfl-weight-market"${index === 0 ? ' open' : ''}><summary>${title}</summary><p>${description}</p><div class="mc-fac">${[['Baseline',model.intercept,'Starting value before the weighted factors are added'],...model.features.map((key,i) => [labels[key]?.[0] || key,model.coefficients[i],labels[key]?.[1] || key])].map(([label,value,description]) => `<div class="mc-f"><span class="mc-fw">${number(value)}</span><span class="mc-fl">${esc(label)}</span><span class="mc-fd">${esc(description)}</span></div>`).join('')}</div></details>`;
@@ -5769,7 +5789,7 @@ function evaluationHTML(sport, forecastsOnly = false) {
     const upcomingProbability = pendingProbs.length ? pendingProbs.reduce((a,b) => a+b,0) / pendingProbs.length : null;
     const notStarted = pending.filter(r => Date.parse(r.q?.start) > Date.now()).length;
     return `<div class="desk-evidence-market"><div class="desk-evidence-heading"><b>${title}</b><span>${e.n} settled</span></div><strong>${e.n ? `${e.w}W · ${e.l}L${e.pushes ? ` · ${e.pushes}P` : ''}` : 'Collecting'}</strong><div class="ai-result-track" role="img" aria-label="${e.w} wins, ${e.l} losses, ${e.pushes} pushes"><i style="width:${decided ? e.w / decided * 100 : 0}%"></i></div><div class="desk-return"><b>${e.priced ? `${e.roi>=0?'+':''}${(e.roi*100).toFixed(1)}%` : '—'}</b><span>${e.priced?'paper ROI':'ROI awaiting prices'}</span></div><p>${e.priced}/${e.n} results with saved odds${e.priced ? ` · ${e.units >= 0 ? '+' : ''}${e.units.toFixed(2)} units` : ''}<br>${decided ? (e.w / decided * 100).toFixed(1) + '% hit rate' : 'Awaiting results'} · ${notStarted} upcoming · ${pending.length-notStarted} awaiting grading</p><details class="desk-probability-details"><summary>Probability &amp; evidence</summary><p>${e.probabilityN ? `Avg model probability ${(e.meanProbability * 100).toFixed(1)}% · ${e.probabilityN} forecasts${key !== 'moneyline' ? ' · experimental, excluding pushes' : ''}` : key === 'moneyline' ? 'Model probability not saved for this sample' : 'New model probabilities awaiting settled results'}<br>${e.priced ? `Avg odds-implied probability ${(e.meanImplied * 100).toFixed(1)}% (includes vig)` : 'Odds-implied probability awaiting saved odds'}${e.probabilityN ? `<br><small>Brier ${e.brier.toFixed(3)} · log loss ${e.logLoss.toFixed(3)}</small>` : ''}<br>${pending.length} pending · ${pricedPending.length} with odds${upcomingProbability != null ? `<br>Avg pending model probability ${(upcomingProbability * 100).toFixed(1)}% · ${pendingProbs.length} forecasts${key !== 'moneyline' ? ' · experimental, excluding pushes' : ''}` : ''}<br>${e.legacy} older/unverified excluded</p></details></div>`;
-  }).join('')}</div><p class="desk-evidence-caption">Paper ROI risks one unit at each saved quote; unpriced results stay outside ROI. NFL uses the live football engine; CFB totals remain research only.</p><details class="desk-probability-details"><summary>How to read these results</summary><p>Official cloud record across devices. Picks and results save automatically—even with the app closed. No manual logging. Device-only history stays separate.</p><p>Spread/total percentages are experimental estimates, excluding pushes. Validation is still limited. NFL spread/total probabilities await calibration for the new engine; older-model error fits are not reused. Hit rate is past results, not a future probability. Model and odds-implied probabilities are different. Pushes return the stake. No assumed −110 prices. Markets on the same game are correlated. Older unpriced results remain in the record but are excluded from ROI. Closing-line value needs closing quotes.</p></details>${archive}</section>`;
+  }).join('')}</div><p class="desk-evidence-caption">Paper ROI risks one unit at each saved quote; unpriced results stay outside ROI. NFL uses the live football engine. Football totals now show a projection, not a pick; past results stay in this record.</p><details class="desk-probability-details"><summary>How to read these results</summary><p>Official cloud record across devices. Picks and results save automatically—even with the app closed. No manual logging. Device-only history stays separate.</p><p>Spread/total percentages are experimental estimates, excluding pushes. Validation is still limited. NFL spread/total probabilities await calibration for the new engine; older-model error fits are not reused. Hit rate is past results, not a future probability. Model and odds-implied probabilities are different. Pushes return the stake. No assumed −110 prices. Markets on the same game are correlated. Older unpriced results remain in the record but are excluded from ROI. Closing-line value needs closing quotes.</p></details>${archive}</section>`;
 }
 // Bumped on every view paint so an async fill (the CFB rating probe) that
 // lands after the user has moved on can't paint over the new view.
@@ -6315,7 +6335,7 @@ async function renderAiTrends(container, sport, games, rows) {
   const profs = await Promise.all(teams.map((t) => teamProfile(sport, t.id).catch(() => null)));
 
   // ---- team trends ----
-  const tot = TOTALS[sport];
+  const tot = TOTALS[sport], only = projectionOnly(sport, 'total');
   const teamTrends = [];
   teams.forEach((t, i) => {
     const p = profs[i]; if (!p || p.gp < 6) return;
@@ -6327,8 +6347,8 @@ async function renderAiTrends(container, sport, games, rows) {
     else if (p.streak <= -4) teamTrends.push({ s: -p.streak, t: `❄️ <b>${nm}</b> — ${-p.streak}-game skid` });
     if (tot && p.ppg != null && p.papg != null) {
       const g = p.ppg + p.papg;
-      if (g >= tot[1]) teamTrends.push({ s: (g - tot[1]) * 2, t: `📈 <b>${nm}</b> games averaging ${g.toFixed(1)} ${tot[2]} — overs trending` });
-      else if (g <= tot[0]) teamTrends.push({ s: (tot[0] - g) * 2, t: `📉 <b>${nm}</b> games averaging ${g.toFixed(1)} ${tot[2]} — unders trending` });
+      if (g >= tot[1]) teamTrends.push({ s: (g - tot[1]) * 2, t: `📈 <b>${nm}</b> games averaging ${g.toFixed(1)} ${tot[2]}${only ? '' : ' — overs trending'}` });
+      else if (g <= tot[0]) teamTrends.push({ s: (tot[0] - g) * 2, t: `📉 <b>${nm}</b> games averaging ${g.toFixed(1)} ${tot[2]}${only ? '' : ' — unders trending'}` });
     }
   });
   teamTrends.sort((a, b) => b.s - a.s);
