@@ -197,3 +197,40 @@ All made on Dec 23 2026 before season 2025 or any rebuilt-model number for 2026 
    2020. That caught a naming bug (the early line overwrote the "first four weeks" flag).
 9. The college schedule archive has no bowl games for 2020–2023, so bowls are thin in the
    choose seasons.
+
+## Result (sealed games opened once, Dec 23 2026, 2:23 PM ET)
+
+Weights were frozen in commit `82e3096`; the test ran after `46eadc8`. Full numbers:
+`lab/results/2026-12-23-football-totals.json`.
+
+| Average miss, points | n | Line | Official | Rebuilt | Rebuilt − official (95% range) | Rebuilt − line (95% range) |
+|---|---|---|---|---|---|---|
+| NFL 2025 | 285 | 10.42 | 10.61 | 10.45 | −0.16 (−0.30 to −0.04) | +0.02 (−0.20 to +0.25) |
+| NFL 2026 before Dec 1 | 178 | 10.43 | 11.30 | 11.12 | −0.18 (−0.40 to +0.05) | +0.68 (+0.39 to +1.03) |
+| NFL 2026 from Dec 1 | 46 | 10.22 | 11.60 | 11.13 | −0.47 (−1.06 to +0.05) | +0.91 (+0.49 to +1.29) |
+| **NFL, all three** | 509 | 10.41 | 10.94 | 10.74 | **−0.20 (−0.32 to −0.07)** | **+0.33 (+0.12 to +0.54)** |
+| College 2025 | 807 | 12.52 | 12.79 | 12.76 | −0.03 (−0.31 to +0.23) | +0.24 (−0.01 to +0.52) |
+| College 2026 before Dec 1 | 720 | 12.17 | 12.61 | 12.71 | +0.10 (−0.23 to +0.46) | +0.55 (+0.26 to +0.82) |
+| College 2026 from Dec 1 | 24 | not shown yet (under 30) | | | | |
+| **College, all three** | 1,551 | 12.35 | 12.67 | 12.69 | +0.02 (−0.19 to +0.23) | **+0.34 (+0.13 to +0.54)** |
+
+Judged by the rules above:
+
+- **Better projection than the official model:** NFL yes, by 0.20 points. College no.
+- **Beats the line:** no, in either sport.
+- **Good enough to pick sides:** no. The one college rule went 74–57 on 2025 (56.5%, range
+  47.9–64.7%, low end not above 50%), then 11–24 on the app's own early lines before Dec 1.
+  All three tests together: 88–81, 52.1% (44.6–59.5%).
+- **The early-line lead did not carry over.** In 2026 the line moved 0.2 points against the
+  rule's picks on average (n=30), after moving 1.2 points toward them in 2015–2024.
+
+After the test, for explanation only: 78% of official NFL sides and 65% of college sides are
+simply "under when the line is above average, over when it is below" (2008–2025). That rule
+wins 50.4% (n=4,838) and 50.8% (n=11,876). This season the official college formula went
+294–274 on the 568 games the app did not save and 72–103 on the ones it did.
+
+The JavaScript challenger matches the Python fit to 0.0000 points on all 224 NFL games of
+2026 with the same history. With the app's three-season file, two week 1 games differ by up
+to 0.06, just over the 0.05 limit set above; every other game is inside it. After the run,
+empty records in the results file were changed from `NaN` to `null` so it is valid JSON; no
+number changed.

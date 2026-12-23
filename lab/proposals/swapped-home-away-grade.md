@@ -7,7 +7,7 @@ test). Nothing official was changed.
 The grader uses ESPN's new order with the pick's old one.
 
 **The one case found** (all 245 college and 230 NFL winner rows checked, Dec 23 2026): the
-Dec 5 title game saved as "IU @ UCLA". Indiana won 31–21, but the saved Indiana winner pick
+Dec 5 Big Ten title game saved as "IU @ UCLA". Indiana won 31–21, but the saved Indiana winner pick
 reads **loss**. The UCLA +13.5 spread and the over were graded right, the spread only because
 it covered in either order.
 
