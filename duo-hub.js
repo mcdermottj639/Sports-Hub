@@ -15,7 +15,6 @@
   const book=()=>document.documentElement.dataset.duoPose==='book';
   const wide=()=>book()||(!document.documentElement.dataset.duoPose&&innerWidth>=650);
   const key=x=>C.key(x.sport,x.g.id);
-  const has=(x,a)=>[x.g.away.abbr,x.g.home.abbr].includes(a);
   const club=(t)=>t.abbr||t.name||'—';
   const matchup=x=>club(x.g.away)+' @ '+club(x.g.home);
   const drawLogo=(s,t,n=32)=>{
@@ -24,8 +23,12 @@
       ['nfl','nba','mlb'].includes(s)&&/^[a-z0-9]{2,5}$/.test(a)?'https://a.espncdn.com/i/teamlogos/'+s+'/500/'+a+'.png':'';
     return url?`<img alt="" data-team-logo class="crest" width="${n}" height="${n}" src="${esc(url)}">`:'';
   };
+  let slateMode=false,slatePanel="";
   let data, items=[],heroGame,selected='',tab='overview',reverse=false,request=0,scheduled=false,snapshot=null;
   let unmount,showReplay=false,busy=false,sources=false;
+  // The desk can still be on the preceding cache revision during an update.
+  const manualOnly=x=>root.SportsHubDesk?.manualSpotlight?.(x.sport,x.g)
+    ?? (x.sport==='nfl'&&[x.g.away,x.g.home].some(t=>t?.abbr==='PHI'));
   const left=$('#hub-today'),right=$('#hub-detail'),sheet=$('#hub-sheet'),home=$('#home');
   if(!left||!right||!sheet||!home)return;
   const theme=$('#hub-theme');
@@ -57,17 +60,22 @@
       fallback.push({sport:g.s,asOf:g.observedAt||snapshot?.capturedAt,g:{...g,date:g.start,state:g.status==='Final'?'post':'pre'}});
     }
     const out=C.agenda([...list,...fallback],data.watch);
-    const favorite=out.find(x=>x.sport==='nfl'&&has(x,'PHI')&&(x.g.state==='in'||(x.g.state==='pre'&&Date.parse(x.g.date)>now)))||
-      out.find(x=>x.sport==='mlb'&&has(x,'BOS')&&x.g.state!=='post')||
-      out.find(x=>x.pinned&&x.g.state!=='post')||out[0];
-    const strip=out.filter(x=>!f.liveOnly||(x.g.state==='in'&&!savedScore(x))).sort((a,b)=>{
+    const eligible=out.filter(x=>!f.liveOnly||(x.g.state==='in'&&!savedScore(x)));
+    // Keep the user's ticker order independent of the featured game.
+    const strip=eligible.slice().sort((a,b)=>{
       const rank=x=>x.g.state==='in'?0:x.pinned?1:x.g.state==='post'&&now-Date.parse(x.g.date)<12*3600000?2:x.g.state==='pre'?3:4;
       return rank(a)-rank(b);
     });
-    if(favorite&&!f.liveOnly&&strip.indexOf(favorite)>2){
-      strip.splice(strip.indexOf(favorite),1);strip.splice(2,0,favorite);
+    const automatic=eligible.filter(x=>!manualOnly(x));
+    let live,next,final;
+    for(const x of automatic){
+      const time=Date.parse(x.g.date);
+      if(x.g.state==='in'&&!savedScore(x)){live=x;break;}
+      if(x.g.state==='pre'&&time>now&&(!next||time<Date.parse(next.g.date)))next=x;
+      if(x.g.state==='post'&&time<=now&&(!final||time>Date.parse(final.g.date)))final=x;
     }
-    return {out,favorite,strip:f.hide?.includes?.('scores')?[]:strip};
+    const lead=live||next||final||automatic[0];
+    return {out,lead,eligible,liveOnly:f.liveOnly,strip:f.hide?.includes?.('scores')?[]:strip};
   }
   function savedScore(x){return x.asOf||x.savedScore||x.g?.__stale||root.navigator?.onLine===false;}
   function ticker(slate){
@@ -77,12 +85,56 @@
       const overdue=soon&&Date.parse(g.date)<Date.now();
       const stale=savedScore(x);
       const status=soon?(overdue?'Check status':wd(g.date)+' '+when(g.date)+' ET'):live?(g.statusText||'In progress'):'Final';
-      return btn(`<span class="hubStatus ${live&&!stale?'clock':''}">${live&&!stale?'<i></i>':''}<span>${esc(status)}</span><em>${esc(s.toUpperCase())}${stale?' · Saved':''}</em></span>${['away','home'].map((k,i)=>`<span class="hubRow ${!soon&&g[k].score<g[i?'away':'home'].score?'loser':''}">${drawLogo(s,g[k],24)}<span>${esc(club(g[k]))}</span><strong>${soon?'':esc(g[k].score??'—')}</strong>${soon&&i&&g.tv?'<small>'+esc(String(g.tv).toUpperCase())+'</small>':''}</span>`).join('')}`,'select:'+key(x),key(x)===(wide()?selected:key(heroGame))&&!showReplay?'active':'');
+      return btn(`<span class="hubStatus ${live&&!stale?'clock':''}">${live&&!stale?'<i></i>':''}<span>${esc(status)}</span><em>${esc(s.toUpperCase())}${stale?' · Saved':''}</em></span>${['away','home'].map((k,i)=>`<span class="hubRow ${!soon&&g[k].score<g[i?'away':'home'].score?'loser':''}">${drawLogo(s,g[k],24)}<span>${esc(club(g[k]))}</span><strong>${soon?'':esc(g[k].score??'—')}</strong>${soon&&i&&g.tv?'<small>'+esc(String(g.tv).toUpperCase())+'</small>':''}</span>`).join('')}`,'select:'+key(x),key(x)===selected&&!showReplay?'active':'');
     }).join('')}</div>`;
   }
   const save=x=>btn(svg('M6 3H18V21L12 17L6 21Z'),'save:'+key(x),'ik'+(x.pinned?' active':''),(x.pinned?'Remove ':'Save ')+matchup(x));
+  function slateView(slate){
+    const list=slate.eligible;
+    const groups=new Map();
+    const counts={Live:0,Upcoming:0,Final:0,Saved:0,Unconfirmed:0};
+    for(const x of list){
+      if(!groups.has(x.sport))groups.set(x.sport,[]);
+      groups.get(x.sport).push(x);
+      counts[savedScore(x)?'Saved':x.g.state==='in'?'Live':x.g.state==='post'?'Final':
+        x.g.state==='pre'&&Date.parse(x.g.date)>Date.now()?'Upcoming':'Unconfirmed']++;
+    }
+    const totals=Object.entries(counts).filter(([,n])=>n).map(([label,n])=>`<span><b>${n}</b>${label}</span>`).join('');
+    const leagues=Array.from(groups,([sport,games])=>{
+      const name=sport==='cfb'?'CFB Top 25':sport.toUpperCase();
+      const options=games.map(x=>{
+        const status=savedScore(x)?'Saved':x.g.state==='in'?'Live':x.g.state==='post'?'Final':
+          x.g.state==='pre'&&Date.parse(x.g.date)>Date.now()?stamp(x.g.date):'Check status';
+        return `<option value="${esc(key(x))}">${esc(matchup(x)+' · '+status)}</option>`;
+      }).join('');
+      return `<div class="hubLeague"><strong>${esc(name)}</strong>
+        <select data-hub="pick-${esc(sport)}" aria-label="Choose ${esc(name)} game"><option value="">${games.length} ${games.length===1?'game':'games'}</option>${options}</select>
+        ${btn('Records '+arrow,'league-record:'+key(games[0]),'hubRecords',name+' records')}</div>`;
+    }).join('');
+    return `<section class="hubSlate" aria-label="Scoreboard overview"><header><small>SPORTS HUB · TODAY</small>
+      <h2>Scoreboard</h2><div class="hubTotals">${totals}</div></header>
+      <div class="hubSlateNav"><strong>Choose a game</strong>${slate.lead?btn('Auto '+arrow,'auto','link','Auto · Follow the scoreboard'):btn('All records '+arrow,'records','link')}</div>
+      ${leagues}</section>`;
+  }
+  function focusBar(x){
+    const league=x.sport.toUpperCase();
+    const mode=(action,title,label,on)=>`<button type="button" data-hub="${action}" aria-pressed="${on}" aria-label="${esc(label)}">${title}</button>`;
+    const state=savedScore(x)?'Saved':x.g.state==='in'?'Live now':x.g.state==='post'?'Final':
+      Date.parse(x.g.date)>Date.now()?(busy?'Scheduled':'Up next'):'Check status';
+    const records=root.HubModels&&['nfl','nba','mlb','cfb','cbb'].includes(x.sport)
+      ?btn(esc(league)+' records '+arrow,'league-record','hubRecords',league+' records · Open Models for this league'):'';
+    return `<div class="hubFocusBar">
+      <div role="group" aria-label="Featured matchup">
+        ${mode('auto','Auto','Auto · Follow the scoreboard',!busy)}
+        ${mode('slate','Slate','Slate · Browse games and league records',false)}
+        ${mode('hold','Hold','Hold '+matchup(x)+' on Today',busy)}
+      </div>
+      <span class="hubFocusStatus" role="status">${state}</span>
+      ${records}
+    </div>`;
+  }
   function photo(x){
-    const eagles=x.sport==='nfl'&&has(x,'PHI'),g=x.g;
+    const eagles=busy&&manualOnly(x),g=x.g;
     let title=matchup(x),story=stamp(g.date)+(g.tv?' · '+g.tv:''),label=x.sport.toUpperCase()+' / '+(g.state==='post'?'FINAL':g.state==='in'?'SCOREBOARD':'GAME PREVIEW');
     if(eagles){
       const opp=g.home.abbr==='PHI'?g.away:g.home;
@@ -190,13 +242,13 @@
     }else first=card(svg('M3 19V5M3 19h18M7 14l5-6 4 3 5-7'),'Model vs. market','Saved prices and projections','Map','map');
     let f=root.HubFantasy?.summary?.();
     const lineup=card(svg('M2 20v-2c0-7 13-7 13 0v2M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M19 8v6m-3-3h6'),f?.title||'Fantasy HQ',f?.detail||'Lineup, matchup and trade tools','<b>'+esc(f?.value||'Open')+'</b>','route:fantasy','hubFan');
-    const play=card('<span class="hubPlay">'+svg('M7 4v16l13-8Z')+'</span>','The 21-point comeback','PHI 39–38 DAL · Nov 26, 2026','<span class="hubField"><i>REPLAY</i></span>','replay','gameTape');
+    const play=card('<span class="hubPlay">'+svg('M7 4v16l13-8Z')+'</span>','Game replay','The 21-point comeback · Nov 26, 2026','<span class="hubField"><i>REPLAY</i></span>','replay','gameTape');
     const result=$('#desk-results .desk-result'),summary=result?.querySelector('strong')?.textContent;
     const roi=result?.querySelector('strong + small')?.textContent;
-    const resultCard=card(svg('M3 20V4m0 16h18M7 14l5-5 4 4 5-8'),'Official moneyline',summary&&summary!=='Collecting'?summary+' · '+(roi||'Saved results'):'Returns, samples and daily results','Results','returns');
-    return `<section class="hubBoard"><div class="between hubSection"><h2>Your board</h2>${btn('All games '+arrow,'agenda','link')}</div>${first}${lineup}${play}${resultCard}
+    const resultCard=card(svg('M3 20V4m0 16h18M7 14l5-5 4 4 5-8'),'Winner · all leagues',summary&&summary!=='Collecting'?summary+' · '+(roi||'Saved results'):'Returns, samples and daily results','Records','records');
+    return `<section class="hubBoard"><div class="between hubSection"><h2>Your board</h2>${btn('All games '+arrow,'agenda','link')}</div>${first}${lineup}${resultCard}${play}
       <div class="hubTools">${btn(drawLogo('nfl',{abbr:'PHI'},29)+' Eagles','route:eagles')}${btn(drawLogo('mlb',{abbr:'BOS'},25)+' Red Sox','route:redsox')}${btn('Saved · '+data.watch.length,'route:watchlist')}</div>
-      <div class="hubCredit">${btn('Market map '+arrow,'map','link')}${btn('Sources '+arrow,'sources','link')}</div></section>`;
+      <div class="hubCredit">${btn('Returns','returns')}${btn('Market map '+arrow,'map','link')}${btn('Sources '+arrow,'sources','link')}</div></section>`;
   }
   let qMarket='spread',historySets=new Map();
   function marketView(x){
@@ -233,12 +285,67 @@
         if(key(x)===selected&&tab==='market'&&qMarket===market&&!showReplay&&(wide()||sheet.open))paintDetail();
       });
   }
+  // Follow the visible scoreboard in its existing order, including its
+  // league, live-only and offline rules. Never issue a separate schedule read.
+  let stripGames=[],returnGame=false;
+  // Move only the horizontal strip. scrollIntoView would move the whole page
+  // or Book's independent agenda and hide the comparison the user just chose.
+  function revealGame(restoreFocus=false){
+    const button=left.querySelector('.hubStrip .active');
+    if(!button)return;
+    const strip=button.parentElement,r=strip.getBoundingClientRect(),b=button.getBoundingClientRect();
+    if(b.left<r.left-1||b.right>r.right+1)strip.scrollLeft+=b.left-r.left;
+    if(restoreFocus)button.focus({preventScroll:true});
+  }
+  function comparisonTab(x){
+    const current=items.find(row=>key(row)===selected);
+    return current?.sport===x.sport&&['ranks','recent'].includes(tab)?tab:'overview';
+  }
+  function leagueGames(x){
+    return stripGames.filter(row=>row.sport===x.sport);
+  }
+  function browse(x){
+    const list=leagueGames(x),index=list.indexOf(x);
+    if(index<0||list.length<2)return '';
+    const league=x.sport.toUpperCase();
+    const step=(offset,action,title,icon)=>{
+      const dest=list[index+offset];
+      return `<button type="button" data-hub="${action}" ${dest?'':'disabled'} aria-label="${esc(title+' '+league+' game'+(dest?', '+matchup(dest):''))}">${icon}</button>`;
+    };
+    const options=list.map((row,i)=>{
+      const g=row.g;
+      const whenPlayed=g.state==='pre'?stamp(g.date):g.state==='post'?day(g.date)+' · Final':g.statusText||'In progress';
+      return `<option value="${esc(key(row))}"${i===index?' selected':''}>${esc(matchup(row)+' · '+whenPlayed+(savedScore(row)?' · Saved':''))}</option>`;
+    }).join('');
+    return `<div class="hubBrowse" role="group" aria-label="${esc(league)} scoreboard">
+      ${step(-1,'prev-game','Previous',svg('M15 5l-7 7 7 7'))}
+      <label><span aria-hidden="true">${esc(league)} · ${index+1}/${list.length} ${svg('M6 9l6 6 6-6')}</span>
+      <select data-hub="jump-game" aria-label="Choose ${esc(league)} game">${options}</select></label>
+      ${step(1,'next-game','Next',arrow)}
+    </div>`;
+  }
+  function switchGame(action,value){
+    const x=stripGames.find(row=>key(row)===selected);
+    if(!x||showReplay||sources)return;
+    const list=leagueGames(x);
+    const target=action==='jump-game'?list.find(row=>key(row)===value)
+      :list[list.indexOf(x)+(action==='next-game'?1:-1)];
+    if(!target||target===x)return;
+    // Comparison tabs carry over. A new game always starts outside Market.
+    choose(target,comparisonTab(target));
+    const host=wide()?right:sheet;
+    const control=host.querySelector('[data-hub="'+action+'"]:enabled')||host.querySelector('.hubBrowse select');
+    control?.focus({preventScroll:true});
+  }
+  document.addEventListener('change',e=>{
+    if(e.target.matches?.('.hubBrowse select'))switchGame('jump-game',e.target.value);
+  });
   function detail(x){
     const ranks=['nfl','nba'].includes(x.sport);
     const tabs=[['overview','Overview'],...(ranks?[['ranks','Team stats']]:[]),['market','Market'],...(ranks?[['recent','Last five']]:[])];
     let inside=tab==='market'?marketView(x):(tab==='overview'?forecast(x,false):'')+
       (ranks?root.HubRanks?.render(x.sport,x.g.away.abbr,x.g.home.abbr,tab,x.g.date)||'':'');
-    return `<div class="hubDetail" data-league="${esc(x.sport)}">${teams(x)}<nav class="hubTabs" aria-label="Game view">${tabs.map(([v,l])=>btn(l,'tab:'+v,v===tab?'active':'')).join('')}</nav>
+    return `<div class="hubDetail" data-league="${esc(x.sport)}">${teams(x)}<div class="hubGameNav">${wide()?browse(x):''}<nav class="hubTabs" aria-label="Game view">${tabs.map(([v,l])=>btn(l,'tab:'+v,v===tab?'active':'')).join('')}</nav></div>
       <div class="hubBody">${inside}</div>
       <div class="hubCta">${save(x)}${ranks?btn('Matchup Lab','lab:'+key(x),'link'):''}${btn('Full report '+arrow,'report:'+key(x),'hubOpen')}</div>
       <small>${x.asOf?'Schedule snapshot · '+esc(stamp(x.asOf)):savedScore(x)?'Saved score · Times Eastern':data.agendaErrors.includes(x.sport.toUpperCase())?'Schedule refresh unavailable':'ESPN · Times Eastern'}${data.cloudFailed?' · Saved forecasts, refresh unavailable':''}</small>
@@ -250,8 +357,8 @@
     if(!wide()&&(!sheet.open||sources))return;
     const x=items.find(i=>key(i)===selected)||heroGame;
     if(showReplay&&unmount&&host.querySelector('.hubGameTape'))return;
-    const next=(!wide()||showReplay?`<div class="between hubSheetTop">${btn(wide()?'Matchup '+arrow:'Close','close','link')}<b>${showReplay?'Eagles at Cowboys · Replay':'Matchup Lab'}</b></div>`:'')+
-      (showReplay?'<div class="hubGameTape"></div>':x?detail(x):'<div class="hubAwait">Choose a game when the schedule is available.</div>');
+    const next=(!wide()||showReplay?`<div class="between hubSheetTop">${btn(wide()?'Matchup '+arrow:'Close','close','link')}${showReplay?'<b>Eagles at Cowboys · Replay</b>':(x&&browse(x))||'<b>Matchup Lab</b>'}</div>`:'')+
+      (showReplay?'<div class="hubGameTape"></div>':x?detail(x):slatePanel||'<div class="hubAwait">Choose a game when the schedule is available.</div>');
     if(host._last!==next||showReplay){
       const focus=host.contains(document.activeElement)?document.activeElement:null;
       const quote=focus?.id==='hub-quote'?focus.value:null;
@@ -278,8 +385,16 @@
     $('#hub-date').textContent=wd(now)+', '+day(now);
     if(!home.classList.contains('active')||!root.SportsHubDesk?.hubSnapshot)return;
     data=root.SportsHubDesk.hubSnapshot();
-    const slate=scoreList();items=slate.out;heroGame=slate.favorite;
-    if(!items.some(x=>key(x)===selected)||(!busy&&heroGame&&key(heroGame)!==selected)){
+    const slate=scoreList();items=slate.out;stripGames=slate.strip;
+    // A ticker filter must not remove pregame research from Your board.
+    const held=busy&&items.find(x=>key(x)===selected&&
+      (!slate.liveOnly||tab==='market'||(x.g.state==='in'&&!savedScore(x))));
+    if(!held)busy=false;
+    if(!slate.lead)slateMode=false;
+    heroGame=held||(slateMode?null:slate.lead);
+    slatePanel=!heroGame&&slate.eligible.length?slateView(slate):'';
+    const changed=(heroGame?key(heroGame):'')!==selected;
+    if(changed){
       selected=heroGame?key(heroGame):'';reverse=false;tab='overview';
     }
     const desk=$('.desk-agenda-card');
@@ -293,15 +408,23 @@
     let zone=left.querySelector('.hubCover');
     if(!zone){zone=document.createElement('div');zone.className='hubCover';left.prepend(zone);}
     const oldScroll=zone.querySelector('.hubStrip')?.scrollLeft||0;
-    const next=`${ticker(slate.strip)}${heroGame?photo(heroGame)+(!wide()?teams(heroGame)+forecast(heroGame,true):''):`<div class="hubAwait">${data.agendaLoaded?'No games available for these leagues.':'Checking the schedule…'}</div>`}${board()}`;
+    const cover=heroGame?focusBar(heroGame)+photo(heroGame)+(!wide()?teams(heroGame)+forecast(heroGame,true):''):
+      slatePanel?(wide()?'':slatePanel):`<div class="hubAwait">${data.agendaLoaded?slate.liveOnly?'No live games in these leagues.':'No games available for these leagues.':'Checking the schedule…'}</div>`;
+    const next=ticker(slate.strip)+cover+board();
     if(zone._last!==next){
       const prev=zone.contains(document.activeElement)?document.activeElement.dataset.hub:null;
       zone.innerHTML=next;zone._last=next;
-      const strip=zone.querySelector('.hubStrip');if(strip)strip.scrollLeft=oldScroll;
+      const strip=zone.querySelector('.hubStrip');
+      if(strip){
+        strip.scrollLeft=oldScroll;
+        strip.querySelector('.active')?.setAttribute('aria-current','true');
+      }
       if(prev)Array.from(zone.querySelectorAll('[data-hub]')).find(b=>b.dataset.hub===prev)?.focus({preventScroll:true});
     }
     left.hidden=false;right.hidden=!wide();
+    if(changed)revealGame();
     if(wide()||sheet.open)paintDetail();
+    rememberComparison();
     const refreshed=Date.now();
     if(!request||refreshed-request>300000){
       request=refreshed;
@@ -320,21 +443,40 @@
     if(showReplay){showReplay=false;cleanup();schedule();}
   }
   function choose(x,view,replay=false){
-    sources=false;busy=true;selected=x?key(x):selected;
+    sources=false;
+    if(!replay&&x){slateMode=false;busy=true;selected=key(x);}
     showReplay=replay;reverse=false;tab=view;qMarket='spread';
-    if(!wide()&&!sheet.open){sheet.innerHTML='';sheet._last=null;sheet.showModal();}
+    if(!wide()&&!sheet.open){
+      returnGame=!replay&&stripGames.includes(x);
+      sheet.innerHTML='';sheet._last=null;sheet.showModal();}
     update();
+    if(!replay)revealGame();
     if(!wide()){sheet.scrollTop=0;sheet.querySelector('[data-hub=close]')?.focus({preventScroll:true});}
     else if(book())window.scrollTo(0,0);
     else right.scrollIntoView({block:'start'});
+    rememberComparison();
   }
   function setTab(view){
-    tab=view;
-    paintDetail();
+    tab=view;busy=true;
+    update();
+    rememberComparison();
     if(!wide())sheet.scrollTop=0;
   }
-  sheet.addEventListener('close',()=>{if(!sheet.open){sources=false;if(!wide()){showReplay=false;cleanup();}}});
+  sheet.addEventListener('close',()=>{
+    if(sheet.open)return;
+    sources=false;
+    if(!wide()){
+      showReplay=false;cleanup();
+      if(returnGame&&home.classList.contains('active')&&!document.querySelector('dialog[open],#game-modal:not(.hidden)'))revealGame(true);
+    }
+    returnGame=false;
+  });
   document.addEventListener('hubranks:view',ev=>{if(ev.detail?.view==='ranks')setTab('ranks');});
+  document.addEventListener('change',ev=>{
+    if(!ev.target.matches('.hubLeague select'))return;
+    const x=items.find(row=>key(row)===ev.target.value);
+    if(x)choose(x,'overview');
+  });
   document.addEventListener('input',ev=>{
     const t=ev.target;
     if(t.id!=='hub-quote')return;
@@ -354,20 +496,38 @@
       case 'agenda': $('.desk-agenda-card .desk-card-heading')?.scrollIntoView({block:'start'});break;
       case 'save':if(x)data.toggle(x.sport,x.g);break;
       case 'flip':reverse=!reverse;schedule();break;
-      case 'select':if(x)choose(x,'overview');break;
+      case 'prev-game':case 'next-game':switchGame(act);break;
+      case 'slate':case 'auto':{
+        slateMode=act==='slate';busy=false;closePanel();update();
+        const panel=(wide()?right:left).querySelector('.hubSlate');
+        if(panel){
+          panel.querySelector('button')?.focus({preventScroll:true});
+          panel.scrollIntoView({block:'nearest'});
+        }else{
+          revealGame();
+          left.querySelector('[data-hub=auto]')?.focus({preventScroll:true});
+        }
+        break;
+      }
+      case 'hold':if(x&&!busy){busy=true;update();revealGame();}break;
+      case 'league-record':
+        if(x){closePanel();root.HubModels?.open('records',{sport:x.sport});}
+        break;
+      case 'select':if(x)choose(x,wide()?comparisonTab(x):'overview');break;
       case 'tab':setTab(arg);break;
       case 'route':closePanel();root.SportsHubDesk.navigate(arg);break;
       case 'lab':case 'report':
         if(!x)break;
+        returnGame=false;
         closePanel();
         if(act==='lab'||x.asOf)root.SportsHubDesk.openLab(x.sport,x.g);
         else openGameDetail(x.sport,x.g.id,x.g);
         break;
       case 'market':if(x)choose(x,'market');break;
       case 'switch-line':qMarket=qMarket==='spread'?'total':'spread';paintDetail();break;
-      case 'map':case 'returns':
+      case 'map':case 'returns':case 'records':
         closePanel();
-        root.HubModels?.open(act==='map'?'market':'returns',x&&act==='map'?{sport:x.sport,eventId:x.g.id}:{});
+        root.HubModels?.open(act==='map'?'market':act,x&&act==='map'?{sport:x.sport,eventId:x.g.id}:{});
         break;
       case 'replay':choose(x,'overview',true);break;
       case 'close':closePanel();break;
@@ -377,11 +537,26 @@
         sheet.showModal();sheet.scrollTop=0;break;
     }
   });
-  let previous=wide();
+  let previous=wide(),readingComparison=false;
+  // Remember visibility *before* folding. At phone width the inline panel
+  // has already moved below the whole board by the time resize is delivered.
+  function rememberComparison(){
+    if(!wide()||!previous)return;
+    const r=right.getBoundingClientRect();
+    readingComparison=home.classList.contains('active')&&r.bottom>0&&r.top<innerHeight;
+  }
+  root.addEventListener('scroll',rememberComparison,{passive:true});
   function layout(){
     if(previous!==wide()){
+      const resume=!wide()&&!document.documentElement.dataset.duoPose&&home.classList.contains('active')&&
+        !showReplay&&!sources&&!document.querySelector('dialog[open],#game-modal:not(.hidden)')&&
+        ['ranks','recent'].includes(tab)&&readingComparison;
       sources=false;
       if(sheet.open)sheet.close();
+      if(resume){
+        const current=stripGames.find(row=>key(row)===selected);
+        if(current)choose(current,tab);
+      }
       cleanup();showReplay=false;previous=wide();
     }
     schedule();

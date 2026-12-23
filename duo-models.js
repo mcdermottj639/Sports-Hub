@@ -1,5 +1,5 @@
 /* Read-only model views. Selection, grading, returns and matching all belong
- * to the existing production modules. No network calls or storage keys. */
+ * to the existing production modules. Uses existing loaders and preferences. */
 (function(root){
   'use strict';
   const labels={moneyline:'Moneyline',spread:'Spread',total:'Total',headline:'ML + spread'};
@@ -159,7 +159,8 @@
     const dates=series.slice().reverse().map(d=>button('day',d.date,`<small>${escape(short(d.date))}</small><b>${sign(d.dailyUnits,1)}</b>`,d.date===ui.date,`style="--heat:color-mix(in srgb,${d.dailyUnits>0?'var(--hm-green)':'var(--hm-violet)'} ${Math.min(34,5+Math.abs(d.dailyUnits)*5)}%,var(--hm-paper))"`)).join('');
     const dayGrid=dates?'<h3>Game days · paper units</h3><div class="hm-days">'+dates+'</div>':'';
     const reports=series.length?'<div class="hm-ledger">'+ledger()+'</div>':note(s.n?'No saved prices for this sample.':'No graded records in this window. Try a longer window or a different league.');
-    return [nav+title+metrics+coverage+chart()+context()+help,
+    const missing=market!=='headline'&&s.unpriced?button('mrMissing',0,'Review '+s.unpriced+' without saved odds →'):'';
+    return [nav+title+metrics+coverage+missing+chart()+context()+help,
       '<h2>'+name+'</h2>'+reports+dayGrid+comparison()];
   }
   function short(date){
@@ -224,6 +225,204 @@
     host.querySelector('.hm-ledger').innerHTML=ledger();
     host.querySelectorAll('[data-hm="day"]').forEach(b=>b.setAttribute('aria-pressed',String(b.value===d.date)));
   }
+  // Records are a read-only view over the same pregame selections as Performance.
+  // The game list starts with settled rows, never the priced-only returns series.
+  const marketNames={moneyline:'Winner',spread:'Spread',total:'Total'};
+  const wlp=s=>s.n?[s.w,s.l,s.pushes].join('–'):'—';
+  const outcomeName={win:'Win',loss:'Loss',push:'Push'};
+  function finalScore(r){
+    return A().number(r.final_away_score)!=null&&A().number(r.final_home_score)!=null?
+      escape(r.final_away_score)+' – '+escape(r.final_home_score):'Unavailable';
+  }
+  function resultRow(r,index){
+    const price=A().american(r.price);
+    return `<details class="mr-game" data-index="${index}" data-game="${escape([keyOf(r),r.model_version,r.market].join('|'))}"><summary><span><b>${escape(r.matchup||'Game '+r.event_id)}</b><small>${escape(et.format(new Date(time(r))))} · ${escape(r.selection||'No pick saved')}</small></span>
+      <span class="mr-price">${price==null?'No price':sign(price,0)}</span><b class="mr-${r.result}">${outcomeName[r.result]}</b></summary>
+      <div class="mr-reader">${reader(r)}</div></details>`;
+  }
+  function resultFacts(r){
+    const price=A().american(r.price),line=A().number(r.line),proj=A().number(r.projection);
+    const item=(key,v)=>'<div><dt>'+key+'</dt><dd>'+v+'</dd></div>';
+    const probability=A().number(r.model_probability);
+    const spread=r.market==='spread';
+    const odds=price==null?'Unavailable':sign(price,0);
+    const value=proj==null?'Unavailable':r.market==='total'?escape(proj):sign(proj,1)+' home';
+    return `<dl>${item('Forecast',escape(r.selection||'Unavailable'))}
+      ${r.market==='moneyline'?item('Win probability',probability==null?'Unavailable':pct(probability)):item(spread?'Saved home line':'Saved total',line==null?'Unavailable':spread?sign(line,1):escape(line))+item(spread?'Projected margin':'Projected total',value)}
+      ${item('Saved odds',odds)}${item('Final · away first',finalScore(r))}
+      ${item('Forecast saved',stamp(r.captured_at))}${item('Game start',stamp(r.starts_at))}
+      ${item('Odds source',escape(r.provider||'Unavailable'))}
+      ${r.snapshot?.priceCapturedAt?item('Price saved',stamp(r.snapshot.priceCapturedAt)):''}
+      ${item('Paper result',units(P().profit(r)))}</dl>`;
+  }
+  // Use Performance's exact event, league, start and version grouping. Price
+  // and search filters select the entry point, never the other markets.
+  function reader(r,market){
+    const m=ui.mr;
+    const controls='<div class="mr-tools">'+button('mrAll',0,'All markets',!!market)+
+      button('mrReturn',0,'↑ Results',null,'aria-label="Back to results"')+'</div>';
+    const title=m.phase==='early'?'Early research':m.phase==='near'?'Late research':research(r)?'Current research':'Official';
+    const scope=escape(r.model_version)+' · '+m.cutoff;
+    if(!market)return controls+`<div class="mr-origin"><b>${sports[r.sport]} · ${title} · ${marketNames[r.market]}</b><br>${scope}</div>`+resultFacts(r);
+    if(!m.related){
+      m.related=new Map();
+      for(const group of P().games(m.scopeRows)){
+        for(const x of group)if(x.market===m.market)m.related.set(x,group);
+      }
+    }
+    const group=m.related.get(r)||[r];
+    const rows=group.filter(x=>P().settled(x)&&research(x)===research(r));
+    const chosen=rows.find(x=>x.market===market)||r;
+    const lines=P().MARKETS.map(k=>{
+      const x=rows.find(v=>v.market===k);
+      if(!x){
+        const other=group.find(v=>v.market===k);
+        const reason=other&&research(other)!==research(r)?'Separate record':
+          other?.result==='pending'?'Pending':other?.result==='void'?'Void':'Unavailable';
+        return '<div class="mr-absent"><b>'+marketNames[k]+'</b><span>'+reason+'</span></div>';
+      }
+      const price=A().american(x.price),line=A().number(x.line),proj=A().number(x.projection),prob=A().number(x.model_probability);
+      const detail=k==='moneyline'?(prob==null?'Probability unavailable':pct(prob)+' win probability'):
+        (k==='spread'?'Home line ':'Line ')+(line==null?'—':k==='spread'?sign(line,1):escape(line))+
+        ' · '+(k==='spread'?'Projected home margin ':'Projection ')+(proj==null?'—':k==='spread'?sign(proj,1):escape(proj));
+      return button('mrInspect',k,`<span>${marketNames[k]}</span><strong>${escape(x.selection||'Unavailable')}</strong>
+        <span>${price==null?'No price':sign(price,0)}</span><b class="mr-${x.result}">${outcomeName[x.result]}</b>
+        <small>${detail}</small>`,chosen===x);
+    }).join('');
+    return controls+`<div class="mr-cross">
+      <div class="mr-score"><span>${sports[r.sport]} · ${title}</span><strong>${escape(r.matchup||'Game '+r.event_id)}</strong>
+      <b>${finalScore(r)}</b><small>Final · away first</small></div>
+      <div class="mr-colheads"><span>Market</span><span>Pick</span><span>Odds</span><span>Grade</span></div>
+      ${lines}
+      <p>${scope}<br>Includes unpriced results. Select a market for details.</p>
+      <div class="mr-kicker">${marketNames[chosen.market]} · saved details</div></div>`+resultFacts(chosen);
+  }
+  function inspect(el,market){
+    const r=ui.mr.visible[Number(el.dataset.index)];
+    if(!r)return;
+    const panel=el.querySelector('.mr-reader');
+    panel.innerHTML=reader(r,market);
+  }
+  // The cloud cache is already scoped to the current engine for each league.
+  // Keep the league/market samples independent. Never average records or prices.
+  function leagueGrid(m,sample){
+    const perf=P(),byCell=new Map();
+    for(const r of sample){
+      const id=r.sport+'-'+r.market;
+      if(!byCell.has(id))byCell.set(id,[]);
+      byCell.get(id).push(r);
+    }
+    return '<div class="mr-grid" role="group" aria-label="Current league records">'+
+      '<div class="mr-col"><span>League</span><span>Winner</span><span>Spread</span><span>Total</span></div>'+
+      Object.keys(sports).slice(1).map(sport=>{
+        const cells=perf.MARKETS.map(market=>{
+          const id=sport+'-'+market, rows=byCell.get(id)||[], s=perf.summary(rows);
+          const study=research({sport,market})||rows.some(research);
+          const label=sports[sport]+' '+marketNames[market]+(study?' research':' official')+
+            (s.n?', '+s.w+' wins, '+s.l+' losses, '+s.pushes+' pushes, '+s.priced+' of '+s.n+' priced':', no graded results loaded');
+          const count=s.n?s.priced+'/'+s.n:'No grades';
+          const meter=s.n?'<i aria-hidden="true"><i style="width:'+100*s.priced/s.n+'%"></i></i>':'';
+          return button('mrCell',id,'<b>'+wlp(s)+'</b><small>'+count+(study?' *':'')+'</small>'+meter,
+            m.sport===sport&&m.market===market,'aria-label="'+escape(label)+'"');
+        }).join('');
+        return '<div><span>'+sport.toUpperCase()+(sport==='cfb'?'<small>Top 25</small>':'')+'</span>'+cells+'</div>';
+      }).join('')+'</div>';
+  }
+  // Search every graded game in this price filter, including rows beyond page one.
+  // Update just the list so typing keeps the caret and the keyboard in place.
+  function gameResults(m){
+    const q=(m.query||'').trim().toLowerCase();
+    const dateQuery=/^[0-9-]+$/.test(q);
+    const hits=q?m.games.filter(r=>
+      String(r.matchup||'').toLowerCase().includes(q)||String(r.selection||'').toLowerCase().includes(q)||
+      (dateQuery&&et.format(new Date(time(r))).includes(q))):m.games;
+    m.visible=hits.slice(0,m.limit);
+    const count=q?hits.length+' of '+m.games.length+' games · Record above covers the full sample.':'';
+    return '<div role="status" class="mr-count">'+count+'</div>'+
+      (hits.length?m.visible.map(resultRow).join('')+(hits.length>m.limit?button('mrMore',0,'Show more games'):''):
+       note(q?'No matching games in this filter. Try a team abbreviation or clear the search.':'No graded games in this selection.'));
+  }
+  function gameSearch(m){
+    return `<div class="mr-search"><input type="search" aria-label="Search graded games by matchup, pick or date" placeholder="Team, pick or YYYY-MM-DD" maxlength="80" autocomplete="off" value="${escape(m.query||'')}">${button('mrClear',0,'Clear')}</div>
+      <div class="mr-games">${gameResults(m)}</div>`;
+  }
+  function updateSearch(field){
+    const m=ui.mr;
+    m.query=field.value;m.limit=12;
+    host.querySelector('.mr-games').innerHTML=gameResults(m);
+  }
+  function recordView(){
+    const m=ui.mr, perf=P(), sport=m.sport, football=sport==='nfl'||sport==='cfb';
+    const board=m.layout==='leagues',compare=m.layout==='compare',isStudy=m.phase!=='current';
+    const study=m.study?.[sport], blocked=isStudy&&sport==='cfb'&&m.market==='total';
+    const engine=isStudy?root.SportsHubFootballResearch:root.SportsHubNFLLive;
+    const version=engine&&engine.versionFor(sport)+(isStudy?'-'+m.phase:'');
+    const source=isStudy?(study?.rows||[]).filter(r=>
+      (!r.sport||r.sport===sport)&&r.model_version===version&&r.snapshot?.research?.phase===m.phase&&
+      r.snapshot.research.candidateAvailable===true&&perf.settled(r)&&A().number(r.final_home_score)!=null&&A().number(r.final_away_score)!=null).map(r=>({...r,sport})):records;
+    const sample=board?perf.select(records,{days:m.days}):null;
+    const rows=board?sample.filter(r=>r.sport===sport):perf.select(source,{sport,days:m.days,versionFor:()=>version});
+    const group=k=>isStudy&&sport==='cfb'&&k==='total'?[]:rows.filter(r=>r.market===k);
+    const rowsHere=group(m.market),s=perf.summary(rowsHere);
+    const experimental=research({sport,market:m.market})||rowsHere.some(research);
+    const title=isStudy?(m.phase==='early'?'Early':'Late')+' research':experimental?'Current · research':'Official';
+    const control=(k,v,l)=>button('mr'+k,v,l,m[k.toLowerCase()]===v);
+    const picker=(key,label,entries,active)=>`<label>${label}<select data-hm-filter="${key}">${entries.map(([v,l])=>option(v,l,String(active))).join('')}</select></label>`;
+    const dates=picker('mrDays','Game dates',[['0','All history'],['7','Last 7 days'],['30','Last 30 days'],['90','Last 90 days']],m.days);
+    const filters=`<div class="mr-scope">${picker('mrLeague','League',Object.entries(sports).filter(([k])=>k!=='all'),sport)}
+      ${dates}</div>`;
+    const phases=football?`<div class="mr-switch" role="group" aria-label="Forecast window">${control('Phase','current',sport==='cfb'&&m.market==='total'?'Current':'Official')}${control('Phase','early','Early')}${control('Phase','near','Late')}</div>`:'';
+    const cutoff=isStudy?(m.phase==='early'?'Over 90 min before kickoff':'Final 90 min before kickoff'):'First saved before start';
+    m.cutoff=cutoff;
+    m.related=null;
+    m.scopeRows=isStudy&&sport==='cfb'?rows.filter(x=>x.market!=='total'):rows;
+    const settled=rowsHere.filter(perf.settled).sort((a,b)=>time(b)-time(a));
+    const span=settled.length?escape(et.format(new Date(time(settled.at(-1)))))+' – '+escape(et.format(new Date(time(settled[0]))))+' ET':'No graded dates';
+    const mode=`<div class="mr-switch mr-mode" role="group" aria-label="Results layout">${control('Layout','focus','Focus')}${control('Layout','compare','Compare')}${control('Layout','leagues',isStudy?'Current leagues':'Leagues')}</div>`;
+    const heading=`<div class="mr-title"><h2>Records</h2>${mode}</div>`;
+    const scope=heading+filters+phases;
+    const markets=board?'':perf.MARKETS.map(k=>{
+      const label=marketNames[k]+(sport==='cfb'&&k==='total'?(isStudy?' · N/A':' *'):'');
+      if(!compare)return control('Market',k,label);
+      const x=perf.summary(group(k));
+      return control('Market',k,`<b>${label}</b><span>${wlp(x)}</span><span>${x.n?x.priced+'/'+x.n:'—'}</span>`);
+    }).join('');
+    const selectionBox=compare?`<div class="mr-compare"><div><span>Market</span><span>W–L–P</span><span>Priced</span></div>${markets}</div>`:'<div class="mr-switch" role="group" aria-label="Market">'+markets+'</div>';
+    const message=blocked?'No separate CFB totals challenger.':isStudy&&!study?.rows?study?.error?'Research history unavailable.':'Loading saved research…':!isStudy&&!records.some(r=>r.sport===sport)?'Current model history unavailable.':'';
+    const banner=`<div class="mr-summary"><div class="mr-kicker">${board?sport.toUpperCase()+' · ':''}${title} · ${marketNames[m.market]}</div>
+      <div class="mr-facts"><div><strong>${wlp(s)}</strong>W–L–P</div><div><strong>${s.n?s.games:'—'}</strong>Games</div><div><strong>${s.n?s.priced+' of '+s.n:'—'}</strong>Priced</div></div>
+      ${s.n?`<div class="mr-bar" aria-hidden="true"><i style="width:${100*s.w/s.n}%"></i><i style="width:${100*s.l/s.n}%"></i></div>`:''}
+      <div>${escape(version||'Version unavailable')} · ${cutoff}</div>
+      <div>${message||span}</div></div>`;
+    const rules=note((isStudy?'Completed research games with candidate and final only. Separate from the official record. ':message?'':s.pending+' pending · ')+
+      'Wins, losses and pushes include unpriced picks. Voids excluded. Only saved odds count for paper returns. Includes forecasts without a recommendation.');
+    const links=`<div class="mr-explore">${button('mrRoute','picks','Game picks')}${button('mrRoute','research','Model comparisons')}</div>
+      <div class="mr-links">${button('mrRoute','results','Performance')}${button('mrRoute','recent','History')}${button('mrRoute','method','Method')}</div>`;
+    m.games=settled.filter(r=>m.list==='all'||(m.list==='missing')===(A().american(r.price)==null));
+    const gameNav=`<div class="mr-switch" role="group" aria-label="Price coverage">${control('List','all','All '+settled.length)}${control('List','priced','Priced '+s.priced)}${control('List','missing','Missing '+s.unpriced)}</div>`;
+    const right=`<div class="mr-panel">
+      ${board?'<div class="mr-detail" role="group" aria-label="Selected record" tabindex="-1">'+button('mrBack',0,'↑ Leagues')+banner+'</div>'+phases:''}
+      <div class="mr-kicker">${sports[sport]} · ${title}</div><h2>${marketNames[m.market]} results</h2>
+      ${message?note(message):gameNav+(settled.length?gameSearch(m):gameResults(m))}
+      ${rules}${isStudy?note('Source · Football research. Capture and start shown per game.'):context()}
+      ${note('Explore picks and research separately. Each page has its own filters.')}${links}</div>`;
+    if(board){
+      const intro='<div class="mr-scope mr-grid-head"><div><strong>Current models</strong><small>W–L–P · Priced / graded</small></div>'+dates+'</div>';
+      const foot=note('* Research only. Select a record for games and cutoff. Bars show the share with saved odds.')+context();
+      return ['<div class="mr-panel">'+heading+intro+leagueGrid(m,sample)+foot+'</div>',right];
+    }
+    return ['<div class="mr-panel">'+scope+selectionBox+(sport==='cfb'&&!isStudy?note('* CFB totals are research only.'):'')+banner+'</div>',right];
+  }
+
+  function loadWindow(){
+    const state=ui.mr,sport=state.sport;
+    if(state.phase==='current'||(state.study[sport]&&!state.study[sport].error))return;
+    const entry=state.study[sport]={};
+    if(!root.SportsHubFootballDevelopment?.loadForDisplay||!root.SportsHubFootballResearch){entry.error=true;return;}
+    root.SportsHubFootballDevelopment.loadForDisplay(sport)
+      .then(rows=>{entry.rows=rows;},()=>{entry.error=true;})
+      .finally(()=>{if(host.open&&ui.mr===state&&ui.view==='records'&&state.sport===sport&&state.phase!=='current')paint();});
+  }
   function refresh(){
     if(!host?.open)return;
     cache=root.SportsHubCloudAI?.cached?.()||{};
@@ -234,16 +433,44 @@
   function paint(reset=false){
     const panes=host.querySelectorAll('.hm-pane');
     const old=document.activeElement;
+    const caret=old?.matches('.mr-search input')?[old.selectionStart,old.selectionEnd]:null;
+    const expanded=new Map(Array.from(host.querySelectorAll('.mr-game[open]'),el=>
+      [el.dataset.game,el.querySelector('[data-hm=mrInspect][aria-pressed=true]')?.value]));
+    const scroll=host.querySelector('.hm-right').scrollTop,top=host.scrollTop;
+    const activeGame=old?.closest('.mr-game')?.dataset.game;
     const wasGame=focusGame;
     const activeKey=old?.dataset.hm, activeValue=old?.value;
     observer?.disconnect();
     host.querySelectorAll('[data-hm="view"]').forEach(b=>b.setAttribute('aria-pressed',String(b.value===ui.view)));
-    const parts=!records.length?['<h2>Saved history unavailable</h2>'+note('No current pregame records are loaded. This view updates with the existing cloud sync.')+context(),'']:ui.view==='market'?mapping():returns();
+    host.classList.toggle('hm-records',ui.view==='records');
+    const parts=!P()||!A() ? [note('Model history unavailable.'),'']:ui.view==='records'?recordView():!records.length?['<h2>Saved history unavailable</h2>'+note('No current pregame records are loaded. This view updates with the existing cloud sync.')+context(),'']:ui.view==='market'?mapping():returns();
     panes.forEach((el,i)=>{el.innerHTML=parts[i];if(reset||i===1&&(focusGame!==wasGame||activeKey==='cell'))el.scrollTop=0;});
+    if(!reset&&ui.view==='records'){
+      host.querySelectorAll('.mr-game').forEach(el=>{
+        if(expanded.has(el.dataset.game)){
+          el.open=true;
+          const market=expanded.get(el.dataset.game);
+          if(market)inspect(el,market);
+        }
+        if(el.dataset.game===activeGame){
+          const target=Array.from(el.querySelectorAll('[data-hm]')).find(b=>b.dataset.hm===activeKey&&b.value===activeValue);
+          (target||el.querySelector('summary')).focus({preventScroll:true});
+        }
+      });
+      if(expanded.size){
+        host.querySelector('.hm-right').scrollTop=scroll;
+        host.scrollTop=top;
+      }
+      if(caret){
+        const field=host.querySelector('.mr-search input');
+        field?.focus({preventScroll:true});field?.setSelectionRange(...caret);
+      }
+      if(old?.dataset.hmFilter)host.querySelector('[data-hm-filter="'+old.dataset.hmFilter+'"]')?.focus({preventScroll:true});
+    }
     if(reset)host.scrollTop=0;
     const plot=host.querySelector('.hm-plot');
     if(plot){alignMap();observer?.observe(plot);}
-    if(activeKey&&old&&!old.isConnected)Array.from(host.querySelectorAll('[data-hm]')).find(b=>b.dataset.hm===activeKey&&b.value===activeValue)?.focus({preventScroll:true});
+    if(!activeGame&&activeKey&&old&&!old.isConnected)Array.from(host.querySelectorAll('[data-hm]')).find(b=>b.dataset.hm===activeKey&&b.value===activeValue)?.focus({preventScroll:true});
   }
   function tap(event){
     const b=event.target.closest('button[data-hm]');
@@ -252,6 +479,72 @@
     switch(b.dataset.hm){
       case 'close':host.close();return;
       case 'view':ui.view=v;paint(true);return;
+      case 'mrCell':{
+        const m=ui.mr;
+        if(!v.startsWith(m.sport+'-'))m.query='';
+        [m.sport,m.market]=v.split('-');
+        m.phase='current';m.list='all';m.limit=12;
+        paint();
+        host.querySelector('.hm-right').scrollTop=0;
+        const detail=host.querySelector('.mr-detail');
+        detail.focus({preventScroll:true});
+        if(getComputedStyle(host).display!=='grid')detail.scrollIntoView({block:'start'});
+        return;
+      }
+      case 'mrBack':{
+        const selected=host.querySelector('[data-hm=mrCell][aria-pressed=true]');
+        selected?.focus({preventScroll:true});
+        if(getComputedStyle(host).display!=='grid')host.scrollTop=0;
+        else selected?.scrollIntoView({block:'nearest'});
+        return;
+      }
+      case 'mrPhase':case 'mrMarket':case 'mrLayout':case 'mrList':{
+        const key=b.dataset.hm.slice(2).toLowerCase();
+        if(key==='layout'&&v==='leagues'&&ui.mr.phase!=='current'){
+          ui.mr.phase='current';ui.mr.list='all';ui.mr.limit=12;
+        }
+        if(key==='phase'&&v!=='current'&&ui.mr.layout==='leagues'){
+          ui.mr.layout='focus';host.scrollTop=0;host.querySelector('.hm-left').scrollTop=0;
+        }
+        ui.mr[key]=v;
+        if(key!=='layout'){ui.mr.limit=12;if(key!=='list')ui.mr.list='all';}
+        if(key==='phase')loadWindow();
+        const detail=host.querySelector('.hm-right');
+        if(key!=='list')detail.scrollTop=0;
+        paint();return;
+      }
+      case 'mrAll':case 'mrInspect':case 'mrReturn':{
+        const el=b.closest('.mr-game'),summary=el.querySelector('summary');
+        if(b.dataset.hm==='mrReturn'){
+          el.open=false;inspect(el);summary.focus({preventScroll:true});
+          summary.scrollIntoView({block:'nearest'});return;
+        }
+        const single=b.dataset.hm==='mrAll'&&b.getAttribute('aria-pressed')==='true';
+        inspect(el,b.dataset.hm==='mrInspect'?v:single?null:ui.mr.market);
+        const control=el.querySelector(b.dataset.hm==='mrAll'?'[data-hm=mrAll]':'[data-hm=mrInspect][aria-pressed=true]');
+        control.focus({preventScroll:true});
+        if(b.dataset.hm==='mrAll')summary.scrollIntoView({block:'start'});
+        else control.scrollIntoView({block:'nearest'});
+        return;
+      }
+      case 'mrMissing':
+        Object.assign(ui.mr,{sport:ui.league,market:ui.market,days:ui.days,phase:'current',list:'missing',limit:12,layout:'focus',query:''});
+        ui.view='records';paint(true);
+        host.querySelector('.mr-game summary')?.focus();return;
+      case 'mrClear':{
+        const field=host.querySelector('.mr-search input');
+        field.value='';updateSearch(field);field.focus({preventScroll:true});return;
+      }
+      case 'mrMore':{
+        const index=ui.mr.limit;
+        ui.mr.limit+=12;paint();
+        host.querySelectorAll('.mr-game summary')[index]?.focus();
+        return;
+      }
+      case 'mrRoute':
+        host.close();
+        root.SportsHubDesk.navigate(v==='research'?'research':'models/'+ui.mr.sport+'/'+v);
+        return;
       case 'point':if(!mapped[+v])return;ui.match=keyOf(mapped[+v].r);break;
       case 'vig':ui.raw=!!Number(v);break;
       case 'cell':[ui.league,ui.market]=v.split('-');ui.date=null;break;
@@ -272,12 +565,25 @@
     host=document.createElement('dialog');
     host.id='hub-models';
     host.setAttribute('aria-label','Model analysis');
-    host.innerHTML=`<div class="hm-head">${button('close',0,'✕',null,'aria-label="Close model analysis" autofocus')}${button('view','market','Market map')}${button('view','returns','Returns')}</div>
+    host.innerHTML=`<div class="hm-head">${button('close',0,'✕',null,'aria-label="Close model analysis" autofocus')}${button('view','records','Records')}${button('view','market','Map',null,'aria-label="Market map"')}${button('view','returns','Returns')}</div>
       <div class="hm-pane hm-left"></div><div class="hm-pane hm-right"></div>`;
     host.addEventListener('click',tap);
-    host.addEventListener('input',e=>{if(e.target.type==='range')scrub(+e.target.value);});
+    host.addEventListener('input',e=>{
+      if(e.target.type==='range')scrub(+e.target.value);
+      if(e.target.matches('.mr-search input'))updateSearch(e.target);
+    });
     host.addEventListener('change',e=>{
       const k=e.target.dataset.hmFilter;if(!k)return;
+      if(k==='mrLeague'||k==='mrDays'){
+        if(k==='mrLeague'){
+          ui.mr.query='';ui.mr.sport=e.target.value;
+          if(!['nfl','cfb'].includes(ui.mr.sport))ui.mr.phase='current';
+          loadWindow();
+        }else ui.mr.days=Number(e.target.value);
+        ui.mr.list='all';ui.mr.limit=12;
+        host.querySelector('.hm-right').scrollTop=0;
+        paint();host.querySelector('[data-hm-filter="'+k+'"]').focus({preventScroll:true});return;
+      }
       if(k==='days'){ui.days=Number(e.target.value);ui.date=null;host.querySelector('.hm-right').scrollTop=0;}
       if(k==='sport'){ui.sport=e.target.value;ui.match=null;}
       paint();host.querySelector('[data-hm-filter]')?.focus({preventScroll:true});
@@ -296,7 +602,8 @@
       if(Array.isArray(filters.off))off=filters.off.filter(v=>Object.hasOwn(sports,v));
     }catch{/* The saved model archive also works without local preferences. */}
     const sport=Object.hasOwn(sports,opts.sport||scope)?opts.sport||scope:'all';
-    mapped=[];ui={off,view:view==='returns'?'returns':'market',sport,league:sport==='all'?'nfl':sport,days:30,market:'headline',raw:false};
+    mapped=[];ui={off,view:['records','returns'].includes(view)?view:'market',sport,league:sport==='all'?'nfl':sport,days:30,market:'headline',raw:false};
+    ui.mr={sport:sport==='all'?Object.keys(sports).find(k=>k!=='all'&&!off.includes(k))||'nfl':sport,market:'moneyline',phase:'current',days:0,layout:sport==='all'&&!off.length?'leagues':'focus',list:'all',limit:12,study:{}};
     if(!host.open)host.showModal();
     host.querySelectorAll('.hm-pane').forEach(el=>{el.scrollTop=0;});
     refresh();
@@ -313,7 +620,7 @@
   function init(){
     const target=document.getElementById('ai-sub');
     if(target&&!document.getElementById('hm-launch')){
-      target.insertAdjacentHTML('afterend','<div id="hm-launch"><button type="button" data-hub-models="market">Market map</button><button type="button" data-hub-models="returns">Return matrix</button></div>');
+      target.insertAdjacentHTML('afterend','<div id="hm-launch"><button type="button" data-hub-models="records">League records</button><button type="button" data-hub-models="market">Market map</button><button type="button" data-hub-models="returns">Return matrix</button></div>');
     }
     document.addEventListener('click',e=>{
       const b=e.target.closest('[data-hub-models]');

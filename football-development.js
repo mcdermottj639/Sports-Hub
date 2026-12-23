@@ -214,5 +214,5 @@
     const host=document.createElement('details');host.className='football-development';host.innerHTML='<summary>Football development &amp; your review</summary><p>Loading saved experiments…</p>';container.appendChild(host);
     try{const rows=await load(sport);if(host.isConnected)render(host,rows,sport);}catch(err){if(host.isConnected)host.innerHTML=`<summary>Football development &amp; your review</summary><p>${escape(err.message)} Reopen this view to retry.</p>`;}
   }
-  root.SportsHubFootballDevelopment={mount,mountGame,mountSummary,gameComparison,gameHTML,summaryHTML,resultFor,score,comparisonMetrics};
+  root.SportsHubFootballDevelopment={loadForDisplay:load,mount,mountGame,mountSummary,gameComparison,gameHTML,summaryHTML,resultFor,score,comparisonMetrics};
 })(globalThis);
