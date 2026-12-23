@@ -52,6 +52,9 @@ body.desk-shell { padding-top: var(--tk-h); }
   line-height: 16px; border: 1px solid currentColor; color: #f2c94c; }
 .ticker .tk-t-alert { color: #ff6b5e; }
 .ticker .tk-t-lean { color: #c9d6d4; }
+/* Market Check badges (lab): the only pick badges the ticker shows. */
+.ticker .tk-t-mc-edge { color: #6be3a5; }
+.ticker .tk-t-mc-watch { color: #f2c94c; }
 .ticker .tk-res { font-size: 12px; font-weight: 800; }
 .ticker .tk-win { color: #6be3a5; } .ticker .tk-loss { color: #ff6b5e; } .ticker .tk-push { color: #c9d6d4; }
 .ticker .tk-upd { font-size: 11px; font-weight: 800; letter-spacing: .8px; color: #8fb3ad; }

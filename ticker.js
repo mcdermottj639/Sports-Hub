@@ -39,22 +39,29 @@
     return `${r.selection} ${mk}${price}${conf}`;
   }
 
-  // Saved pregame picks for games starting in the next 30h (or just started),
-  // tiered picks first, then by start time.
-  function buildPickItems(rows, now = Date.now()) {
-    const tierRank = { alert: 0, best: 1, edge: 2, lean: 3 };
+  // Saved pregame picks for games starting in the next 30h (or just started).
+  // Badges come from Market Check (league × market status in the validated
+  // snapshot), never from the saved tier or a model gap: Edge and Watch units
+  // lead and carry their badge, Forecast units carry none, Pass units are not
+  // listed. No snapshot (statusOf returns null) = no badge.
+  function buildPickItems(rows, now = Date.now(), statusOf = (sport, market) => root.SportsHubMarketStatus?.status(sport, market) ?? null) {
+    const rank = (r) => { const s = statusOf(r.sport, r.market); return s === 'edge' ? 0 : s === 'watch' ? 1 : 2; };
     return (rows || [])
       .filter((r) => isCurrent(r) && r.result === 'pending')
       .filter((r) => { const t = Date.parse(r.starts_at); return t > now - 4 * HR && t < now + 30 * HR; })
-      .sort((a, b) => (tierRank[a.tier] ?? 9) - (tierRank[b.tier] ?? 9)
+      .filter((r) => statusOf(r.sport, r.market) !== 'pass')
+      .sort((a, b) => rank(a) - rank(b)
         || Date.parse(a.starts_at) - Date.parse(b.starts_at) || String(a.event_id).localeCompare(String(b.event_id)))
       .slice(0, PICK_CAP)
-      .map((r) => ({
-        k: `p:${r.sport}:${r.event_id}:${r.market}`, kind: 'pick', sport: r.sport, id: r.event_id,
-        html: `<span class="tk-lg">${esc(SPORT_LABEL[r.sport] || r.sport)}</span>`
-          + `<span class="tk-mu">${esc(r.matchup)}</span> <b>${esc(pickText(r))}</b>`
-          + (r.tier ? ` <span class="tk-tier tk-t-${esc(r.tier)}">${esc(r.tier === 'best' ? 'LARGEST GAP' : r.tier === 'alert' ? 'RED ALERT' : r.tier.toUpperCase())}</span>` : ''),
-      }));
+      .map((r) => {
+        const s = statusOf(r.sport, r.market), mc = s === 'edge' || s === 'watch' ? s : null;
+        return {
+          k: `p:${r.sport}:${r.event_id}:${r.market}`, kind: 'pick', sport: r.sport, id: r.event_id,
+          html: `<span class="tk-lg">${esc(SPORT_LABEL[r.sport] || r.sport)}</span>`
+            + `<span class="tk-mu">${esc(r.matchup)}</span> <b>${esc(pickText(r))}</b>`
+            + (mc ? ` <span class="tk-tier tk-t-mc-${mc}" title="Market Check: lab measurement, not a bet">${mc === 'edge' ? 'EDGE' : 'WATCH'}</span>` : ''),
+        };
+      });
   }
 
   // Picks graded in the last 24h, newest first.
@@ -298,7 +305,7 @@
       req(`ai_predictions?select=${cols}&model_version=${versions}&graded_at=gt.${iso(now - 24 * HR)}&order=graded_at.desc&limit=400`),
       req('ai_job_runs?select=status,started_at,finished_at,captured,graded&order=started_at.desc&limit=1'),
     ]);
-    if (pend.status === 'fulfilled') state.picks = buildPickItems(pend.value, now);
+    if (pend.status === 'fulfilled') { state.pendRows = pend.value; state.picks = buildPickItems(pend.value, now); }
     if (graded.status === 'fulfilled') {
       state.cloudRows = graded.value;
       state.results = buildResultItems(graded.value, now);
@@ -423,6 +430,8 @@
     cloudTimer = setInterval(cloud, CLOUD_MS);
     newsTimer = setInterval(news, NEWS_MS);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { cloud(); news(); } });
+    // Market Check snapshot landed after the picks: rebuild their badges from the saved rows.
+    root.addEventListener('sportshub:market-status', () => { if (state.pendRows) { state.picks = buildPickItems(state.pendRows, Date.now()); paint(); } });
     // A loop longer than a few minutes would hold a pending rebuild too long.
     setInterval(() => { if (pending && bar.classList.contains('tk-hold') === false) { const p = pending; pending = null; build(p); } }, 4 * 60000);
   }

@@ -123,7 +123,9 @@ test('v328 games-ahead read: line, chips, edge, flip and projected score', () =>
   assert.equal(r.line,'BUF −3.5 · O/U 53.5');
   assert.deepEqual(r.moneyline,{away:'+160',home:'−192'});
   assert.deepEqual(r.chips.map(c=>c.value),['BUF 69%','BUF −3.5','U 53.5']);
-  assert.deepEqual(r.chips.map(c=>c.hot),[false,false,true]);
+  // A saved tier is history: without a Market Check status nothing is marked.
+  assert.deepEqual(r.chips.map(c=>c.hot),[false,false,false]);
+  assert.deepEqual(r.chips.map(c=>c.tier),[null,null,'edge']);
   assert.equal(r.edge.pts,5.8);
   assert.equal(r.flip,false);
   assert.equal(r.hot,false);
@@ -133,8 +135,9 @@ test('v328 games-ahead read: line, chips, edge, flip and projected score', () =>
   const atl = new Map([['moneyline',{selection:'Atlanta Falcons',selection_home:false,confidence:51,tier:'edge',price:114,model_probability:0.506638,market_probability:0.448559,snapshot:{forecast:{total:43,margin:0.1}}}]]);
   const a = C.gameRead(atl,{spread:-2.5,ou:46.5,hML:-135,aML:114},{home:{abbr:'TB'},away:{abbr:'ATL'}});
   assert.equal(a.flip,true);
-  assert.equal(a.hot,true);
+  assert.equal(a.hot,false);
   assert.equal(a.edge.tier,'Edge');
+  assert.equal(a.edge.hot,false);
   assert.equal(a.edge.pts,5.8);
   assert.equal(a.line,'TB −2.5 · O/U 46.5');
   assert.equal(a.proj,'Proj. about even · 43 total');
@@ -146,7 +149,7 @@ test('v328 games-ahead read: line, chips, edge, flip and projected score', () =>
   assert.equal(none.edge,null);
   assert.equal(none.proj,null);
   assert.equal(C.gameRead(undefined,null,{home:{},away:{}}).line,null);
-  assert.deepEqual(C.slateSummary([a,r,none]),{games:3,edges:1,flips:1});
+  assert.deepEqual(C.slateSummary([a,r,none]),{games:3,edges:0,watch:0,flips:1});
 });
 
 test('v329 games-ahead read: saved date, line moves and whether the saved projection still clears today', () => {

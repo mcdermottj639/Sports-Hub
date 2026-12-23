@@ -1,0 +1,35 @@
+name: Refresh Market Check data
+on:
+  schedule:
+    - cron: '23 11 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: market-check-data
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Rerun Market Check (public read-only key)
+        run: node scripts/market-check.mjs || (sleep 60 && node scripts/market-check.mjs)
+      - name: Test the new snapshot
+        run: node --test tests/market-check.test.js tests/market-check-status.test.js
+      - name: Publish the two data files only
+        run: |
+          if [ -n "$(git status --porcelain -- . ':!data/market-check.json' ':!data/market-check-close.json')" ]; then
+            echo "Unexpected file change"; git status --short; exit 1
+          fi
+          git config user.name "Sports Hub data"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/market-check.json data/market-check-close.json
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git commit -m "Refresh Market Check data"
+          git pull --rebase origin main
+          git push origin HEAD:main
