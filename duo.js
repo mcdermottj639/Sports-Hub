@@ -348,6 +348,8 @@
     if (picked) {
       for (var i = 0; i < list.length; i++) if (keyOf(list[i]) === picked) return list[i];
     }
+    picked = '';
+    list = list.filter(function(row) { return !row.hasAttribute('data-manual-spotlight'); });
     for (var j = 0; j < list.length; j++) if (list[j].querySelector('.desk-live')) return list[j];
     // Preserve the featured matchup on disconnect without a live indicator.
     for (var s = 0; s < list.length; s++) if (list[s].querySelector('.desk-saved-progress')) return list[s];
@@ -423,6 +425,14 @@
     var list = rows();
     var row = choose(list);
     list.forEach(function (r) { r.classList.toggle('duo-featured', r === row); });
+    if (!row && list.length) {
+      pane.hidden = false;
+      if (pane.__src !== 'manual') {
+        pane.__src = 'manual';
+        pane.innerHTML = '<div class="hubSlate"><small>SCOREBOARD</small><h2>Choose a matchup</h2><p>Select a game below to follow it here.</p><button type="button" data-hub="records">League records →</button></div>';
+      }
+      return;
+    }
     if (!row) {
       askAgenda();
       pane.hidden = false; pane.__src = '';
@@ -440,6 +450,19 @@
     copy.querySelectorAll('[id]').forEach(function (n) { n.removeAttribute('id'); });
     copy.querySelectorAll('[data-live-sport]').forEach(function (n) { n.removeAttribute('data-live-sport'); });
     pane.replaceChildren(copy);
+    if (row.hasAttribute('data-manual-spotlight')) {
+      var back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'duo-return-auto';
+      back.textContent = 'Return to Auto';
+      back.onclick = function () {
+        picked = '';
+        feature();
+        var next = pane.querySelector('.desk-game-main, .hubSlate button');
+        if (next) next.focus({preventScroll:true});
+      };
+      pane.appendChild(back);
+    }
     pane.hidden = false;
   }
   // The desk sets body[data-desk-panel] on every route change.
