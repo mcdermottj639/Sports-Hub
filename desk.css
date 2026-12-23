@@ -960,3 +960,7 @@ html:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] .desk-st
 
 /* 44px hit area for the slim phone back-to-top tab (visual stays 26px wide) */
 @media (max-width: 760px) { :root[data-palette] .desk-shell .to-top::after { inset: 0 0 0 -18px; } }
+
+/* Market Check (lab): a Pass market shows no pick, only that it is off. */
+.desk-chips .desk-chip.off { background:transparent;border:1px dashed var(--line, #d5dbd0); }
+.desk-chips .desk-chip.off small,.desk-chips .desk-chip.off b { color:var(--mu);font-weight:600; }

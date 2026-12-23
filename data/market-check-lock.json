@@ -1,0 +1,189 @@
+{
+ "rules": "market-check-v1",
+ "lockedAt": "2026-12-18T22:58:08.419Z",
+ "forwardStart": "2026-12-19T05:00:00Z",
+ "tiers": {
+  "nfl|moneyline": "none",
+  "nfl|spread": "none",
+  "nfl|total": "losing",
+  "cfb|moneyline": "none",
+  "cfb|spread": "none",
+  "cfb|total": "losing",
+  "nba|moneyline": "none",
+  "nba|spread": "lead",
+  "nba|total": "none",
+  "cbb|moneyline": "none",
+  "cbb|spread": "none",
+  "cbb|total": "none",
+  "mlb|moneyline": "none",
+  "mlb|spread": "none",
+  "mlb|total": "none"
+ },
+ "basis": {
+  "nfl|moneyline": {
+   "picks": 151,
+   "decided": 151,
+   "winPct": 0.6689,
+   "winHi": 0.7439,
+   "closeN": 149,
+   "clv": 0.2721,
+   "excess": 0.4965,
+   "excessLo": -0.0823,
+   "excessHi": 1.0753
+  },
+  "nfl|spread": {
+   "picks": 145,
+   "decided": 140,
+   "winPct": 0.4857,
+   "winHi": 0.5685,
+   "closeN": 145,
+   "clv": 0.1379,
+   "excess": 0.0485,
+   "excessLo": -0.1688,
+   "excessHi": 0.2658
+  },
+  "nfl|total": {
+   "picks": 144,
+   "decided": 144,
+   "winPct": 0.4167,
+   "winHi": 0.4972,
+   "closeN": 144,
+   "clv": -0.1528,
+   "excess": -0.1759,
+   "excessLo": -0.4642,
+   "excessHi": 0.1124
+  },
+  "cfb|moneyline": {
+   "picks": 228,
+   "decided": 227,
+   "winPct": 0.7489,
+   "winHi": 0.8053,
+   "closeN": 143,
+   "clv": 0.0835,
+   "excess": 0.1742,
+   "excessLo": -0.9197,
+   "excessHi": 1.2681
+  },
+  "cfb|spread": {
+   "picks": 208,
+   "decided": 202,
+   "winPct": 0.5495,
+   "winHi": 0.6181,
+   "closeN": 164,
+   "clv": 0.3659,
+   "excess": 0.3117,
+   "excessLo": -0.1533,
+   "excessHi": 0.7768
+  },
+  "cfb|total": {
+   "picks": 172,
+   "decided": 171,
+   "winPct": 0.4035,
+   "winHi": 0.477,
+   "closeN": 155,
+   "clv": -0.271,
+   "excess": -0.1768,
+   "excessLo": -0.5157,
+   "excessHi": 0.162
+  },
+  "nba|moneyline": {
+   "picks": 399,
+   "decided": 399,
+   "winPct": 0.6667,
+   "winHi": 0.7129,
+   "closeN": 281,
+   "clv": -0.3668,
+   "excess": -0.2745,
+   "excessLo": -0.8289,
+   "excessHi": 0.28
+  },
+  "nba|spread": {
+   "picks": 399,
+   "decided": 399,
+   "winPct": 0.5138,
+   "winHi": 0.5628,
+   "closeN": 281,
+   "clv": 0.3025,
+   "excess": 0.297,
+   "excessLo": 0.0709,
+   "excessHi": 0.5231
+  },
+  "nba|total": {
+   "picks": 399,
+   "decided": 399,
+   "winPct": 0.4787,
+   "winHi": 0.5277,
+   "closeN": 281,
+   "clv": 0.0534,
+   "excess": 0.2568,
+   "excessLo": -0.0467,
+   "excessHi": 0.5602
+  },
+  "cbb|moneyline": {
+   "picks": 68,
+   "decided": 66,
+   "winPct": 0.803,
+   "winHi": 0.899,
+   "closeN": 0,
+   "clv": null,
+   "excess": null,
+   "excessLo": null,
+   "excessHi": null
+  },
+  "cbb|spread": {
+   "picks": 67,
+   "decided": 65,
+   "winPct": 0.5077,
+   "winHi": 0.6292,
+   "closeN": 0,
+   "clv": null,
+   "excess": null,
+   "excessLo": null,
+   "excessHi": null
+  },
+  "cbb|total": {
+   "picks": 67,
+   "decided": 65,
+   "winPct": 0.4615,
+   "winHi": 0.5827,
+   "closeN": 0,
+   "clv": null,
+   "excess": null,
+   "excessLo": null,
+   "excessHi": null
+  },
+  "mlb|moneyline": {
+   "picks": 226,
+   "decided": 214,
+   "winPct": 0.6075,
+   "winHi": 0.6729,
+   "closeN": 0,
+   "clv": null,
+   "excess": null,
+   "excessLo": null,
+   "excessHi": null
+  },
+  "mlb|spread": {
+   "picks": 0,
+   "decided": 0,
+   "winPct": null,
+   "winHi": null,
+   "closeN": 0,
+   "clv": null,
+   "excess": null,
+   "excessLo": null,
+   "excessHi": null
+  },
+  "mlb|total": {
+   "picks": 71,
+   "decided": 64,
+   "winPct": 0.5,
+   "winHi": 0.6225,
+   "closeN": 0,
+   "clv": null,
+   "excess": null,
+   "excessLo": null,
+   "excessHi": null
+  }
+ }
+}

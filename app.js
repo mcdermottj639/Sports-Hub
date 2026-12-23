@@ -1,7 +1,7 @@
 // Sports-Hub — static browser UI. Live cards come straight from ESPN; durable
 // AI Picks history is read from the scheduled Supabase collector.
 
-const APP_VERSION = 'v397';
+const APP_VERSION = 'v398';
 // UI-only releases must not reset the model's evaluation cohort.
 const AI_MODEL_VERSION = 'v239'; // Other leagues and the archived NFL baseline.
 function modelVersionFor(sport) { return globalThis.SportsHubNFLLive.versionFor(sport); }
@@ -4771,7 +4771,7 @@ function pickedPrice(pred, info) {
 const TIER_META = {
   alert: { label: '🚨 RED ALERT', cls: 't0', head: '🚨 Red Alert', note: 'live dog the model has winning outright' },
   best: { label: '🔥 LARGEST GAP', cls: 't1', head: '🔥 Largest model gaps', note: '10+ percentage points · experimental' },
-  edge: { label: '⚡ MODEL EDGE', cls: 't2', head: '⚡ Model edges', note: '5–9 percentage points · experimental' },
+  edge: { label: '⚡ MODEL GAP', cls: 't2', head: '⚡ Mid-size model gaps', note: '5–9 percentage points · experimental' },
   lean: { label: '👀 LEAN', cls: 't3', head: '👀 Leans', note: '2–4 percentage points · watch only' },
 };
 const TIER_ORDER = ['alert', 'best', 'edge', 'lean'];
@@ -5308,6 +5308,13 @@ function confVsMarketHTML(r) {
     `<span class="cvm-l">MODEL ${p.conf}%${mktPick != null ? ` · MKT ${mktPick}%` : ''}</span></div>`;
 }
 
+// Market Check (lab) lookups for the cards below. No snapshot = no badge.
+function mcBadge(sport, market) {
+  const b = globalThis.SportsHubMarketStatus?.badge(sport, market);
+  return b ? { word: b.text.toUpperCase(), label: b.status === 'edge' ? '⚡ EDGE' : '👁 WATCH', cls: b.status === 'edge' ? 't2' : 't3', status: b.status } : null;
+}
+function mcShown(sport, market) { return globalThis.SportsHubMarketStatus?.shown(sport, market) !== false; }
+
 function boardCard(r, opts = {}) {
   const { g, sport, p, tier } = r;
   const info = r.shownInfo !== undefined ? r.shownInfo : r.info;
@@ -5316,9 +5323,13 @@ function boardCard(r, opts = {}) {
   // with the book on the winner. Falling through to the Edge badge would have
   // called that an edge it isn't — the badge names the market that actually
   // put the card here.
-  const meta = TIER_META[tier]
-    || (r.ats ? { label: '📐 SPREAD', cls: 'ats' }
-      : r.tot && !r.tot.researchOnly ? { label: r.tot.tier === 'best' ? '🔥 TOTAL' : '🎯 TOTAL', cls: 'tot' }
+  // Market Check (lab) decides the badge. A saved tier is a model gap, not an
+  // edge: only a league × market the snapshot has at Edge or Watch is marked,
+  // and a Pass unit never puts its market's name on the card.
+  const mcMl = mcBadge(sport, 'moneyline'), mcSp = mcBadge(sport, 'spread'), mcTot = mcBadge(sport, 'total');
+  const meta = (TIER_META[tier] && (mcMl ? { label: mcMl.label, cls: mcMl.cls } : { label: 'MODEL GAP', cls: 't3' }))
+    || (r.ats && mcShown(sport, 'spread') ? { label: `📐 SPREAD${mcSp ? ' · ' + mcSp.word : ''}`, cls: 'ats' }
+      : r.tot && !r.tot.researchOnly && mcShown(sport, 'total') ? { label: `🎯 TOTAL${mcTot ? ' · ' + mcTot.word : ''}`, cls: 'tot' }
       : { label: 'MODEL READ', cls: 't3' });
   const cfg = LEAGUES[sport];
   const card = el('div', `brd-card ${meta.cls}`);
@@ -5375,7 +5386,8 @@ function boardCard(r, opts = {}) {
 function totalsCard(r) {
   const { g, sport, tot } = r;
   const cfg = LEAGUES[sport];
-  const card = el('div', `brd-card tot ${tot.tier === 'best' ? 't1' : ''}`);
+  const mcTot = mcBadge(sport, 'total');
+  const card = el('div', 'brd-card tot');
   const when = gameState(g) === 'final' ? 'Final' : gameState(g) === 'live' ? (g.statusText || 'LIVE') : scheduledLabel(g);
   const res = (() => {
     if (gameState(g) !== 'final' || g.home.score == null || g.away.score == null) return '';
@@ -5385,7 +5397,7 @@ function totalsCard(r) {
     return `<div class="ai-result ${hit ? 'win' : 'loss'}">${hit ? '✅ Hit' : '❌ Miss'} (${total})</div>`;
   })();
   card.innerHTML = `<span class="brd-rib"></span>
-    <div class="brd-top"><span class="brd-tier tot">${tot.tier === 'best' ? '🔥 TOTAL' : '🎯 TOTAL'}</span>
+    <div class="brd-top"><span class="brd-tier tot">🎯 TOTAL${mcTot ? ' · ' + mcTot.word : ''}</span>
       <span class="brd-meta">${cfg.emoji} ${cfg.label} · ${esc(when)}</span></div>
     <div class="brd-mu">${esc(g.away.name)} @ ${esc(g.home.name)}</div>
     <div class="brd-pick"><span class="p tot">${tot.side} ${tot.line}</span>
@@ -5412,7 +5424,7 @@ function atsCard(r) {
     return `<div class="ai-result ${hit ? 'win' : 'loss'}">${hit ? '✅ Covered' : '❌ Did not cover'}</div>`;
   })();
   card.innerHTML = `<span class="brd-rib"></span>
-    <div class="brd-top"><span class="brd-tier ats">📐 SPREAD</span>
+    <div class="brd-top"><span class="brd-tier ats">📐 SPREAD${mcBadge(sport, 'spread') ? ' · ' + mcBadge(sport, 'spread').word : ''}</span>
       <span class="brd-meta">${cfg.emoji} ${cfg.label} · ${esc(when)}</span></div>
     <div class="brd-mu">${esc(g.away.name)} @ ${esc(g.home.name)}</div>
     <div class="brd-pick"><span class="p ats">${esc(ats.label)}</span>
@@ -5443,9 +5455,10 @@ function boardNote() {
 // disagree about what the model said, which is the same reason buildBoard is
 // shared by Home and AI Picks in the first place.
 const MODEL_TODAY = { byGame: new Map(), line: '' };
+// Saved gap tiers, named as gaps. "Edge" is a Market Check word only.
 const RAIL_TIER = {
-  alert: { cls: 'alert', label: 'RED ALERT' }, best: { cls: 'best', label: 'LARGEST GAP' },
-  edge: { cls: 'edge', label: 'EDGE' }, lean: { cls: 'lean', label: 'LEAN' },
+  alert: { cls: 'lean', label: 'MODEL GAP' }, best: { cls: 'lean', label: 'MODEL GAP' },
+  edge: { cls: 'lean', label: 'MODEL GAP' }, lean: { cls: 'lean', label: 'LEAN' },
 };
 function noteModelToday(rows) {
   rows.forEach((r) => {
@@ -5473,9 +5486,8 @@ function paintBotBar(rows) {
   const n = (t) => live.filter((r) => r.tier === t).length;
   const bits = [];
   const a = n('alert'), b = n('best'), e = n('edge'), l = n('lean');
-  if (a) bits.push(`${a} red alert${a === 1 ? '' : 's'}`);
-  if (b) bits.push(`${b} large-gap signal${b === 1 ? '' : 's'}`);
-  if (e) bits.push(`${e} edge${e === 1 ? '' : 's'}`);
+  const gaps = a + b + e;
+  if (gaps) bits.push(`${gaps} model gap${gaps === 1 ? '' : 's'} of 5+ pts`);
   if (l) bits.push(`${l} lean${l === 1 ? '' : 's'}`);
   const spreads = live.filter((r) => r.ats).length, totals = live.filter((r) => r.tot && !r.tot.researchOnly).length;
   if (spreads) bits.push(`${spreads} spread signal${spreads === 1 ? '' : 's'}`);

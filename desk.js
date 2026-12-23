@@ -301,7 +301,8 @@
   }
   function readHTML(read, book, status) {
     if (status === 'final') return '';
-    const chip = c => `<span class="desk-chip${c.hot?' hot':''}"><small>${escape(c.label)}</small><b>${escape(c.value)}</b></span>`;
+    const mcWord = { edge:'Edge', watch:'Watch' };
+    const chip = c => `<span class="desk-chip${c.hot?' hot':''}${c.off?' off':''}"${c.off?' title="Market Check: this market has a losing record, so its picks get no label"':mcWord[c.status]?' title="Market Check: lab measurement, not a bet"':''}><small>${escape(c.label)}${mcWord[c.status]?` · ${mcWord[c.status]}`:''}</small><b>${escape(c.value)}</b></span>`;
     const lineRow = read.line ? `<span class="desk-line"><span>${escape(read.line)}</span>${book.pregame?'<small>pregame line</small>':''}</span>` : '';
     const chips = read.chips.length ? `<span class="desk-chips">${read.chips.map(chip).join('')}</span>`
       : '<span class="desk-read-none">No saved forecast for this game yet</span>';
@@ -325,7 +326,7 @@
   function edgeBadge(read) {
     const parts = [];
     if (read.flip) parts.push('<span class="desk-badge flip" title="Saved price was plus money; model gave them over 50%">Dog flip</span>');
-    if (read.edge) parts.push(`<span class="desk-badge${read.edge.hot?' hot':''}" title="Model win chance minus the no-vig book chance at the saved price, same side">${escape(read.edge.tier ? read.edge.tier+' ' : 'Model ')}${read.edge.pts>0?'+':read.edge.pts<0?'\u2212':''}${escape(Math.abs(read.edge.pts).toFixed(1))} pts</span>`);
+    if (read.edge && read.edge.status !== 'pass') parts.push(`<span class="desk-badge${read.edge.hot?' hot':''}" title="Model win chance minus the no-vig book chance at the saved price, same side. A gap alone is not an edge; only Market Check can mark one.">${escape(read.edge.status === 'edge' ? 'Edge ' : read.edge.status === 'watch' ? 'Watch ' : 'Model ')}${read.edge.pts>0?'+':read.edge.pts<0?'\u2212':''}${escape(Math.abs(read.edge.pts).toFixed(1))} pts</span>`);
     return parts.join('');
   }
   function updateAgendaScores(fresh) {
@@ -399,7 +400,7 @@
     if (scope) scope.textContent = isToday ? 'Today · NFL, Top 25 CFB, MLB, NBA & CBB · local times' : 'NFL & Top 25 CFB this week · MLB, NBA & CBB today · local times';
     const all = C.agenda(isToday ? todayGames : games,readWatch(),agendaFilter).map(x => {
       const markets = forecasts.get(C.key(x.sport,x.g.id)), book = bookFor(x.sport,x.g);
-      return { ...x, markets, book, read: C.gameRead(markets, book.info, x.g) };
+      return { ...x, markets, book, read: C.gameRead(markets, book.info, x.g, m => root.SportsHubMarketStatus?.status(x.sport, m) ?? null) };
     });
     const open = all.filter(x => gameState(x.g) !== 'final');
     const sum = C.slateSummary(open.map(x => x.read));
@@ -410,8 +411,8 @@
     if (!agendaLoaded) { host.innerHTML='<div class="desk-empty" role="status">Loading your game radar…</div>'; return; }
     host.replaceChildren();
     if (errors.length) host.insertAdjacentHTML('beforeend',`<div class="desk-inline-note">${escape(errors.join(', '))} feed unavailable. <button type="button" data-desk-refresh>Retry</button></div>`);
-    if (all.length) host.insertAdjacentHTML('beforeend',`<div class="desk-slate-strip" role="group" aria-label="Slate summary"><span>${isToday ? all.length : sum.games} ${(isToday ? all.length : sum.games)===1?"game":"games"}</span><span class="hot">${sum.edges} ${sum.edges===1?'edge':'edges'}</span><span class="flip">${sum.flips} dog ${sum.flips===1?'flip':'flips'}</span><button type="button" data-agenda-edges aria-pressed="${agendaEdges}">Edges only</button></div>`);
-    if (!list.length) host.insertAdjacentHTML('beforeend',`<div class="desk-empty"><b>${agendaEdges && all.length ? 'No edges or dog flips in this view.' : agendaFilter==='watchlist' ? 'Give your radar a personal touch.' : errors.length ? 'Waiting for the schedule.' : isToday ? 'No games scheduled today.' : 'No games in this view.'}</b><p>${agendaEdges && all.length ? 'Turn off Edges only to see every game.' : agendaFilter==='watchlist' ? 'Save a game with the bookmark icon. It will be easy to find here and in your watchlist.' : errors.length ? 'Your saved results and notes are still available.' : isToday ? 'Try All to see the upcoming football slate.' : 'Football covers this week; baseball and basketball cover today. Try another league or explore saved model results.'}</p>${agendaFilter!=='all'||agendaEdges?'<button type="button" class="desk-link" data-agenda-reset>Show all games →</button>':''}${button('models/all/results','View performance')}</div>`);
+    if (all.length) host.insertAdjacentHTML('beforeend',`<div class="desk-slate-strip" role="group" aria-label="Slate summary"><span>${isToday ? all.length : sum.games} ${(isToday ? all.length : sum.games)===1?"game":"games"}</span><span class="hot" title="Market Check: games with a market marked Edge, and games with a market on Watch. Lab measurement, not a bet.">${sum.edges} Edge · ${sum.watch} Watch</span><span class="flip">${sum.flips} dog ${sum.flips===1?'flip':'flips'}</span><button type="button" data-agenda-edges aria-pressed="${agendaEdges}">Marked only</button></div>`);
+    if (!list.length) host.insertAdjacentHTML('beforeend',`<div class="desk-empty"><b>${agendaEdges && all.length ? 'No Edge, Watch or dog-flip games in this view.' : agendaFilter==='watchlist' ? 'Give your radar a personal touch.' : errors.length ? 'Waiting for the schedule.' : isToday ? 'No games scheduled today.' : 'No games in this view.'}</b><p>${agendaEdges && all.length ? 'Turn off Marked only to see every game.' : agendaFilter==='watchlist' ? 'Save a game with the bookmark icon. It will be easy to find here and in your watchlist.' : errors.length ? 'Your saved results and notes are still available.' : isToday ? 'Try All to see the upcoming football slate.' : 'Football covers this week; baseball and basketball cover today. Try another league or explore saved model results.'}</p>${agendaFilter!=='all'||agendaEdges?'<button type="button" class="desk-link" data-agenda-reset>Show all games →</button>':''}${button('models/all/results','View performance')}</div>`);
     list.slice(0,isToday ? list.length : agendaLimit).forEach(({sport,g,markets,book,read,savedScore}) => {
       const saved = !!(savedScore || g.__stale || root.navigator?.onLine === false);
       const row = document.createElement('div'); row.className = 'desk-game' + (read.hot ? ' desk-game-hot' : '');
@@ -430,7 +431,7 @@
       if(footer.childNodes.length)row.appendChild(footer);host.appendChild(row);
     });
     if (!isToday && list.length > agendaLimit) host.insertAdjacentHTML('beforeend',`<button class="desk-show-more" type="button" data-agenda-more>Show ${Math.min(12,list.length-agendaLimit)} more games <span>(${list.length} in this view)</span></button>`);
-    if (all.length) host.insertAdjacentHTML('beforeend','<details class="desk-read-note"><summary>How to read these rows</summary>Lines are ESPN\'s. Model chips are the official saved pregame forecasts (NFL football model, NBA model, v239 elsewhere); green means the model tiered it Edge, Best or Alert. Chips and the points badge are the saved forecast at the saved price; the line row is today\'s. When today\'s line has moved, a note shows the move and whether the saved projection still clears it (edge now = model win chance vs today\'s no-vig price). Dog flip = the saved price was plus money but the model gave that side over 50% (same rule as Performance; today\'s book price may have moved). Projected score comes from the saved margin and total. For fun — not betting advice.</details>');
+    if (all.length) host.insertAdjacentHTML('beforeend','<details class="desk-read-note"><summary>How to read these rows</summary>Lines are ESPN\'s. Model chips are the official saved pregame forecasts (NFL football model, NBA model, v239 elsewhere); green means Market Check has that league and market at Edge or Watch (measured against the later line; lab measurement, not a bet). A market with a losing record reads off. A model gap alone is never called an edge. Chips and the points badge are the saved forecast at the saved price; the line row is today\'s. When today\'s line has moved, a note shows the move and whether the saved projection still clears it (edge now = model win chance vs today\'s no-vig price). Dog flip = the saved price was plus money but the model gave that side over 50% (same rule as Performance; today\'s book price may have moved). Projected score comes from the saved margin and total. For fun — not betting advice.</details>');
   }
   function paintBrief() {
     root.HubToday?.schedule();
@@ -620,6 +621,7 @@
     window.addEventListener('hashchange',()=>{if(location.hash!==C.hashFor(currentRoute))restoreRoute();});
     window.addEventListener('sportshub:cloud-ai',()=>{cloudFailed=false;paintBrief();paintAgenda();});
     window.addEventListener('sportshub:cloud-error',()=>{cloudFailed=true;paintBrief();});
+    window.addEventListener('sportshub:market-status',()=>{paintAgenda();});
     window.addEventListener('sportshub:fantasy-rendered',focusSection);
     window.addEventListener('sportshub:league-updated',paintBrief);
     window.addEventListener('storage',e=>{if(e.key===WATCH_KEY){paintWatchButtons();paintWatchlist();paintAgenda();paintBrief();}});
@@ -707,7 +709,7 @@
     var best = null;
     reads.forEach(function (r) { if (r.edge > 0 && (!best || r.edge > best.edge)) best = r; });
     if (!best) { if (host) host.remove(); return; }
-    var eyebrow = ['Biggest edge', best.sport, best.when].filter(Boolean).join(' · ');
+    var eyebrow = ['Biggest model gap', best.sport, best.when].filter(Boolean).join(' · ');
     var bits = ['Model ' + pct(best.model) + '% vs ' + pct(best.mkt) + '% from ML ' + mlText(best.ml)];
     if (best.line) bits.push(best.line);
     if (best.saved) bits.push(best.saved);
@@ -724,7 +726,7 @@
       var list = card.querySelector('#desk-agenda'); list.parentNode.insertBefore(host, list);
     }
     host.__row = best.row;
-    if (host.__html !== html) { host.innerHTML = html; host.__html = html; host.setAttribute('aria-label', 'Biggest edge: ' + best.pick + ', ' + signed(best.edge) + ' points. Show the game'); }
+    if (host.__html !== html) { host.innerHTML = html; host.__html = html; host.setAttribute('aria-label', 'Biggest model gap: ' + best.pick + ', ' + signed(best.edge) + ' points. Show the game'); }
   }
 
   // 3) Model record tiles at the top of Today; each opens the full Model record card.

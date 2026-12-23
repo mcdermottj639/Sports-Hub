@@ -94,6 +94,26 @@
       return `<div><strong class="${v.n?tone(v.avg):''}">${v.n?sign(v.avg,2)+' pts':'—'}</strong><span>${names[m]} · avg CLV · ${v.n} picks${v.pending?` · ${v.pending} unread`:''}</span></div><div><strong>${v.n?fmt(v.beat/v.n*100,0)+'%':'—'}</strong><span>Beat the close · ${v.beat}W ${v.tied}T ${v.worse}L${v.stale?` · ${v.stale} early quotes`:''}</span></div>`;}).join('');
     return `<details class="ph-detail"${open?' open':''}><summary>Closing line value <span>NFL + CFB spreads &amp; totals · vs last pregame quote</span></summary><div class="ph-stats">${cells}</div><p>Points from your seat: +0.5 means the pick's saved line was half a point better than the book's last pregame number. The quote is the odds collector's last DraftKings snapshot before kickoff (usually 5–10 minutes out for NFL), not a certified close; "early quote" marks a last snapshot more than ${C.CLV_LATE_MIN} minutes before kickoff. Beating the close consistently is the strongest sign a model has an edge; a win/loss record over a few dozen games is mostly luck. Moneyline picks are price-based and not measured here. Quotes exist from 30 Sep 2026; earlier picks read "Not saved".</p></details>`;
   }
+  // v398: Market Check statuses, read from the validated snapshot (market-check-status.js). Never computed here.
+  function marketCheckSection(sport){
+    const M=root.SportsHubMarketStatus,st=M&&M.state();
+    const head='<div class="ph-section-head"><h3>Market Check</h3><span>Lab measurement, not a bet</span></div>';
+    if(!st||!st.ok){
+      const why=!st||st.reason==='not loaded'?'has not loaded yet':st.reason==='stale'?'is more than two days old':st.reason==='missing'?'is missing':'could not be read';
+      return `${head}<p class="ph-caption ph-mc-none">The Market Check snapshot ${why}, so no pick carries an Edge or Watch badge.</p>`;
+    }
+    const names={moneyline:'ML',spread:'Spread',total:'Total'},word={edge:'Edge',watch:'Watch',forecast:'Forecast',pass:'Pass'};
+    const units=st.units.filter(u=>!sport||sport==='all'||u.sport===sport);
+    if(!units.length)return '';
+    const leagues=[...new Set(units.map(u=>u.sport))];
+    const cell=u=>{const s=u.status||'none',n=u.decidedBy==='forward'?`${u.closeN} new picks with a closing line`:`${u.have} of ${u.need??'?'} new picks so far`;
+      const clv=u.clv==null?(u.closeN?`closing-line read not shown yet (n=${u.closeN})`:'no closing lines saved yet'):`past picks ${u.clv>0?'+':''}${u.clv.toFixed(2)} ${u.market==='moneyline'?'chance pts':'pts'} vs the later line (n=${u.closeN})`;
+      return `<td class="ph-mc ph-mc-${s}" title="${e(`${n} · ${clv}${u.unchecked?' · closing lines not being saved for this league':''}`)}"><b>${word[u.status]||'No read'}</b><small>${u.decidedBy==='forward'?`n=${u.closeN}`:`${u.have}/${u.need??'?'}`}</small></td>`;};
+    const rows=leagues.map(l=>{const us=units.filter(u=>u.sport===l);return `<tr><th title="${e(us[0].name)}">${e(l.toUpperCase())}</th>${['moneyline','spread','total'].map(m=>{const u=us.find(x=>x.market===m);return u?cell(u):'<td>—</td>';}).join('')}</tr>`;}).join('');
+    const c={edge:0,watch:0,forecast:0,pass:0};units.forEach(u=>{if(c[u.status]!=null)c[u.status]++;});
+    const when=new Date(st.generatedAt).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    return `${head}<p class="ph-caption">${c.edge} Edge · ${c.watch} Watch · ${c.forecast} Forecast · ${c.pass} Pass. Only Edge and Watch put a badge on a pick; Pass markets show no pick label. Small numbers are new picks counted toward the next check.</p><div class="ph-table-wrap"><table class="ph-mc-table"><thead><tr><th>League</th>${['moneyline','spread','total'].map(m=>`<th>${names[m]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="ph-caption">Rules ${e(M.RULES)} · checked ${e(when)} ET${st.gaps.length?` · closing lines not being saved: ${e(st.gaps.map(g=>g.toUpperCase()).join(', '))}`:''} · <a href="market-check.html">Full Market Check</a></p>`;
+  }
   function teams(r) {
     const parts=String(r.matchup||'').split(/\s+@\s+/);
     return parts.length===2?{away:parts[0],home:parts[1]}:{away:'Away team',home:'Home team'};
@@ -144,7 +164,7 @@
       ?C.SPORTS.map(k=>{const rs=head.filter(r=>r.sport===k);return sysCard({title:names[k],sub:split?'Winner + spread':'All markets',v:C.summary(rs),rows:rs,attr:`data-desk-route="${route(k,'trends')}"`});}).join('')
         +(split&&(totals.n||totals.pending)?sysCard({title:'Totals · all sports',sub:'Tracked separately',v:totals,rows:rows.filter(r=>r.market==='total'),attr:'data-ph-market="total"'}):'')
       :C.MARKETS.map(k=>{const rs=rows.filter(r=>r.market===k);return sysCard({title:names[k],sub:split&&k==='total'?'Not in headline':`${names[sport]||''} model`,v:C.summary(rs),rows:rs,attr:`data-ph-market="${k}"`});}).join('');
-    return `${stats(s)}<p class="ph-caption">${split?'Winner + spread picks · totals tracked separately':'All saved model picks'} · 1 unit per priced bet · ${s.n<30?'Early sample; trends are still developing.':'Past results; multiple markets on one game are correlated.'}</p>${chart(C.series(head),split?'Winner + spread · cumulative profit':'All model picks · cumulative profit')}${clvSection(rows,true)}<div class="ph-section-head"><h3>${sport==='all'?'By sport':'By market'}</h3><span>${split?'Sport records exclude totals · ':''}Tap a row to inspect trends</span></div><div class="ph-sys-grid">${list}</div>${flipsSection(rows,sport)}<div class="ph-section-head"><h3>Latest settled games</h3>${link(sport,'recent','Full game history')}</div>${C.games(rows.filter(C.settled)).slice(0,5).map(gameCard).join('')||'<p class="ph-empty">No settled games in this view yet.</p>'}`;
+    return `${stats(s)}<p class="ph-caption">${split?'Winner + spread picks · totals tracked separately':'All saved model picks'} · 1 unit per priced bet · ${s.n<30?'Early sample; trends are still developing.':'Past results; multiple markets on one game are correlated.'}</p>${chart(C.series(head),split?'Winner + spread · cumulative profit':'All model picks · cumulative profit')}${marketCheckSection(sport)}${clvSection(rows,true)}<div class="ph-section-head"><h3>${sport==='all'?'By sport':'By market'}</h3><span>${split?'Sport records exclude totals · ':''}Tap a row to inspect trends</span></div><div class="ph-sys-grid">${list}</div>${flipsSection(rows,sport)}<div class="ph-section-head"><h3>Latest settled games</h3>${link(sport,'recent','Full game history')}</div>${C.games(rows.filter(C.settled)).slice(0,5).map(gameCard).join('')||'<p class="ph-empty">No settled games in this view yet.</p>'}`;
   }
   function panel({sport='all',view='record',versionFor,cache,officialHTML=''}) {
     const host=document.createElement('section');host.className='ph-hub';
@@ -158,7 +178,8 @@
     host.addEventListener('input',ev=>{if(ev.target.hasAttribute('data-ph-query')){const value=ev.target.value,pos=ev.target.selectionStart;prefs.query=value;prefs.limit=12;paint();const input=host.querySelector('[data-ph-query]');input.focus();input.setSelectionRange(pos,pos);}});
     host.addEventListener('click',ev=>{const more=ev.target.closest('[data-ph-more]'),market=ev.target.closest('[data-ph-market]');if(more){prefs.limit+=12;paint();}if(market){prefs.market=market.dataset.phMarket;root.SportsHubDesk?.navigate?.(route(sport,'trends'));}});
     function paintAndHydrate(){ paint(); const all=cache?.rows||[]; hydrate(C.select(all,{...prefs,query:'',sport,versionFor}),paintAndHydrate); }
+    if(root.SportsHubMarketStatus?.state().reason==='not loaded')root.addEventListener?.('sportshub:market-status',()=>paintAndHydrate(),{once:true});
     paintAndHydrate();return host;
   }
-  root.SportsHubPerformanceUI=Object.freeze({panel,chart,gameCard,flipsSection,flipRow});
+  root.SportsHubPerformanceUI=Object.freeze({panel,chart,gameCard,flipsSection,flipRow,marketCheckSection});
 })(globalThis);
