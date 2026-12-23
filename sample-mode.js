@@ -724,7 +724,7 @@
         const vals = TEAMS[sport].map((t) => { const o = agg.get(t.id); return [t.id, r1(typeof key === 'function' ? key(o) : o[key] / Math.max(1, o.n)) || 0]; }).sort((a, b) => dir * (b[1] - a[1]));
         vals.forEach(([id, value], i) => stats.get(id).push({ label, value, rank: ordinal(i + 1), percent: r1((100 * (vals.length - i)) / vals.length), isPercentage: typeof key === 'function' }));
       }
-      const ahead = W.leagues[sport].games.filter((g) => g.state !== 'post' && g.start < W.now + 9 * DAY);
+      const ahead = W.features.filter((g) => g.sport === sport && g.state !== 'post'); // only games that have a saved forecast
       const games = [...done, ...ahead].map((g) => { const f = g.state === 'post', side = (t, score) => ({ abbr: t.abbr, name: nick(t, sport), score: f ? score : 0 }), h = f && (featuredLine(g, true) || teamLine(sport, g, true)), a = f && (featuredLine(g, false) || teamLine(sport, g, false)), rows = sport === 'nfl' ? [['Total Yards', 'yards'], ['Passing Yards', 'pass'], ['Rushing Yards', 'rush']] : [['Field Goals Made', 'fg'], ['3 Pointers Made', 'three'], ['Free Throws Made', 'ft'], ['Rebounds', 'reb'], ['Offensive Rebound', 'oreb'], ['Assists', 'ast'], ['Steals', 'stl'], ['Blocks', 'blk'], ['Turnovers', 'tov']]; return { id: g.id, start: iso(g.start).replace('.000', ''), status: f ? 'Final' : 'Upcoming', observedAt: stamp, away: side(g.away, g.as), home: side(g.home, g.hs), ...(f ? { stats: rows.map(([label, k]) => ({ label, home: h[k], away: a[k] })) } : {}) }; });
       leagues[sport] = { teams: TEAMS[sport].map((t) => ({ abbr: t.abbr, name: nick(t, sport), id: Number(t.id), logo: crest(sport, t), color: `#${t.color}`, observedAt: stamp, stats: stats.get(t.id) })), games };
       queries.push({ league: sport, source: 'ESPN public scoreboard API', start: games[0]?.start, end: games.at(-1)?.start, observedAt: stamp, note: 'Sample season', requestId: `sample-${sport}`, count: games.length });
@@ -1161,10 +1161,9 @@
       const n = doc.createElement('div'); n.className = 'sample-note'; n.setAttribute('role', 'status'); n.textContent = text; doc.body.append(n); setTimeout(() => n.remove(), 2600);
     }
 
-    // 6. The tag in the header.
+    // 6. The tag in the header. The header gives up its date and name a little sooner to fit it.
     const style = doc.createElement('style');
-    style.textContent = '@media(max-width:700px){.topbar #hub-date{display:none!important}}.sample-tag{flex:none;margin:0 4px 0 12px;padding:3px 7px;border-radius:6px;background:#ffd34d;color:#1b1500;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.06em}.sample-note{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;max-width:88vw;padding:10px 14px;border-radius:10px;background:#101b2d;color:#fff;font:600 13px/1.35 system-ui,sans-serif}';
-    doc.head.append(style);
-    ready.then(() => { const tag = doc.createElement('span'); tag.className = 'sample-tag'; tag.title = 'Made-up results. Nothing here is live or saved.'; tag.textContent = 'SAMPLE'; doc.querySelector('.topbar .desk-wordmark')?.after(tag); });
+    style.textContent = '@container duo-header (max-width:430px){:root[data-palette] .desk-shell .topbar #hub-date{display:none}}@container duo-header (max-width:340px){:root[data-palette] body.desk-shell .topbar .desk-wordmark>span:last-child{display:none}}.sample-tag{flex:none;margin:0 4px 0 12px;padding:3px 7px;border-radius:6px;background:#ffd34d;color:#1b1500;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.06em}.sample-note{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;max-width:88vw;padding:10px 14px;border-radius:10px;background:#101b2d;color:#fff;font:600 13px/1.35 system-ui,sans-serif}';
+    ready.then(() => { doc.head.append(style); const tag = doc.createElement('span'); tag.className = 'sample-tag'; tag.title = 'Made-up results. Nothing here is live or saved.'; tag.textContent = 'SAMPLE'; doc.querySelector('.topbar .desk-wordmark')?.after(tag); });
   }
 })(globalThis);
