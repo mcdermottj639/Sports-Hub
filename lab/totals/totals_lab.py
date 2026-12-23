@@ -5,6 +5,7 @@ dropped on load. `freeze` refits the chosen settings on fit + choose seasons and
 config. `test` opens the sealed games and needs the frozen config to be committed.
 Usage: python3 lab/totals/totals_lab.py choose nfl|cfb DATA
        python3 lab/totals/totals_lab.py walk DATA | freeze DATA | rehearse DATA | test DATA OUTFILE
+       python3 lab/totals/totals_lab.py history DATA OUTFILE | view RESULTS HISTORY OUTFILE
 """
 import json, os, sys
 import numpy as np
@@ -331,6 +332,15 @@ def show(name, r):
             print('     line moved toward pick: ' + ' | '.join(f"{k} {v['mean']:+.2f} (SE {v['se']:.2f}, n={v['n']})" for k, v in o['clv'].items() if v['n'] > 1))
 
 
+def clean(v):
+    """NaN is not valid JSON; an empty record is written as null."""
+    if isinstance(v, dict):
+        return {k: clean(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [clean(x) for x in v]
+    return None if isinstance(v, float) and not np.isfinite(v) else v
+
+
 def pack(sport, cfg, windows):
     res = {}
     for name, x in windows.items():
@@ -364,7 +374,40 @@ def test(data, outfile):
         w = {'test 1: season 2025': a, 'test 2: 2026 before Dec 1': s[s.start < SPLIT], 'test 3: 2026 from Dec 1': s[s.start >= SPLIT]}
         w['tests 1-3 pooled'] = pd.concat([a, s]); w['tests 2-3 pooled'] = s
         res['sports'][sport] = pack(sport, cfg, w)
-    json.dump(res, open(outfile, 'w'), indent=1)
+    json.dump(clean(res), open(outfile, 'w'), indent=1, allow_nan=False)
+
+
+def lean_rule(line):
+    """+1 (over) when the line is below that sample's average, -1 (under) when above."""
+    return np.where(line > np.mean(line), -1.0, 1.0)
+
+
+def history(data, outfile):
+    """After the test: today's official formulas on every past season against the closing line."""
+    out = {}
+    for sport, off in (('nfl', 'official_cap'), ('cfb', 'official')):
+        d = pd.read_pickle(f'{data}/{sport}_rows.pkl'); d = d[(d.season <= 2025) & d[off].notna() & d.line.notna() & d.total.notna()]
+        d['wk'] = d.season * 1000 + ((d.start - 1.2e9) // (7 * 86400)).astype(int) % 1000
+        L, P, T = (d[c].to_numpy(float) for c in ('line', off, 'total')); gap = P - L; k = (gap != 0) & (L != L.mean())
+        out[sport] = dict(seasons=[int(d.season.min()), int(d.season.max())], n=int(len(d)), record=record(gap, T - L), official_vs_line=versus(d, P, L),
+                          side_is_against_the_lean=float(np.mean((np.sign(gap) == lean_rule(L))[k])), lean_rule_record=record(lean_rule(L), T - L))
+        o = out[sport]; print(sport, o['seasons'], 'official', show_record(o['record']), 'miss vs line', {a: round(b, 2) for a, b in o['official_vs_line'].items()}, 'against the lean', f"{o['side_is_against_the_lean']:.0%}", show_record(o['lean_rule_record']))
+    json.dump(clean(out), open(outfile, 'w'), indent=1, allow_nan=False)
+
+
+def view(results, past, outfile):
+    """The small file the app reads: rounded averages and counts only."""
+    R, H = json.load(open(results)), json.load(open(past)); r1 = lambda v: round(v, 1)
+    leagues = []
+    for sport, name in (('nfl', 'NFL'), ('cfb', 'College')):
+        w = R['sports'][sport]; c = w['tests 1-3 pooled']['closing']; h = H[sport]
+        leagues.append(dict(sport=sport, name=name, games=c['line']['n'], line=r1(c['line']['mae']), official=r1(c['official']['mae']), rebuilt=r1(c['rebuilt']['mae']),
+                            rebuiltBetter=c['rebuilt_vs_official']['high'] < 0, beatsLine=c['rebuilt_vs_line']['high'] < 0,
+                            past=dict(from_=h['seasons'][0], to=h['seasons'][1], n=h['record']['n'], rate=round(100 * h['record']['rate'], 1))))
+    for l in leagues:
+        l['past']['from'] = l['past'].pop('from_')
+    doc = dict(schema=1, kind='football-totals-lab', testedAt=R['opened_at'], breakEven=52.4, picks=False, leagues=leagues)
+    json.dump(doc, open(outfile, 'w'), indent=1); print(json.dumps(doc))
 
 
 if __name__ == '__main__':
@@ -381,3 +424,7 @@ if __name__ == '__main__':
         rehearse(sys.argv[2])
     elif cmd == 'test':
         test(sys.argv[2], sys.argv[3])
+    elif cmd == 'history':
+        history(sys.argv[2], sys.argv[3])
+    elif cmd == 'view':
+        view(*sys.argv[2:5])

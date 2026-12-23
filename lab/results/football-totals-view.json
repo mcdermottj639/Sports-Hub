@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "kind": "football-totals-lab",
+ "testedAt": "2026-12-23T19:23:34.906810+00:00",
+ "breakEven": 52.4,
+ "picks": false,
+ "leagues": [
+  {
+   "sport": "nfl",
+   "name": "NFL",
+   "games": 509,
+   "line": 10.4,
+   "official": 10.9,
+   "rebuilt": 10.7,
+   "rebuiltBetter": true,
+   "beatsLine": false,
+   "past": {
+    "to": 2025,
+    "n": 4791,
+    "rate": 50.9,
+    "from": 2008
+   }
+  },
+  {
+   "sport": "cfb",
+   "name": "College",
+   "games": 1551,
+   "line": 12.4,
+   "official": 12.7,
+   "rebuilt": 12.7,
+   "rebuiltBetter": false,
+   "beatsLine": false,
+   "past": {
+    "to": 2025,
+    "n": 11876,
+    "rate": 49.8,
+    "from": 2008
+   }
+  }
+ ]
+}
