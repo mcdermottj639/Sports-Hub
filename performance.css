@@ -133,8 +133,10 @@ button.ph-sys { cursor:pointer; } button.ph-sys:hover { background:#f6faf3; }
 .ph-spark-line.up { stroke:#126b53; } .ph-spark-line.down { stroke:#b43845; }
 .ph-spark-fill { stroke:none; opacity:.16; } .ph-spark-fill.up { fill:#126b53; } .ph-spark-fill.down { fill:#b43845; }
 
-/* Market Check statuses (lab): read from the validated snapshot. */
-.ph-mc-table { width:100%; }
+/* Market Check statuses: read from the validated snapshot. All four columns fit a phone. */
+.ph-mc-table { width:100%; margin-bottom:0; }
+@media (max-width:480px) { .ph-mc-table th,.ph-mc-table td { padding-inline:7px; } }
+@media (max-width:360px) { .ph-mc-table th,.ph-mc-table td { padding-inline:3px; } .ph-mc-table .ph-mc b { padding-inline:6px; } }
 .ph-mc-table td.ph-mc { text-align:left; white-space:nowrap; }
 .ph-mc b { display:inline-block; font-size:12px; font-weight:800; padding:2px 8px; border-radius:999px; background:#eef1ea; color:#4c5a52; }
 .ph-mc small { display:block; font-size:11px; color:#66736b; margin-top:2px; }

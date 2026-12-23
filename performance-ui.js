@@ -113,7 +113,7 @@
     const cell=u=>{const s=u.status||'none',n=u.decidedBy==='forward'?`${u.closeN} new picks with a closing line`:`${u.have} of ${u.need??'?'} new picks so far`;
       const clv=u.clv==null?(u.closeN?`closing-line read not shown yet (n=${u.closeN})`:'no closing lines saved yet'):`past picks ${u.clv>0?'+':''}${u.clv.toFixed(2)} ${u.market==='moneyline'?'chance pts':'pts'} vs the later line (n=${u.closeN})`;
       return `<td class="ph-mc ph-mc-${s}" title="${e(`${n} · ${clv}${u.unchecked?' · closing lines not being saved for this league':''}`)}"><b>${word[u.status]||'No read'}</b><small>${u.decidedBy==='forward'?`n=${u.closeN}`:`${u.have}/${u.need??'?'}`}</small></td>`;};
-    const rows=leagues.map(l=>{const us=units.filter(u=>u.sport===l);return `<tr><th>${e(us[0].name)}</th>${['moneyline','spread','total'].map(m=>{const u=us.find(x=>x.market===m);return u?cell(u):'<td>—</td>';}).join('')}</tr>`;}).join('');
+    const rows=leagues.map(l=>{const us=units.filter(u=>u.sport===l);return `<tr><th title="${e(us[0].name)}">${e(l.toUpperCase())}</th>${['moneyline','spread','total'].map(m=>{const u=us.find(x=>x.market===m);return u?cell(u):'<td>—</td>';}).join('')}</tr>`;}).join('');
     const c={edge:0,watch:0,forecast:0,pass:0};units.forEach(u=>{if(c[u.status]!=null)c[u.status]++;});
     const when=new Date(st.generatedAt).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     return `${head}<p class="ph-caption">${c.edge} Edge · ${c.watch} Watch · ${c.forecast} Forecast · ${c.pass} Pass. Only Edge and Watch put a badge on a pick; Pass markets show no pick label. Small numbers are new picks counted toward the next check.</p><div class="ph-table-wrap"><table class="ph-mc-table"><thead><tr><th>League</th>${['moneyline','spread','total'].map(m=>`<th>${names[m]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="ph-caption">Rules ${e(M.RULES)} · checked ${e(when)} ET${st.gaps.length?` · closing lines not being saved: ${e(st.gaps.map(g=>g.toUpperCase()).join(', '))}`:''} · <a href="market-check.html">Full Market Check</a></p>`;
@@ -193,6 +193,7 @@
     host.addEventListener('input',ev=>{if(ev.target.hasAttribute('data-ph-query')){const value=ev.target.value,pos=ev.target.selectionStart;prefs.query=value;prefs.limit=12;paint();const input=host.querySelector('[data-ph-query]');input.focus();input.setSelectionRange(pos,pos);}});
     host.addEventListener('click',ev=>{const more=ev.target.closest('[data-ph-more]'),market=ev.target.closest('[data-ph-market]');if(more){prefs.limit+=12;paint();}if(market){prefs.market=market.dataset.phMarket;root.SportsHubDesk?.navigate?.(route(sport,'trends'));}});
     function paintAndHydrate(){ paint(); const all=cache?.rows||[]; hydrate(C.select(all,{...prefs,query:'',sport,versionFor}),paintAndHydrate); }
+    if(root.SportsHubMarketStatus?.state().reason==='not loaded')root.addEventListener?.('sportshub:market-status',()=>paintAndHydrate(),{once:true});
     paintAndHydrate();return host;
   }
   root.SportsHubPerformanceUI=Object.freeze({panel,chart,gameCard,flipsSection,flipRow,contestSection,marketCheckSection});

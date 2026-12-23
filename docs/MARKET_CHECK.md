@@ -170,3 +170,8 @@ The rules above are unchanged. These are facts and tooling added afterwards.
   Not wired yet: the Models board section headings and league slate cards (still grouped
   by saved gap size), game reports, and the duo Today hub. Tests:
   `tests/market-check-status.test.js`, `lab/market-status-ui-check.cjs`.
+- Dec 23 2026 (v398, live): the wiring above ships on main after Jack said "Ship it"
+  on Dec 19 and approved the push again on Dec 23. `.github/workflows/market-check-data.yml`
+  reruns the script on main daily at 11:23 UTC (6:23 AM ET in winter), tests the new
+  snapshot and commits only the two data files. The locked starting tiers are the same
+  file as on lab/nightly.
