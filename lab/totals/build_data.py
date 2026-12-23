@@ -5,7 +5,7 @@ Inputs (downloaded once, kept outside this repo; see lab/TOTALS-PLAN.md for lice
   DATA/nfl-history.json  python3 scripts/nfl-data.py --start 2006 --end 2026 --output ...
   EXT/nflverse/games.csv nflverse/nfldata data/games.csv
   EXT/cfb/sched_YYYY.csv, cfb_line_odds.csv.gz   sportsdataverse/cfbfastR-data
-  DATA/cfb_logs.csv      sportsdataverse-data espn_cfb_adv_team_gamelog, one row per team-game
+  DATA/cfb_games.pkl, cfb_replay2.pkl, cfb_logs.csv    python3 lab/totals/prep_data.py college DATA EXT
   EXT/cfb/espn/betting_2026.csv                  sportsdataverse-data espn_cfb_betting
   DATA/quotes_total_changes.json                 the app's own saved quotes (read-only export)
 Usage: python3 lab/totals/build_data.py nfl|cfb DATA EXT
