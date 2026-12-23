@@ -14,7 +14,7 @@
 ## Market Check first · Dec 18
 - Existing Claude lab owns sports intelligence. Wire locked market-check-v1 (docs/MARKET_CHECK.md) into current pick displays in app.js, ticker.js and related views. Claim shared files first. Read league × market status from the latest validated snapshot. Never calculate it from gaps. Show four statuses in Models. Only Edge and Watch get pick badges. Forecast has no betting badge. Pass has no pick label. Missing, stale or invalid evidence gets no promotion. Keep historical tiers, official picks, grades, thresholds and lock intact.
 - Test all five leagues, cards, rails and ticker. Include zero initial Edge, NBA spreads Watch, NFL/CFB totals Pass, other markets Forecast, a synthetic eligible Edge, missing data and changed status. Suppress closing estimates below 30 matched picks. Preserve counts and coverage warnings.
-- GPT owns design, navigation and Models mockups. Use one shared status source. Leave both data files, alerts and diagnostic report to the 6:23 AM ET refresh. No new jobs. Never copy the standalone report over the app preview or include actual data in that preview.
+- GPT owns design, navigation and Models mockups. Use one shared status source. Leave both data files to the daily GitHub job on main (market-check-data.yml, 11:23 UTC). The Claude 6:23 AM refresh was turned off Dec 23 (Jack). New numbers arrive when this branch merges main. No new jobs. Never copy the standalone report over the app preview or include actual data in that preview.
 
 ## Held-out split (written once, 17 Dec 2026 — do not re-pick)
 - Fit / explore: games starting before 2026-12-01 00:00 UTC.
