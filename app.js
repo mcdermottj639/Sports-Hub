@@ -1,7 +1,7 @@
 // Sports-Hub — static browser UI. Live cards come straight from ESPN; durable
 // AI Picks history is read from the scheduled Supabase collector.
 
-const APP_VERSION = 'v399';
+const APP_VERSION = 'v400';
 // UI-only releases must not reset the model's evaluation cohort.
 const AI_MODEL_VERSION = 'v239'; // Other leagues and the archived NFL baseline.
 function modelVersionFor(sport) { return globalThis.SportsHubNFLLive.versionFor(sport); }
@@ -2286,9 +2286,13 @@ async function teamProfile(sport, teamId, beforeDate) {
   if (!teamId) return null;
   const path = LEAGUES[sport].espnPath;
   const scheduleURL = `${SITE}/${path}/teams/${teamId}/schedule`;
-  const seasonYear = new Date(beforeDate || Date.now()).getUTCFullYear();
+  // ESPN's default schedule drops the regular season once a football team's postseason starts, and a
+  // January bowl or playoff game belongs to the season that kicked off last fall. From December on, ask
+  // for both parts of the right season (MLB already does). Keep identical to profile() in sports-hub-ai.
+  const day = new Date(beforeDate || Date.now()), month = day.getUTCMonth(), football = sport === 'cfb' || sport === 'nfl';
+  const seasonYear = day.getUTCFullYear() - (football && month < 6 ? 1 : 0);
   let data;
-  if (sport === 'mlb') {
+  if (sport === 'mlb' || (football && (month === 11 || month < 2))) {
     const [regular, postseason] = await Promise.all([2, 3].map(type => fetchJSON(`${scheduleURL}?season=${seasonYear}&seasontype=${type}`, 3 * 3600000).catch(() => null)));
     if (!regular) return null;
     data = SportsHubFootballResearch.mergeSchedules(regular, postseason);
@@ -2318,7 +2322,7 @@ async function teamProfile(sport, teamId, beforeDate) {
   // beforeDate and get the pure current season.
   let prior = null, priorW = 0;
   if (beforeDate && games.length < 6) {
-    const yr = Number(data?.season?.year) || new Date(beforeDate).getFullYear();
+    const yr = Number(data?.season?.year) || seasonYear;
     const pdata = await fetchJSON(`${SITE}/${path}/teams/${teamId}/schedule?season=${yr - 1}${sport === 'mlb' ? '&seasontype=2' : ''}`, 6 * 3600000).catch(() => null);
     const pg = parse(pdata);
     if (pg.length >= 8) {

@@ -1,4 +1,4 @@
-# Sports Hub v399 feature map
+# Sports Hub v400 feature map
 
 The 175 IDs follow the v394 capability inventory in order. This is a structural review of routes, controls and source files. Full interactive acceptance still requires separate checks with device layouts, live feeds, saved history and connected leagues. **Parked** features stay disabled. **External** links leave the app.
 
@@ -21,7 +21,7 @@ The tables point to the original implementation where a new view adds a second e
 
 ## Navigation
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 001 | Primary navigation | Phone dock and desktop sidebar. Active tab and page title carry location. | `index.html` |
 | 002 | All destinations | More › grouped directory and direct Fantasy section shortcuts | `desk.js` |
@@ -33,7 +33,7 @@ The tables point to the original implementation where a new view adds a second e
 
 ## Duo
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 008 | Layout settings | More › Fold layout. Check Full (default), Book, Top · bottom, Automatic, diagnostics and saved choice. | `duo.js` |
 | 009 | Screen behavior | Header split toggle on inner screen. Check hinge, safe areas and compact outer screen. | `duo.js` |
@@ -42,7 +42,7 @@ The tables point to the original implementation where a new view adds a second e
 
 ## Settings
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 012 | Sources | More › About & data. Today › Your board › Sources adds snapshot timing. | `index.html` |
 | 013 | Data storage | About & data › feed cache count, space and separate clear action | `app.js` |
@@ -52,7 +52,7 @@ The tables point to the original implementation where a new view adds a second e
 
 ## News & scores
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 017 | Ticker | Score rail › pause, open, filter by league or content, live only, reset. Score filters apply before the 40-game cap | `ticker.js` |
 | 018 | Live scores | Score rail › visible live updates, reconnect and resume | `app.js` |
@@ -73,7 +73,7 @@ No device-specific behavior was inferred from them.
 | [Live Score US](https://live-score.us/about-us) | Names the selected time zone and shows the live game clock | Keep time, league and saved status visible even on a small screen | The second line adds 11 pixels on compact screens |
 
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 022 | Shortcuts | Below the new board › Matchup Lab, Fantasy, saved games and results | `index.html` |
 | 023 | Games ahead | Your board › All games › The games ahead. Weekly football, daily slates, times, TV and retry. | `desk.js` |
@@ -89,7 +89,7 @@ No device-specific behavior was inferred from them.
 
 ## Watchlist
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 033 | Save and remove | Today, model board or reports › bookmark. Check 80-game limit and undo. | `desk.js` |
 | 034 | Saved games | Today › Saved or More › Watchlist › Open game report | `desk.js` |
@@ -97,7 +97,7 @@ No device-specific behavior was inferred from them.
 
 ## Matchup Lab
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 036 | Game selector | Today › Matchup Lab or Research › embedded comparison, separate NFL and NBA choices | `sports-evidence.js` |
 | 037 | Browse and return | Lab › period, previous, next and exact game link. Back returns to the report. | `sports-evidence.js` |
@@ -113,7 +113,7 @@ No device-specific behavior was inferred from them.
 
 ## Markets
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 047 | Game report | League game or Today › Full report › matchup, status, clock and last play | `app.js` |
 | 048 | Game report / Refresh | Open live report › updates retain pregame calls, expanded details and position | `app.js` |
@@ -129,7 +129,7 @@ No device-specific behavior was inferred from them.
 
 ## Models
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 058 | League selector | Models › All or league chips. Direct views use `#/models/all/picks` with a league in place of All. | `app.js` |
 | 059 | Forecasts / Overview | All › Forecasts › daily counts and weekly football coverage | `app.js` |
@@ -145,7 +145,7 @@ No device-specific behavior was inferred from them.
 
 ## Performance
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 069 | Filters | Models › Performance, Trends or Game history › window, market, league and version | `performance-ui.js` |
 | 070 | Official record | Performance › winner and spread headline, separate totals, prices, pushes and voids | `performance-ui.js` |
@@ -162,7 +162,7 @@ No device-specific behavior was inferred from them.
 
 ## Research
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 080 | Research home | Research › league systems, model comparisons, history, methods and official results | `index.html` |
 | 081 | Systems | League research › fixed NFL rules and exploratory conditions for NFL, ranked CFB and NBA | `betting-signals-ui.js` |
@@ -181,7 +181,7 @@ No device-specific behavior was inferred from them.
 
 ## Eagles
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 094 | Overview | Leagues or Today › Eagles › record, form, last result and section links | `app.js` |
 | 095 | Schedule | Eagles › Next Opponent and schedule › results and game context | `app.js` |
@@ -192,7 +192,7 @@ No device-specific behavior was inferred from them.
 
 ## Red Sox
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 100 | Overview | Leagues or Today › Red Sox › recent form, next game, news and manager | `app.js` |
 | 101 | Schedule | Red Sox › schedule › recent results, trend and upcoming window | `app.js` |
@@ -202,7 +202,7 @@ No device-specific behavior was inferred from them.
 
 ## NFL
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 105 | Games | Leagues › NFL › weekly schedule, market board, team detail, reports and news | `app.js` |
 | 106 | Power rankings | NFL › power rankings › record, point differential and fallback season | `app.js` |
@@ -213,7 +213,7 @@ No device-specific behavior was inferred from them.
 
 ## CFB
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 111 | Top 25 games | Leagues › College football › weekly ranked slate, lines, future games and reports | `app.js` |
 | 112 | Top 25 scope | Today, ticker, weekly board and forecasts › at least one rank 1–25. Retain prior grades. | `app.js` |
@@ -223,7 +223,7 @@ No device-specific behavior was inferred from them.
 
 ## NBA
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 116 | Games | Leagues › NBA › dates, next slate, preseason scores, playoffs and retry | `nba-page.js` |
 | 117 | Standings and news | NBA › conference standings and headlines | `nba-page.js` |
@@ -231,7 +231,7 @@ No device-specific behavior was inferred from them.
 
 ## CBB
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 119 | Coverage | Leagues › College basketball › Top 25, D1 tournaments or both, independent of CFB | `index.html` |
 | 120 | Games | College basketball › dates, counts, empty state, retry and game reports | `cbb-page.js` |
@@ -239,7 +239,7 @@ No device-specific behavior was inferred from them.
 
 ## MLB
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 122 | Daily board | Leagues › MLB › model board, results, props and reports. News via News & scores. | `index.html` |
 | 123 | Game report / Matchup | MLB report › probable starters, pitching form, hitters and OPS | `app.js` |
@@ -247,7 +247,7 @@ No device-specific behavior was inferred from them.
 
 ## Fantasy HQ
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 125 | Connection | Fantasy › football sync status, refresh, retry and prior complete matchup | `fantasy-sync.js` |
 | 126 | Football / Views | Fantasy › switch live league, Matchup HQ and draft prep | `app.js` |
@@ -276,7 +276,7 @@ No device-specific behavior was inferred from them.
 
 ## Pick’em
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 149 | This week | More › Pick’em › week selector, sides, key limit and scoring | `app.js` |
 | 150 | Game picks | Weekly game › locked pool line, market drift, splits, saved side and flips | `app.js` |
@@ -287,7 +287,7 @@ No device-specific behavior was inferred from them.
 
 ## Labs
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 155 | NFL mock / Setup | Tools & labs › NFL Mock Draft (`draft.html`) › team, rounds, order and class source | `draft.js` |
 | 156 | NFL mock / War room | NFL mock › search, positions, simulation, CPU needs, log and autosave | `draft.js` |
@@ -305,7 +305,7 @@ No device-specific behavior was inferred from them.
 
 ## Workout
 
-| ID | Capability | Where to check in v399 | Source |
+| ID | Capability | Where to check in v400 | Source |
 | --- | --- | --- | --- |
 | 168 | Program | Tools & labs › Workout Lab (`workout.html`) › split, schedule and totals | `workout.js` |
 | 169 | Coverage and add-ons | Workout Lab › muscle coverage, gap blocks, conditioning and add-ons | `workout.js` |
