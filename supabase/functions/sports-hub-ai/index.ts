@@ -10,7 +10,7 @@ import {signalsEnabled, captureSignalQuotes, signalInputs, saveSignalDecision, s
 const MODEL_VERSION = 'v239'; // CFB/MLB and the retained NFL comparison.
 const NFL_LIVE = (globalThis as any).SportsHubNFLLive;
 const modelVersionFor = (sport:string) => NFL_LIVE.versionFor(sport);
-const APP_VERSION = 'v384';
+const APP_VERSION = 'v400';
 const BUDGET = (globalThis as any).SportsHubCollectorBudget;
 const SPORTS = ['nfl', 'cfb', 'mlb', 'nba', 'cbb'] as const;
 type Sport = typeof SPORTS[number];
@@ -118,9 +118,13 @@ function parseSchedule(payload:any, teamId:string, before:string) {
 async function profile(sport:Sport, side:any, before:string) {
   if (!side.id) return null;
   const url = `${SITE}/${PATH[sport]}/teams/${side.id}/schedule`;
-  const yearNow=new Date(before).getUTCFullYear();
+  // ESPN's default schedule drops the regular season once a football team's postseason starts, and a
+  // January bowl or playoff game belongs to the season that kicked off last fall. From December on, ask
+  // for both parts of the right season (MLB already does).
+  const day=new Date(before),month=day.getUTCMonth(),football=sport==='cfb'||sport==='nfl';
+  const yearNow=day.getUTCFullYear()-(football&&month<6?1:0);
   let data:any;
-  if(sport==='mlb'){
+  if(sport==='mlb'||football&&(month===11||month<2)){
     const [regular,post]=await Promise.all([2,3].map(type=>json(`${url}?season=${yearNow}&seasontype=${type}`).catch(()=>null)));
     if(!regular)return null; // Do not silently substitute last season after a feed failure.
     data=(globalThis as any).SportsHubFootballResearch.mergeSchedules(regular,post);
@@ -128,7 +132,7 @@ async function profile(sport:Sport, side:any, before:string) {
   const games = parseSchedule(data, side.id, before);
   let prior:any = null, priorW = 0;
   if (games.length < 6) {
-    const year = Number(data?.season?.year) || new Date(before).getUTCFullYear();
+    const year = Number(data?.season?.year) || yearNow;
     const old = await json(`${url}?season=${year-1}${sport==='mlb'?'&seasontype=2':''}`).catch(() => null), pg = parseSchedule(old, side.id, before);
     if (pg.length >= 8) {
       const avg = (f:(g:any)=>number) => pg.reduce((s:number,g:any) => s + f(g), 0) / pg.length;
@@ -307,7 +311,9 @@ async function enrichProbabilities(g:any){
     await db(`ai_predictions?id=eq.${r.id}&model_probability=is.null&result=eq.pending&starts_at=gt.${encodeURIComponent(at)}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({model_probability:probability.prob,updated_at:at,snapshot:{...r.snapshot,probability}})});
   }
 }
-async function gradeGame(g:any){if(g.state!=='post'||g.home.score==null||g.away.score==null||/cancel|postpon|suspend/i.test(g.status))return 0;const rows=await db(`ai_predictions?event_id=eq.${encodeURIComponent(g.id)}&result=eq.pending&select=*`);let n=0;for(const r of rows||[]){let result='void';const hm=g.home.score-g.away.score;if(r.model_version?.startsWith('football-research-')&&Date.parse(r.starts_at)!==Date.parse(g.date)){result='void';}else if(r.market==='moneyline'){if(hm!==0)result=(r.selection_home?(hm>0):(hm<0))?'win':'loss';}else if(r.market==='spread'){const v=hm+Number(r.line);result=v===0?'push':(r.selection_home?(v>0):(v<0))?'win':'loss';}else{const v=g.home.score+g.away.score-Number(r.line);result=v===0?'push':((String(r.selection).startsWith('OVER'))?(v>0):(v<0))?'win':'loss';}await db(`ai_predictions?id=eq.${r.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({result,final_home_score:g.home.score,final_away_score:g.away.score,graded_at:new Date().toISOString(),updated_at:new Date().toISOString()})});n++;}return n;}
+async function gradeGame(g:any){if(g.state!=='post'||g.home.score==null||g.away.score==null||/cancel|postpon|suspend/i.test(g.status))return 0;const rows=await db(`ai_predictions?event_id=eq.${encodeURIComponent(g.id)}&result=eq.pending&select=*`);let n=0;const label=(t:any)=>t.abbr||t.name;for(const r of rows||[]){let result='void';
+  // ESPN can swap home and away at a neutral site after a pick is saved. Grade in the saved order.
+  const swapped=r.matchup===`${label(g.home)} @ ${label(g.away)}`,hs=swapped?g.away.score:g.home.score,as=swapped?g.home.score:g.away.score,hm=hs-as;if(r.model_version?.startsWith('football-research-')&&Date.parse(r.starts_at)!==Date.parse(g.date)){result='void';}else if(r.market==='moneyline'){if(hm!==0)result=(r.selection_home?(hm>0):(hm<0))?'win':'loss';}else if(r.market==='spread'){const v=hm+Number(r.line);result=v===0?'push':(r.selection_home?(v>0):(v<0))?'win':'loss';}else{const v=g.home.score+g.away.score-Number(r.line);result=v===0?'push':((String(r.selection).startsWith('OVER'))?(v>0):(v<0))?'win':'loss';}await db(`ai_predictions?id=eq.${r.id}`,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({result,final_home_score:hs,final_away_score:as,graded_at:new Date().toISOString(),updated_at:new Date().toISOString()})});n++;}return n;}
 async function gradePending(onPregame?:(g:any)=>Promise<void>){
   const pending=await db('ai_predictions?result=eq.pending&select=event_id,sport,slate_date&order=starts_at.asc&limit=1000');
   const groups=new Set<string>(),ids=new Set<string>();
