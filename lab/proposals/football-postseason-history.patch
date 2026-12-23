@@ -1,0 +1,92 @@
+diff --git a/app.js b/app.js
+index b6d591b..25324d9 100644
+--- a/app.js
++++ b/app.js
+@@ -2286,9 +2286,13 @@ async function teamProfile(sport, teamId, beforeDate) {
+   if (!teamId) return null;
+   const path = LEAGUES[sport].espnPath;
+   const scheduleURL = `${SITE}/${path}/teams/${teamId}/schedule`;
+-  const seasonYear = new Date(beforeDate || Date.now()).getUTCFullYear();
++  // ESPN's default schedule drops the regular season once a football team's postseason starts, and a
++  // January bowl or playoff game belongs to the season that kicked off last fall. From December on, ask
++  // for both parts of the right season (MLB already does). Keep identical to profile() in sports-hub-ai.
++  const day = new Date(beforeDate || Date.now()), month = day.getUTCMonth(), football = sport === 'cfb' || sport === 'nfl';
++  const seasonYear = day.getUTCFullYear() - (football && month < 6 ? 1 : 0);
+   let data;
+-  if (sport === 'mlb') {
++  if (sport === 'mlb' || (football && (month === 11 || month < 2))) {
+     const [regular, postseason] = await Promise.all([2, 3].map(type => fetchJSON(`${scheduleURL}?season=${seasonYear}&seasontype=${type}`, 3 * 3600000).catch(() => null)));
+     if (!regular) return null;
+     data = SportsHubFootballResearch.mergeSchedules(regular, postseason);
+@@ -2318,7 +2322,7 @@ async function teamProfile(sport, teamId, beforeDate) {
+   // beforeDate and get the pure current season.
+   let prior = null, priorW = 0;
+   if (beforeDate && games.length < 6) {
+-    const yr = Number(data?.season?.year) || new Date(beforeDate).getFullYear();
++    const yr = Number(data?.season?.year) || seasonYear;
+     const pdata = await fetchJSON(`${SITE}/${path}/teams/${teamId}/schedule?season=${yr - 1}${sport === 'mlb' ? '&seasontype=2' : ''}`, 6 * 3600000).catch(() => null);
+     const pg = parse(pdata);
+     if (pg.length >= 8) {
+diff --git a/supabase/functions/sports-hub-ai/index.ts b/supabase/functions/sports-hub-ai/index.ts
+index bc13058..0a3a811 100644
+--- a/supabase/functions/sports-hub-ai/index.ts
++++ b/supabase/functions/sports-hub-ai/index.ts
+@@ -118,9 +118,13 @@ function parseSchedule(payload:any, teamId:string, before:string) {
+ async function profile(sport:Sport, side:any, before:string) {
+   if (!side.id) return null;
+   const url = `${SITE}/${PATH[sport]}/teams/${side.id}/schedule`;
+-  const yearNow=new Date(before).getUTCFullYear();
++  // ESPN's default schedule drops the regular season once a football team's postseason starts, and a
++  // January bowl or playoff game belongs to the season that kicked off last fall. From December on, ask
++  // for both parts of the right season (MLB already does).
++  const day=new Date(before),month=day.getUTCMonth(),football=sport==='cfb'||sport==='nfl';
++  const yearNow=day.getUTCFullYear()-(football&&month<6?1:0);
+   let data:any;
+-  if(sport==='mlb'){
++  if(sport==='mlb'||football&&(month===11||month<2)){
+     const [regular,post]=await Promise.all([2,3].map(type=>json(`${url}?season=${yearNow}&seasontype=${type}`).catch(()=>null)));
+     if(!regular)return null; // Do not silently substitute last season after a feed failure.
+     data=(globalThis as any).SportsHubFootballResearch.mergeSchedules(regular,post);
+@@ -128,7 +132,7 @@ async function profile(sport:Sport, side:any, before:string) {
+   const games = parseSchedule(data, side.id, before);
+   let prior:any = null, priorW = 0;
+   if (games.length < 6) {
+-    const year = Number(data?.season?.year) || new Date(before).getUTCFullYear();
++    const year = Number(data?.season?.year) || yearNow;
+     const old = await json(`${url}?season=${year-1}${sport==='mlb'?'&seasontype=2':''}`).catch(() => null), pg = parseSchedule(old, side.id, before);
+     if (pg.length >= 8) {
+       const avg = (f:(g:any)=>number) => pg.reduce((s:number,g:any) => s + f(g), 0) / pg.length;
+diff --git a/tests/football-postseason-history.test.js b/tests/football-postseason-history.test.js
+new file mode 100644
+index 0000000..dd7249d
+--- /dev/null
++++ b/tests/football-postseason-history.test.js
+@@ -0,0 +1,28 @@
++'use strict';
++// Bowl and playoff picks must use this season's games. ESPN's default team schedule returns only
++// postseason games once the postseason starts, so the profile fell back to last season's averages.
++const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
++const {stripTypeScriptTypes}=require('node:module');
++const game=(date,pf,pa,type)=>({id:`${date}|${type}`,date,seasonType:{type},competitions:[{status:{type:{completed:true}},competitors:[{homeAway:'home',team:{id:'1'},score:{value:pf},winner:pf>pa},{homeAway:'away',team:{id:'2'},score:{value:pa},winner:pa>pf}]}]});
++const regular=y=>({events:Array.from({length:12},(_,i)=>game(new Date(Date.UTC(y,8,5+7*i,17)).toISOString(),y===2026?21:42,14,2))});
++const bowl={season:{year:2026},events:[game('2026-12-19T01:00:00Z',24,10,3)]};
++function espn(asked){return async url=>{asked.push(url);const y=Number(/season=(\d+)/.exec(url)?.[1]),t=Number(/seasontype=(\d)/.exec(url)?.[1]);
++  if(!y)return bowl;return t===3?(y===2026?bowl:{events:[]}):regular(y);};}
++function collector(asked){const ts=fs.readFileSync('supabase/functions/sports-hub-ai/index.ts','utf8');
++  const src=['parseSchedule','profile'].map(n=>ts.match(new RegExp(`^(async )?function ${n}\\([^]*?^}`,'m'))[0]).join('\n');
++  const ctx=vm.createContext({Date,Promise,Number,String,SITE:'s',PATH:{cfb:'c',nfl:'n',mlb:'m'},number:v=>v==null?null:Number(v),json:espn(asked),SportsHubFootballResearch:require('../supabase/functions/_shared/football-research-core.js')});
++  vm.runInContext(stripTypeScriptTypes(src),ctx);return (sport,at)=>ctx.profile(sport,{id:'1'},at);}
++function browser(asked){const app=fs.readFileSync('app.js','utf8');
++  const src=['isPreseasonEv','teamProfile'].map(n=>app.match(new RegExp(`^(async )?function ${n}\\([^]*?^}`,'m'))[0]).join('\n');
++  const ctx=vm.createContext({Date,Promise,Number,String,Math,isNaN,SITE:'s',LEAGUES:{cfb:{espnPath:'c'},nfl:{espnPath:'n'},mlb:{espnPath:'m'}},fetchJSON:espn(asked),SportsHubFootballResearch:require('../supabase/functions/_shared/football-research-core.js')});
++  vm.runInContext(src,ctx);return (sport,at)=>ctx.teamProfile(sport,'1',at);}
++for(const [name,make] of [['collector',collector],['browser',browser]]){
++  test(`${name}: a January playoff game uses all of this season, not last season`,async()=>{
++    for(const sport of ['cfb','nfl']){const asked=[],p=await make(asked)(sport,'2027-01-01T21:00:00Z');
++      assert.equal(p.gp,13);assert.equal(p.blended,false);assert.equal(Math.round(p.ppg*100)/100,Math.round((21*12+24)/13*100)/100);
++      assert.ok(asked.every(u=>/season=2026/.test(u)));assert.equal(asked.length,2);}
++  });
++  test(`${name}: September to November requests are unchanged`,async()=>{
++    const asked=[];await make(asked)('cfb','2026-10-24T19:30:00Z');assert.equal(/season/.test(asked[0].split('?')[1]||''),false);
++  });
++}
