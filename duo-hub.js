@@ -261,6 +261,8 @@
       ${['moneyline','spread','total'].map(m=>{
         const pick=r?.get(m);
         if(!pick)return '';
+        const MS=root.SportsHubMarketStatus;
+        if(MS?.sideHidden(pick))return `<div class="between"><span>Total</span><b>${esc(MS.projectionText(pick.projection,pick.line))}</b></div>`;
         const research=pick.researchOnly||pick.snapshot?.researchOnly||x.sport==='cbb'||(m==='total'&&x.sport==='cfb');
         return `<div class="between"><span>${m==='moneyline'?'Winner':m==='spread'?'Spread':'Total'}${research?' · Research':''}</span><b>${esc(pick.selection)}</b><span>${esc(num(pick.price)==null?'—':(pick.price>0?'+':'')+pick.price)}</span></div>`;
       }).join('')}

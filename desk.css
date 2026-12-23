@@ -964,3 +964,6 @@ html:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] .desk-st
 /* Market Check (lab): a Pass market shows no pick, only that it is off. */
 .desk-chips .desk-chip.off { background:transparent;border:1px dashed var(--line, #d5dbd0); }
 .desk-chips .desk-chip.off small,.desk-chips .desk-chip.off b { color:var(--mu);font-weight:600; }
+/* v401: football totals. The projection sits over the line; no side, no badge. */
+.desk-chip.proj em { display:block;font-size:11px;font-style:normal;color:var(--t-lbl);white-space:nowrap; }
+.desk-chip.proj b { white-space:normal; }
