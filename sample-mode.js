@@ -289,12 +289,15 @@
   function pairs(teams, n) { // circle method: everyone plays once a round
     const list = teams.slice(), rest = list.slice(1), k = n % rest.length;
     const order = [list[0], ...rest.slice(k), ...rest.slice(0, k)], half = order.length / 2;
-    return Array.from({ length: half }, (_, i) => { const a = order[i], b = order[order.length - 1 - i]; return (n + i) % 2 ? [a, b] : [b, a]; });
+    return Array.from({ length: half }, (_, i) => [order[i], order[order.length - 1 - i]]);
   }
+  /* The team that has hosted less often hosts. */
+  const hostTurns = () => { const n = new Map(); return ([a, b]) => { const x = n.get(a) || 0, y = n.get(b) || 0, first = x < y || (x === y && hash(a.abbr + b.abbr + x) % 2 === 0), pair = first ? [a, b] : [b, a]; n.set(pair[0], (n.get(pair[0]) || 0) + 1); return pair; }; };
   function play(sport, g) {
     const R = RULES[sport], d = dice(`${sport} ${g.id} result`);
-    const edge = g.home.rating - g.away.rating + (g.neutral ? 0 : R.home);
-    let margin = edge + d.bell() * R.spread, total = Math.max(R.total * .45, R.total + d.bell() * R.totalSpread);
+    // Centred between the ratings and the line, so neither the picks nor the book has an easy season.
+    const own = g.home.rating - g.away.rating + (g.neutral ? 0 : R.home), edge = sport === 'mlb' ? own : (own - g.odds.spread) / 2;
+    let margin = edge + d.bell() * R.spread, total = Math.max(R.total * .45, g.odds.ou + d.bell() * R.totalSpread);
     let hs = (total + margin) / 2, as = (total - margin) / 2;
     if (sport === 'nfl' || sport === 'cfb') { hs = nearestScore(hs); as = nearestScore(as); if (hs === as) { if (edge >= 0) hs += 3; else as += 3; } }
     else { hs = Math.max(sport === 'mlb' ? 0 : 60, Math.round(hs)); as = Math.max(sport === 'mlb' ? 0 : 60, Math.round(as)); if (hs === as) { if (edge >= 0) hs += 1; else as += 1; } }
@@ -324,9 +327,10 @@
     if (Object.is(spread, -0)) spread = 0;
     const p = clamp(phi(-spread / (R.spread * 1.13)), .06, .94), hML = american(clamp(p + .022, .04, .965)), aML = american(clamp(1 - p + .022, .04, .965));
     if (sport === 'mlb') spread = p >= .5 ? -1.5 : 1.5;
-    return { spread, ou, hML, aML, details: sport === 'mlb' ? `${p >= .5 ? g.home.abbr : g.away.abbr} ${p >= .5 ? hML : aML}` : spread === 0 ? 'PK' : `${spread < 0 ? g.home.abbr : g.away.abbr} -${Math.abs(spread)}`, p };
+    const early = g.line ? g.early || { spread: 0, ou: 0 } : { spread: sport === 'mlb' ? 0 : d.int(-2, 2) * .5, ou: d.int(-2, 2) * .5 }; // points from the close when a pick was saved
+    return { early, spread, ou, hML, aML, details: sport === 'mlb' ? `${p >= .5 ? g.home.abbr : g.away.abbr} ${p >= .5 ? hML : aML}` : spread === 0 ? 'PK' : `${spread < 0 ? g.home.abbr : g.away.abbr} -${Math.abs(spread)}`, p };
   }
-  const oddsPayload = (g) => ({ provider: { id: '100', name: 'DraftKings', priority: 1 }, details: g.odds.details, spread: g.odds.spread, overUnder: g.odds.ou, overOdds: -110, underOdds: -110,
+  const oddsPayload = (g, at) => ({ ...(at ? { lastUpdated: iso(at) } : {}), provider: { id: '100', name: 'DraftKings', priority: 1 }, details: g.odds.details, spread: g.odds.spread, overUnder: g.odds.ou, overOdds: -110, underOdds: -110,
     homeTeamOdds: { favorite: g.odds.p >= .5, moneyLine: g.odds.hML, spreadOdds: -110 }, awayTeamOdds: { favorite: g.odds.p < .5, moneyLine: g.odds.aML, spreadOdds: -110 } });
 
   /* --------------------------------------------------------------- world */
@@ -345,11 +349,11 @@
 
     // NFL: every completed week, this week's three games, then the rest of the schedule.
     const nfl = league('nfl', cal.year, 2), N = TEAMS.nfl, T = (a) => byAbbr('nfl', a);
-    const week = (L, w, start) => pairs(N, w - 1).forEach(([h, a], i) => add('nfl', L, onDay(start, 7 * (w - 1) + (i ? 4 : 1), ...(i === 0 || i === 15 ? [20, 15] : i < 10 ? [13, 0] : [16, 25])), h, a, { week: w }));
+    const host = hostTurns(), week = (L, w, start) => pairs(N, w - 1).map(host).forEach(([h, a], i) => add('nfl', L, onDay(start, 7 * (w - 1) + (i ? 4 : 1), ...(i === 0 || i === 15 ? [20, 15] : i < 10 ? [13, 0] : [16, 25])), h, a, { week: w }));
     for (let w = 1; w < cal.week; w++) week(nfl, w, cal.start);
     W.final = add('nfl', nfl, kick.final, T('PHI'), T('DAL'), { week: cal.week, state: 'post', feature: 'final', hs: 27, as: 20, line: { spread: -4.5, ou: 45.5 }, venue: 'Lincoln Financial Field', city: 'Philadelphia', region: 'PA', tv: 'FOX' });
     W.live = add('nfl', nfl, kick.live, T('BUF'), T('KC'), { week: cal.week, state: 'in', feature: 'live', hs: 20, as: 17, line: { spread: -2.5, ou: 48.5 }, venue: 'Highmark Stadium', city: 'Orchard Park', region: 'NY', tv: 'CBS' });
-    W.next = add('nfl', nfl, kick.next, T('DET'), T('SF'), { week: cal.week, state: 'pre', feature: 'next', line: { spread: -3.5, ou: 47.5 }, venue: 'Ford Field', city: 'Detroit', region: 'MI', indoor: true, tv: 'NBC' });
+    W.next = add('nfl', nfl, kick.next, T('DET'), T('SF'), { week: cal.week, state: 'pre', feature: 'next', line: { spread: -3.5, ou: 47.5 }, early: { spread: .5, ou: -1 }, venue: 'Ford Field', city: 'Detroit', region: 'MI', indoor: true, tv: 'NBC' });
     for (let w = cal.week + 1; w <= 18; w++) week(nfl, w, cal.start);
 
     // One game a day for the other leagues, in season only. Its state follows the clock.
@@ -365,11 +369,12 @@
     };
     const sd = onDay(now - 4 * HOUR, 0, 12); // noon on the current sports day
     const rounds = (sport, L, first, last, every, times) => {
-      const teams = TEAMS[sport];
+      const teams = TEAMS[sport], hosts = hostTurns();
       for (let at = first, n = 0; at < last; at = onDay(at, every, 12), n++) {
         // Leave the days around today to the one featured game.
         if (at > sd - 2.4 * DAY && at < sd + 1.4 * DAY) continue;
-        pairs(teams, n).forEach(([h, a], i) => { const [hh, mm] = times[i % times.length]; add(sport, L, onDay(at, 0, hh, mm), h, a, { neutral: false }); });
+        if (sport === 'mlb' && n % 8 === 7) continue; // off day: 162 games in 185 days
+        pairs(teams, n).map(hosts).forEach(([h, a], i) => { const [hh, mm] = times[i % times.length]; add(sport, L, onDay(at, 0, hh, mm), h, a, { neutral: false }); });
       }
     };
     // NBA: late October to mid April. Season years are named for the spring.
@@ -383,12 +388,12 @@
     rounds('cbb', cbb, cbbStart, Math.min(cbbEnd, now + 10 * DAY), 3, tips);
     if (sd >= cbbStart && sd < cbbEnd) W.cbb = daily('cbb', cbb, onDay(sd, 0, 19, 0), byAbbr('cbb', 'VILL'), byAbbr('cbb', 'CONN'), { line: { spread: 5.5, ou: 143.5 }, venue: 'Finneran Pavilion', city: 'Villanova', region: 'PA', tv: 'FS1' });
     // College football: Saturdays from late August, then the bowls.
-    const cfb = league('cfb', cal.year, 2), firstSat = onDay(cal.start, -4, 12), regularEnd = onDay(firstSat, 7 * 14, 12);
+    const cfbHost = hostTurns(), cfb = league('cfb', cal.year, 2), firstSat = onDay(cal.start, -4, 12), regularEnd = onDay(firstSat, 7 * 14, 12);
     for (let w = 1; w <= 14; w++) {
       const sat = onDay(firstSat, 7 * (w - 1), 12);
       if (sat > now + 9 * DAY) break;
       if (sat > sd - 6.6 * DAY && sat < sd + 6.6 * DAY && sat + 12 * HOUR > now) continue; // this week's Saturday belongs to the featured game
-      pairs(TEAMS.cfb, w - 1).forEach(([h, a], i) => add('cfb', cfb, onDay(sat, 0, ...[[12, 0], [15, 30], [19, 30]][i % 3]), h, a, { week: w }));
+      pairs(TEAMS.cfb, w - 1).map(cfbHost).forEach(([h, a], i) => add('cfb', cfb, onDay(sat, 0, ...[[12, 0], [15, 30], [19, 30]][i % 3]), h, a, { week: w }));
     }
     const cfbEnd = atEastern(cal.year + 1, 1, 20, 12);
     if (sd >= onDay(firstSat, -5, 12) && sd < cfbEnd) {
@@ -486,7 +491,9 @@
   };
   const touchdowns = (pts) => { for (let td = Math.floor(pts / 7); td >= 0; td--) if ((pts - td * 7) % 3 === 0 && (pts - td * 7) / 3 <= 5) return [td, (pts - td * 7) / 3]; return [0, Math.round(pts / 3)]; };
   const share = (total, weights, d) => { const w = weights.map((x) => x * (.75 + d.next() * .5)), s = sum(w), out = w.map((x) => Math.round((total * x) / s)); out[0] += total - sum(out); return out; };
-  function footballBox(g) {
+  const boxes = new WeakMap(), once = (make) => (g) => { const k = boxes.get(g) || boxes.set(g, new Map()).get(g); if (!k.has(make)) k.set(make, make(g)); return k.get(make); };
+  const footballBox = once(makeFootballBox), boxscore = once(makeBoxscore);
+  function makeFootballBox(g) {
     if (FEATURED_BOX[g.feature]) return FEATURED_BOX[g.feature];
     const d = dice(`${g.sport} ${g.id} box`), box = { plays: [] };
     for (const [key, home] of [['home', true], ['away', false]]) {
@@ -509,7 +516,7 @@
     return box;
   }
   const rating = ([c, a, y, td, int]) => { const f = (v) => clamp(v, 0, 2.375); return (((f((c / a - .3) * 5) + f((y / a - 3) * .25) + f((td / a) * 20) + f(2.375 - (int / a) * 25)) / 6) * 100).toFixed(1); };
-  function boxscore(g) {
+  function makeBoxscore(g) {
     const sport = g.sport, players = [], teams = [], sides = [['away', g.away, g.home], ['home', g.home, g.away]];
     const team = (t) => ({ id: t.id, abbreviation: t.abbr, displayName: t.name, shortDisplayName: nick(t, sport), color: t.color, logo: crest(sport, t) });
     if (kind(sport) === 'football') {
@@ -606,7 +613,7 @@
   }
   function competition(W, g, full) {
     return { id: g.id, date: iso(g.start), neutralSite: !!g.neutral, status: statusPayload(g), type: { id: '1', abbreviation: g.bowl ? 'BOWL' : 'STD' }, venue: { fullName: g.venue || `${g.home.name.split(' ')[0]} Stadium`, indoor: !!g.indoor, address: { city: g.city || g.home.name.split(' ')[0], state: g.region || '' } }, notes: g.bowl ? [{ type: 'event', headline: g.bowl }] : [],
-      geoBroadcasts: g.tv ? [{ type: { shortName: 'TV' }, media: { shortName: g.tv } }] : [], broadcasts: g.tv ? [{ market: 'national', names: [g.tv] }] : [], competitors: [competitor(W, g, 'home', full), competitor(W, g, 'away', full)], ...(full ? {} : { odds: [oddsPayload(g)], ...(situation(g) ? { situation: situation(g) } : {}) }) };
+      geoBroadcasts: g.tv ? [{ type: { shortName: 'TV' }, media: { shortName: g.tv } }] : [], broadcasts: g.tv ? [{ market: 'national', names: [g.tv] }] : [], competitors: [competitor(W, g, 'home', full), competitor(W, g, 'away', full)], ...(full ? {} : { odds: [oddsPayload(g, g.state === 'pre' ? W.now - 4 * MIN : g.start - 6 * MIN)], ...(situation(g) ? { situation: situation(g) } : {}) }) };
   }
   const season = (g) => ({ year: g.year, type: g.type, slug: g.type === 3 ? 'post-season' : 'regular-season' });
   const eventPayload = (W, g) => ({ id: g.id, uid: `sample:${g.id}`, date: iso(g.start), name: `${g.away.name} at ${g.home.name}`, shortName: `${g.away.abbr} @ ${g.home.abbr}`, season: season(g), ...(g.week ? { week: { number: g.week } } : {}), status: statusPayload(g), competitions: [competition(W, g)] });
@@ -620,6 +627,7 @@
     const kindOf = games[0]?.type || (sport === 'cfb' && W.cfb?.type) || 2;
     return { leagues: [{ id: sport, name: LABEL[sport], season: { year: L.year, type: { type: kindOf, name: kindOf === 3 ? 'Postseason' : 'Regular Season' } } }], season: { type: kindOf, year: L.year }, ...(week ? { week: { number: week } } : {}), events: games.map((g) => eventPayload(W, g)) };
   }
+  const gameInfo = (g) => ({ venue: { fullName: g.venue || '', indoor: !!g.indoor, address: { city: g.city || '', state: g.region || '' } }, attendance: g.state === 'post' ? 68214 : undefined, ...(kind(g.sport) === 'football' ? { weather: g.indoor ? { temperature: 70, windSpeed: 0, precipitation: 0 } : { temperature: [36, 38, 47, 58, 66, 75, 82, 80, 71, 59, 48, 41][eastern(g.start).month - 1], windSpeed: 5 + hash(g.id) % 7, precipitation: 10 * (hash(g.id) % 3) } } : {}) });
   function summary(W, sport, id, opts) {
     const g = W.game.get(`${sport}:${id}`) || Object.values(W.past || {}).map((w) => w.game.get(`${sport}:${id}`)).find(Boolean);
     if (!g) return { header: { id: String(id), competitions: [] }, boxscore: { teams: [], players: [] } };
@@ -629,8 +637,8 @@
     let hs = 0, as = 0;
     return {
       header: { id: g.id, season: season(g), week: g.week, competitions: [competition(W, g, true)] },
-      gameInfo: { venue: { fullName: g.venue || '', indoor: !!g.indoor, address: { city: g.city || '', state: g.region || '' } }, attendance: g.state === 'post' ? 68214 : undefined, ...(foot && !g.indoor ? { weather: { temperature: 41, windSpeed: 9, gust: 14, precipitation: 10, conditionId: '6' } } : {}) },
-      pickcenter: [oddsPayload(g)], odds: [oddsPayload(g)],
+      gameInfo: gameInfo(g),
+      pickcenter: [oddsPayload(g, g.state === 'pre' ? W.now - 4 * MIN : g.start - 6 * MIN)], odds: [oddsPayload(g)],
       predictor: { header: 'Matchup Predictor', homeTeam: { id: g.home.id, gameProjection: (100 * p).toFixed(1) }, awayTeam: { id: g.away.id, gameProjection: (100 * (1 - p)).toFixed(1) } },
       boxscore: box || { teams: [{ homeAway: 'away', team: teamPayload(sport, g.away), statistics: [] }, { homeAway: 'home', team: teamPayload(sport, g.home), statistics: [] }], players: [] },
       leaders: foot ? [[g.home, H], [g.away, A]].map(([t, R]) => ({ team: teamPayload(sport, t), leaders: [['passingYards', 'Passing Yards', R.qb], ['rushingYards', 'Rushing Yards', R.rb], ['receivingYards', 'Receiving Yards', R.wr]].map(([name, displayName, who], i) => ({ name, displayName, leaders: [{ displayValue: ['248 YDS, 2 TD', '81 YDS, 1 TD', '77 YDS'][i], athlete: athlete(who) }] })) })) : [],
@@ -753,28 +761,29 @@
     if (g.sport === 'nfl' && engine) {
       const x = (t) => ({ id: t.id, abbr: t.abbr, name: t.name }), G = { id: g.id, date: iso(g.start), season: g.year, seasonType: 2, state: 'pre', status: 'pre', neutral: false, home: x(g.home), away: x(g.away) }, ok = (data) => ({ ...data, _sourceStatus: 200 });
       const hist = (W.hist ||= new Map()), key = Math.floor(at / HOUR); if (!hist.has(key)) hist.set(key, ok(footballHistory(W, at)));
-      const e = engine.evidence(G, { homeDepth: ok(depth(W, 'nfl', g.home, at - 2 * HOUR)), awayDepth: ok(depth(W, 'nfl', g.away, at - 2 * HOUR)), injuries: ok(injuries(W, 'nfl', at - 2 * HOUR)), history: hist.get(key), summary: {}, overrides: { overrides: [] } }, iso(at)), p = engine.projection(e, G, iso(at));
+      const e = engine.evidence(G, { homeDepth: ok(depth(W, 'nfl', g.home, at - 2 * HOUR)), awayDepth: ok(depth(W, 'nfl', g.away, at - 2 * HOUR)), injuries: ok(injuries(W, 'nfl', at - 2 * HOUR)), history: hist.get(key), summary: { header: { id: g.id }, gameInfo: gameInfo(g) }, overrides: { overrides: [] } }, iso(at)), p = engine.projection(e, G, iso(at));
       if (p) return { p: p.p, conf: p.conf, margin: p.margin, total: p.total, quality: p.quality, features: keep ? p.features : {}, promotion: p.promotion };
     }
-    const R = RULES[g.sport], d = dice(`${g.id} model`), edge = g.home.rating - g.away.rating + (g.neutral ? 0 : R.home), margin = r1(edge * .9 + d.bell() * R.spread * .14) || .4, total = r1(R.total + (g.odds.ou - R.total) * .6 + d.bell() * R.totalSpread * .3), p = clamp(phi(margin / (R.spread * 1.13)), .05, .95);
+    const R = RULES[g.sport], d = dice(`${g.id} model`), edge = g.home.rating - g.away.rating + (g.neutral ? 0 : R.home), margin = r1(edge * .9 + d.bell() * R.spread * .18) || .4, total = r1(g.odds.ou + d.bell() * R.totalSpread * .3), p = clamp(phi(margin / (R.spread * 1.13)), .05, .95);
     return { p, conf: Math.round(100 * Math.max(p, 1 - p)), margin: g.sport === 'mlb' ? null : margin, total, quality: [], features: {} };
   }
   const grade = (row, hs, as) => { const v = row.market === 'moneyline' ? (row.selection_home ? hs - as : as - hs) : row.market === 'spread' ? (row.selection_home ? 1 : -1) * (hs - as + row.line) : (row.selection.startsWith('OVER') ? 1 : -1) * (hs + as - row.line); return v > 0 ? 'win' : v < 0 ? 'loss' : 'push'; };
   function pickRows(W, g, engine) {
-    const at = Math.min(W.now - 3 * HOUR, g.start - (g.sport === 'nfl' ? 30 : 20) * HOUR), keep = !!g.feature, f = forecast(W, g, at, engine, keep), o = g.odds, home = f.p >= .5, fair = cents(o.hML) / (cents(o.hML) + cents(o.aML)), mine = home ? f.p : 1 - f.p, gap = 100 * (mine - (home ? fair : 1 - fair)), price = home ? o.hML : o.aML;
-    const odds = { hML: o.hML, aML: o.aML, spread: o.spread, ou: o.ou, hSpreadPrice: -110, aSpreadPrice: -110, overPrice: -110, underPrice: -110, details: o.details, provider: 'DraftKings' }, done = g.state === 'post', ended = iso(g.start + (RULES[g.sport].hours + .4) * HOUR), research = g.sport === 'cbb';
-    const row = (market2, selection, side, line, projection, cost, tier) => { const r = { id: `sample-${g.id}-${market2}`, event_id: g.id, sport: g.sport, market: market2, model_version: VERSION[g.sport], app_version: 'sample', matchup: `${g.away.abbr} @ ${g.home.abbr}`, slate_date: sportsDay(g.start), starts_at: iso(g.start), captured_at: iso(at), selection, selection_home: side, confidence: market2 === 'moneyline' ? f.conf : null, tier: research ? null : tier, price: cost, line, projection, model_probability: market2 === 'moneyline' ? +mine.toFixed(4) : null, market_probability: +(market2 === 'moneyline' ? (home ? fair : 1 - fair) : .5).toFixed(4), provider: 'DraftKings', quality: f.quality, result: 'pending', final_home_score: null, final_away_score: null, graded_at: null, updated_at: iso(at), snapshot: { researchOnly: research || (market2 === 'total' && g.sport === 'cfb'), historyPolicy: null, odds, features: f.features, neutral: !!g.neutral, engine: `scheduled-${VERSION[g.sport]}`, forecast: { margin: f.margin, total: f.total }, ...(f.promotion ? { promotion: f.promotion } : {}) } }; if (done) Object.assign(r, { result: grade(r, g.hs, g.as), final_home_score: g.hs, final_away_score: g.as, graded_at: ended < iso(W.now) ? ended : iso(W.now - 5 * MIN), updated_at: ended < iso(W.now) ? ended : iso(W.now - 5 * MIN) }); return r; };
+    const at = Math.min(W.now - 3 * HOUR, g.start - (g.sport === 'nfl' ? 30 : 20) * HOUR), keep = !!g.feature, f = forecast(W, g, at, engine, keep), o = { ...g.odds, spread: g.odds.spread + g.odds.early.spread, ou: g.odds.ou + g.odds.early.ou }, home = f.p >= .5, fair = cents(o.hML) / (cents(o.hML) + cents(o.aML)), blank = !!W.unpriced?.has(g), mine = home ? f.p : 1 - f.p, gap = blank ? 0 : 100 * (mine - (home ? fair : 1 - fair)), price = blank ? null : home ? o.hML : o.aML, juice = blank ? null : -110;
+    const odds = { hML: blank ? null : o.hML, aML: blank ? null : o.aML, spread: o.spread, ou: o.ou, hSpreadPrice: juice, aSpreadPrice: juice, overPrice: juice, underPrice: juice, details: g.sport === 'mlb' ? o.details : o.spread === 0 ? 'PK' : `${o.spread < 0 ? g.home.abbr : g.away.abbr} -${Math.abs(o.spread)}`, provider: 'DraftKings' }, done = g.state === 'post', ended = iso(g.start + (RULES[g.sport].hours + .4) * HOUR), research = g.sport === 'cbb';
+    const row = (market2, selection, side, line, projection, cost, tier) => { const r = { id: `sample-${g.id}-${market2}`, event_id: g.id, sport: g.sport, market: market2, model_version: VERSION[g.sport], app_version: 'sample', matchup: `${g.away.abbr} @ ${g.home.abbr}`, slate_date: sportsDay(g.start), starts_at: iso(g.start), captured_at: iso(at), selection, selection_home: side, confidence: market2 === 'moneyline' ? f.conf : null, tier: research ? null : tier, price: cost, line, projection, model_probability: market2 === 'moneyline' ? +mine.toFixed(4) : null, market_probability: blank ? null : +(market2 === 'moneyline' ? (home ? fair : 1 - fair) : .5).toFixed(4), provider: 'DraftKings', quality: f.quality, result: 'pending', final_home_score: null, final_away_score: null, graded_at: null, updated_at: iso(at), snapshot: { researchOnly: research || (market2 === 'total' && g.sport === 'cfb'), historyPolicy: null, odds, features: f.features, neutral: !!g.neutral, engine: `scheduled-${VERSION[g.sport]}`, forecast: { margin: f.margin, total: f.total }, ...(f.promotion ? { promotion: f.promotion } : {}) } }; if (done) Object.assign(r, { result: grade(r, g.hs, g.as), final_home_score: g.hs, final_away_score: g.as, graded_at: ended < iso(W.now) ? ended : iso(W.now - 5 * MIN), updated_at: ended < iso(W.now) ? ended : iso(W.now - 5 * MIN) }); return r; };
     const rows = [row('moneyline', (home ? g.home : g.away).name, home, null, null, price, gap >= 10 ? (price >= 150 ? 'alert' : 'best') : gap >= 5 ? 'edge' : gap >= 2 ? 'lean' : null)];
-    if (g.sport !== 'mlb') { const cover = f.margin + o.spread > 0, n = cover ? o.spread : -o.spread; rows.push(row('spread', `${(cover ? g.home : g.away).abbr} ${n > 0 ? '+' : ''}${n}`, cover, o.spread, f.margin, -110, null)); }
+    if (g.sport !== 'mlb') { const cover = f.margin + o.spread > 0, n = cover ? o.spread : -o.spread; rows.push(row('spread', `${(cover ? g.home : g.away).abbr} ${n > 0 ? '+' : ''}${n}`, cover, o.spread, f.margin, juice, null)); }
     const over = f.total > o.ou, min = { nfl: 4, cfb: 6, nba: 6, cbb: 6, mlb: 1.5 }[g.sport], off = Math.abs(f.total - o.ou);
-    rows.push(row('total', `${over ? 'OVER' : 'UNDER'} ${o.ou}`, null, o.ou, f.total, -110, g.sport === 'cfb' ? null : off >= min * 1.75 ? 'best' : off >= min ? 'edge' : null));
+    rows.push(row('total', `${over ? 'OVER' : 'UNDER'} ${o.ou}`, null, o.ou, f.total, juice, g.sport === 'cfb' ? null : off >= min * 1.75 ? 'best' : off >= min ? 'edge' : null));
     return rows;
   }
   function saved(W, opts = {}) {
     if (W.saved) return W.saved;
-    const take = [], tail = (sport, n, keep = () => true) => { const L = finals(W, sport).length ? W.leagues[sport] : ['mlb'].includes(sport) ? lastSeason(W, sport) : W.leagues[sport]; take.push(...L.games.filter((g) => g.state === 'post' && keep(g)).slice(-n)); };
+    const take = [], tail = (sport, n, keep = () => true) => { const L = finals(W, sport).length ? W.leagues[sport] : ['mlb'].includes(sport) ? lastSeason(W, sport) : W.leagues[sport]; const last = L.games.filter((g) => g.state === 'post' && keep(g)).slice(-n); last.forEach((g, i) => { if (i % 14 === 5 && !g.feature) W.unpriced.add(g); }); take.push(...last); };
+    W.unpriced = new Set();
     const ranked = (sport) => (g) => rank(sport, g.home) < 99 || rank(sport, g.away) < 99;
-    tail('nfl', 1e4, (g) => g.week > W.cal.week - 7); tail('nba', 75); tail('cbb', 48, ranked('cbb')); tail('cfb', 48, ranked('cfb')); tail('mlb', 60);
+    tail('nfl', 1e4, (g) => g.week > W.cal.week - 7); tail('nba', 75); tail('cbb', 48, ranked('cbb')); tail('cfb', 48, ranked('cfb')); tail('mlb', 90);
     for (const g of W.features) if (g.state !== 'post') take.push(g);
     return (W.saved = take.flatMap((g) => pickRows(W, g, opts.engine)));
   }
@@ -791,11 +800,12 @@
     const ids = new Set(saved(W, o).map((r) => `${r.sport}:${r.event_id}`)), out = [];
     for (const key of ids) {
       const g = W.game.get(key); if (!g || !['nfl', 'cfb', 'nba'].includes(g.sport)) continue;
-      const d = dice(`${g.id} quotes`), open = d.int(-2, 2) * .5, openTotal = d.int(-2, 2) * .5, steps = [[60, 1], [36, .5], [20, .5], [5, 0], [.4, 0]];
+      const { spread: open, ou: openTotal } = g.odds.early, ahead = g.state === 'pre', until = ahead ? W.now - 5 * MIN : W.now, steps = [...(ahead ? [[150, 1], [120, 1], [96, 1]] : []), [60, 1], [36, 1], [20, 1], [5, 0], [.75, 0], [.15, 0]].filter(([h]) => g.start - h * HOUR <= until);
+      if (ahead) steps.push([(g.start - W.now) / HOUR + 4 / 60, 0]);
       for (const [h, drift] of steps) {
-        const at = g.start - h * HOUR; if (at > W.now) continue;
-        const base = { sport: g.sport, event_id: g.id, provider_id: '100', provider_name: 'DraftKings', source: 'sample', schedule_instance: iso(g.start), scheduled_start_at: iso(g.start), observed_at: iso(at), quality_flags: [] }, nudge = Math.round(open * drift * 12);
-        out.push({ ...base, id: `${g.id}-ml-${h}`, market: 'moneyline', line: null, home_price: g.odds.hML + (Math.abs(g.odds.hML + nudge) > 100 ? nudge : 0), away_price: g.odds.aML - (Math.abs(g.odds.aML - nudge) > 100 ? nudge : 0), over_price: null, under_price: null }, { ...base, id: `${g.id}-sp-${h}`, market: 'spread', line: g.odds.spread + open * drift, home_price: -110, away_price: -110, over_price: null, under_price: null }, { ...base, id: `${g.id}-to-${h}`, market: 'total', line: g.odds.ou + openTotal * drift, home_price: null, away_price: null, over_price: -110, under_price: -110 });
+        const at = g.start - h * HOUR;
+        const base = { sport: g.sport, event_id: g.id, provider_id: '100', provider_name: 'DraftKings', source: 'sample', schedule_instance: iso(g.start), scheduled_start_at: iso(g.start), observed_at: iso(at), quality_flags: [] }, nudge = Math.round(open * drift * 12), stamp = { source_updated_at: iso(at - 2 * MIN), raw_payload_hash: null };
+        Object.assign(base, stamp); out.push({ ...base, id: `${g.id}-ml-${h}`, market: 'moneyline', line: null, home_price: g.odds.hML + (Math.abs(g.odds.hML + nudge) > 100 ? nudge : 0), away_price: g.odds.aML - (Math.abs(g.odds.aML - nudge) > 100 ? nudge : 0), over_price: null, under_price: null }, { ...base, id: `${g.id}-sp-${h}`, market: 'spread', line: g.odds.spread + open * drift, home_price: -110, away_price: -110, over_price: null, under_price: null }, { ...base, id: `${g.id}-to-${h}`, market: 'total', line: g.odds.ou + openTotal * drift, home_price: null, away_price: null, over_price: -110, under_price: -110 });
       }
     }
     return (W.quotes = out);
@@ -826,26 +836,114 @@
     return out.map((r) => Object.fromEntries(cols.map(([name, path]) => [name, path.reduce((v, k) => v?.[k], r) ?? null])));
   }
 
+  /* --------------------------------------------- research and comparisons
+   * The app's own signal rules and research sides, run over the sample season. */
+  function studies(W, o) { // the second forecast saved beside each football pick
+    if (W.studies) return W.studies;
+    const core = o.studies, out = [];
+    if (!core) return out;
+    for (const m of saved(W, o).filter((r) => r.market === 'moneyline' && (r.sport === 'nfl' || r.sport === 'cfb'))) {
+      const g = W.game.get(`${m.sport}:${m.event_id}`), nfl = m.sport === 'nfl', set = saved(W, o).filter((r) => r.event_id === m.event_id && r.sport === m.sport), first = m.snapshot.forecast, d = dice(`${g.id} study`), plain = forecast(W, { ...g, id: `${g.id}b` }, 0, null, false);
+      const other = nfl ? { margin: plain.margin, total: plain.total, p: plain.p } : { margin: r1(first.margin + d.bell() * 3.2), total: first.total }, old = nfl ? other : { ...first, p: m.selection_home ? m.model_probability : 1 - m.model_probability }, study = nfl ? first : other;
+      for (const phase of ['early', 'near']) {
+        const at = phase === 'early' ? Date.parse(m.captured_at) : g.start - 40 * MIN; if (at > W.now) continue;
+        const qb = nfl ? Object.fromEntries(['home', 'away'].map((k) => { const q = roster('nfl', g[k]).qb; return [k, { name: q.name, athleteId: q.id, status: 'No current restriction found; listed starter' }]; })) : null;
+        const research = { phase, baseline: { home: old.margin >= 0, probHome: old.p, margin: old.margin, total: old.total }, candidateAvailable: true, evidence: { qb, candidate: m.snapshot.features.football?.candidate || null, candidateTotal: nfl ? study.total : null, context: m.snapshot.features.football?.context || null, fpi: nfl ? null : { home: r1(g.home.rating), away: r1(g.away.rating), updatedAt: iso(at - DAY) }, efficiency: { used: finals(W, 'nfl').length, expected: finals(W, 'nfl').length, mean: null } } };
+        for (const r of set) {
+          const value = r.market === 'total' ? study.total : study.margin, side = r.market === 'total' ? null : r.market === 'moneyline' ? value >= 0 : value + r.line > 0, text = r.market === 'total' ? `${value > r.line ? 'OVER' : 'UNDER'} ${r.line}` : r.market === 'moneyline' ? (side ? g.home : g.away).name : `${(side ? g.home : g.away).abbr} ${(side ? r.line : -r.line) > 0 ? '+' : ''}${side ? r.line : -r.line}`;
+          const row = { ...r, id: `${r.id}-${phase}`, model_version: `${core.versionFor(m.sport)}-${phase}`, captured_at: iso(at), selection: text, selection_home: side, confidence: null, tier: null, projection: value, model_probability: null, market_probability: null, price: r.price == null ? null : r.market === 'moneyline' ? (side ? g.odds.hML : g.odds.aML) : -110, snapshot: { research, odds: r.snapshot.odds, neutral: !!g.neutral, oddsObservedAt: iso(at - 4 * MIN), features: {} } };
+          if (g.state === 'post') row.result = grade(row, g.hs, g.as);
+          out.push(row);
+        }
+      }
+    }
+    return (W.studies = out);
+  }
+  function decisions(W, o) {
+    if (W.decisions) return W.decisions;
+    const C = o.signals, out = [], settled = [], current = [];
+    if (C) for (const m of saved(W, o).filter((r) => r.market === 'moneyline' && ['nfl', 'cfb', 'nba'].includes(r.sport))) {
+      const g = W.game.get(`${m.sport}:${m.event_id}`), at = Math.min(g.start - 45 * MIN, W.now - MIN), instance = iso(g.start), all = quotes(W, o).filter((q) => q.sport === g.sport && q.event_id === g.id), seen = [...all].filter((q) => Date.parse(q.observed_at) <= at), latest = ['moneyline', 'spread', 'total'].map((k) => seen.filter((q) => q.market === k).at(-1)).filter(Boolean);
+      const inputs = { sport: g.sport, season_type: g.type, week: g.week ?? null, matchup: `${g.away.abbr} @ ${g.home.abbr}`, neutral: !!g.neutral, scheduled_start_at: instance, provider_id: '100', provider_name: 'DraftKings', venue_name: g.venue || null, venue_country: 'USA', international: false, venue_zone: null, division_source: 'standings', conference_source: 'standings' };
+      for (const [k, t] of [['home', g.home], ['away', g.away]]) {
+        const past = finals(W, g.sport, t.id, g.start), last = past.at(-1), two = past.at(-2), r = record(W, g.sport, t, g.start), rk = rank(g.sport, t), own = last && (last.home === t ? last.hs - last.as : last.as - last.hs);
+        Object.assign(inputs, { [`${k}_rank`]: rk < 99 ? rk : null, [`${k}_division`]: t.group, [`${k}_conference`]: t.group, [`${k}_independent`]: /Independents/.test(t.group), [`${k}_previous_game_at`]: last ? iso(last.start) : null, [`${k}_previous2_game_at`]: two ? iso(two.start) : null, [`${k}_post_bye`]: last ? g.start - last.start > 12 * DAY && g.sport !== 'nba' : null, [`${k}_previous_margin`]: own ?? null, [`${k}_previous_away`]: last ? last.away === t : null, [`${k}_previous_international`]: false, [`${k}_wins`]: r.w, [`${k}_losses`]: r.l, [`${k}_games`]: r.gp });
+      }
+      const f = m.snapshot.forecast, line = (k) => latest.find((q) => q.market === k)?.line, selections = { moneyline: m.selection_home ? 'home' : 'away', spread: line('spread') == null || f.margin == null ? null : f.margin + line('spread') > 0 ? 'home' : 'away', total: line('total') == null ? null : f.total > line('total') ? 'over' : 'under' }, context = { availability: 'available', calculated_at: iso(at - 2 * MIN), engine: `scheduled-${m.model_version}`, engine_version: m.model_version, projection: { moneyline: null, spread: f.margin, total: f.total }, selections, qualification: { moneyline: true, spread: f.margin != null, total: true }, confidence: m.confidence };
+      const rules = g.sport === 'nfl' ? C.evaluateRules(inputs, latest, iso(at)) : [], sides = C.evaluateResearch(inputs, latest, iso(at));
+      if (g.state === 'pre') current.push({ id: `sample-now-${g.id}`, sport: g.sport, event_id: g.id, schedule_instance: instance, scheduled_start_at: instance, observed_at: latest[0]?.observed_at || iso(at), inputs, rule_evaluations: rules, model_context: context, quality_flags: [], updated_at: iso(at) });
+      if (g.start - 45 * MIN > W.now) continue; // rules freeze 30-60 minutes before the start
+      for (const e of [...rules, ...sides]) {
+        const q = latest.find((x) => x.market === e.market), firstLine = seen.find((x) => x.market === e.market)?.line, moved = q?.line != null && firstLine != null ? (q.line - firstLine) * (e.market === 'spread' && e.selection_side === 'away' ? -1 : 1) : null, value = context.projection[e.market];
+        const row = { ...e, id: `sample-${g.id}-${e.rule_id}`, sport: g.sport, event_id: g.id, schedule_instance: instance, decision_policy: 'sample', decided_at: iso(at), observed_at: q?.observed_at || iso(at), scheduled_start_at: instance, quote_snapshot_id: q?.id || null, engine_version: 'sample', inputs: { ...inputs, ...e.inputs, opponent_price: e.selection_side === 'home' ? q?.away_price ?? null : e.selection_side === 'away' ? q?.home_price ?? null : null, observed_line_movement: moved, movement_first_observed_at: seen[0]?.observed_at || null }, model_context: { ...context, same_market_gap: value != null && q?.line != null ? Math.abs(e.market === 'spread' ? value + q.line : value - q.line) : null } };
+        out.push(row);
+        if (g.state === 'post') settled.push({ decision_id: row.id, result: C.grade(row, { status: 'Final', state: 'post', completed: true, home: { score: g.hs }, away: { score: g.as } }), final_home_score: g.hs, final_away_score: g.as, graded_at: iso(Math.min(W.now - 5 * MIN, g.start + 4 * HOUR)), correction_reason: null, audit_trail: [] });
+      }
+    }
+    return (W.decisions = { rows: out, settled, current });
+  }
+  Object.assign(TABLES, {
+    ai_predictions: (W, o) => [...saved(W, o), ...studies(W, o)],
+    betting_system_decisions: (W, o) => decisions(W, o).rows,
+    betting_system_settlements: (W, o) => decisions(W, o).settled,
+    betting_signal_current: (W, o) => decisions(W, o).current,
+    betting_capture_runs: (W) => [{ id: 1, status: 'ok', started_at: iso(W.now - 4 * MIN), finished_at: iso(W.now - 4 * MIN + 9e3), details: {} }],
+  });
+  /* The daily Market Check file, from the same saved picks. Nothing is promoted. */
+  function marketCheck(W, o) {
+    const rows = saved(W, o), leagues = SPORTS.map((sport) => ({ sport, name: { cfb: 'CFB Top 25', cbb: 'CBB' }[sport] || sport.toUpperCase(), units: ['moneyline', 'spread', 'total'].map((m) => { const done = rows.filter((r) => r.sport === sport && r.market === m && r.result !== 'pending'), n = (x) => done.filter((r) => r.result === x).length; return { sport, market: m, status: 'forecast', tier: 'none', need: 50, have: Math.min(50, done.length), decidedBy: 'history', history: { picks: done.length, w: n('win'), l: n('loss'), p: n('push'), close: { n: 0 } }, forward: { picks: 0, w: 0, l: 0, p: 0, close: { n: 0 } } }; }) }));
+    return { schema: 1, rules: 'market-check-v1', generatedAt: iso(W.now - 5 * HOUR), forwardStart: iso(W.now - 4 * DAY), lockedAt: iso(W.now - 5 * DAY), summary: { edge: 0, watch: 0, forecast: 15, pass: 0, forwardPicks: 0 }, gate: { watch: 50, edge: 150, pass: 100, recent: 100, tierMin: 100, sigmaMin: 30 }, closeWindowMin: 180, leagues, upcoming: [], label: 'Sample', changes: [], coverage: {}, gaps: [] };
+  }
+  /* Season totals and leaders for the two team pages. */
+  function seasonStats(W, sport, t) {
+    const E = W.evidence ||= evidence(W), stat = (name, displayName, abbreviation, value, rk) => ({ name, displayName, abbreviation, value: Number(value), displayValue: String(value), perGameDisplayValue: String(value), rank: rk, rankDisplayValue: ordinal(rk) }), d = dice(`${sport} ${t.abbr} season`);
+    if (sport === 'nfl') { const S = E.leagues.nfl.teams.find((x) => x.id === Number(t.id)).stats, of = (label) => S.find((x) => x.label === label), n = (name, title, label) => stat(name, title, name, of(label).value, parseInt(of(label).rank, 10)); return { splits: { categories: [{ name: 'scoring', stats: [n('totalPointsPerGame', 'Points per game', 'Points - Offensive'), n('yardsPerGame', 'Yards per game', 'Total Yards - Offensive'), n('netPassingYardsPerGame', 'Passing yards per game', 'Passing Yards - Offensive'), n('rushingYardsPerGame', 'Rushing yards per game', 'Rushing Yards - Offensive'), stat('totalTakeaways', 'Takeaways', 'TK', d.int(15, 26), d.int(4, 20)), stat('sacks', 'Sacks', 'SACK', d.int(28, 46), d.int(4, 20)), stat('thirdDownConvPct', 'Third down %', '3D', d.int(37, 45), d.int(4, 20)), stat('totalGiveaways', 'Giveaways', 'GV', d.int(11, 21), d.int(4, 20))] }] } }; }
+    const r = record(W, sport, t), g = Math.max(1, r.gp), avg = (.244 + t.rating * .008).toFixed(3).slice(1), ops = (.722 + t.rating * .03).toFixed(3).slice(1);
+    return { splits: { categories: [{ name: 'batting', stats: [stat('avg', 'Batting average', 'AVG', avg, 9), stat('runs', 'Runs', 'R', r.pf, 7), stat('homeRuns', 'Home runs', 'HR', Math.round(g * 1.2), 11), stat('RBIs', 'Runs batted in', 'RBI', Math.round(r.pf * .95), 8), stat('onBasePct', 'On-base percentage', 'OBP', '.329', 7), stat('OPS', 'On-base plus slugging', 'OPS', ops, 9), stat('stolenBases', 'Stolen bases', 'SB', Math.round(g * .7), 14)] }, { name: 'pitching', stats: [stat('ERA', 'Earned run average', 'ERA', ((r.pa / g) * .92).toFixed(2), 10), stat('WHIP', 'Walks plus hits per inning', 'WHIP', '1.24', 12), stat('saves', 'Saves', 'SV', Math.round(r.w * .46), 9), stat('strikeouts', 'Strikeouts', 'K', Math.round(g * 8.7), 13)] }] } };
+  }
+  function seasonLeaders(W, sport, t) {
+    const R = roster(sport, t), gp = Math.max(1, record(W, sport, t).gp), path = sport === 'nfl' ? 'football/leagues/nfl' : 'baseball/leagues/mlb', d = dice(`${sport} ${t.abbr} leaders`), lead = (name, displayName, abbreviation, list) => ({ name, displayName, abbreviation, leaders: list.map(([slot, v]) => ({ value: Number(v), displayValue: String(v), athlete: { $ref: `https://sports.core.api.espn.com/v2/sports/${path}/seasons/${W.leagues[sport].year}/athletes/${R[slot].id}?lang=en`, id: R[slot].id, displayName: R[slot].name } })) }), per = (x) => Math.round(x * gp * (.94 + d.next() * .12));
+    if (sport === 'nfl') return { categories: [lead('passingYards', 'Passing yards', 'YDS', [['qb', per(244)]]), lead('passingTouchdowns', 'Passing touchdowns', 'TD', [['qb', per(1.7)]]), lead('rushingYards', 'Rushing yards', 'YDS', [['rb', per(81)], ['rb2', per(26)]]), lead('receivingYards', 'Receiving yards', 'YDS', [['wr', per(74)], ['te', per(52)]]), lead('receptions', 'Receptions', 'REC', [['wr', per(5.6)]]), lead('totalTackles', 'Tackles', 'TOT', [['mlb', per(8.1)]]), lead('sacks', 'Sacks', 'SACK', [['rde', per(.7)]]), lead('interceptions', 'Interceptions', 'INT', [['fs', per(.3)]])] };
+    return { categories: [lead('avg', 'Batting average', 'AVG', [['cf', '.301'], ['sh', '.284'], ['b1', '.271']]), lead('homeRuns', 'Home runs', 'HR', [['b1', per(.21)], ['dh', per(.18)], ['rf', per(.15)]]), lead('RBIs', 'Runs batted in', 'RBI', [['b1', per(.63)], ['dh', per(.55)]]), lead('OPS', 'On-base plus slugging', 'OPS', [['cf', '.888'], ['b1', '.861'], ['dh', '.829']]), lead('stolenBases', 'Stolen bases', 'SB', [['cf', per(.19)]]), lead('wins', 'Wins', 'W', [['sp1', per(.094)]]), lead('ERA', 'Earned run average', 'ERA', [['sp1', '2.98'], ['sp2', '3.41']]), lead('strikeouts', 'Strikeouts', 'K', [['sp1', per(1.22)]]), lead('saves', 'Saves', 'SV', [['cp', per(.21)]]), lead('gamesStarted', 'Games started', 'GS', [['sp1', per(.198)], ['sp2', per(.19)], ['sp3', per(.18)], ['sp4', per(.17)], ['sp5', per(.16)]])] };
+  }
+
   /* -------------------------------------------------------- player props
-   * Two saved picks per NFL game, graded against the box scores above. */
-  const PROP_MARKETS = [['qb', 'passing_yards', 'passing yards', 24.5], ['rb', 'rushing_yards', 'rushing yards', 9.5], ['wr', 'receiving_yards', 'receiving yards', 11.5], ['te', 'receiving_yards', 'receiving yards', 8.5]];
-  const statOf = (b, slot, market) => (market === 'passing_yards' ? b.pass[2] : (market === 'rushing_yards' ? b.rush : b.rec).find((r) => r[0] === slot)?.[2] ?? 0);
+   * Two saved picks per game. A player's history and result both come from the
+   * box scores above, so the hit counts, projections and grades add up. */
+  const PROP_MARKETS = {
+    football: [['qb', 'passingYards', 'Passing yards', 14], ['rb', 'rushingYards', 'Rushing yards', 5], ['wr', 'receivingYards', 'Receiving yards', 6], ['te', 'receivingYards', 'Receiving yards', 5]],
+    basketball: [['g1', 'points', 'Points', .6], ['c1', 'totalRebounds', 'Rebounds', .4], ['g2', 'assists', 'Assists', .4], ['f1', 'points', 'Points', .6]],
+    baseball: Array(4).fill(['sp', 'pitcherStrikeouts', 'Pitcher strikeouts', .3]),
+  };
+  const PROP_COLUMN = { points: 1, totalRebounds: 5, assists: 6, pitcherStrikeouts: 5 }, starter = (g) => 1 + (hash(g.id) % 5);
+  function statOf(g, t, slot, market) {
+    if (kind(g.sport) !== 'football') return Number(boxscore(g).players.find((x) => x.team.id === t.id).statistics.at(-1).athletes.find((x) => x.athlete.id === roster(g.sport, t)[slot].id)?.stats[PROP_COLUMN[market]] ?? 0);
+    const b = footballBox(g)[g.home.id === t.id ? 'home' : 'away'];
+    return market === 'passingYards' ? b.pass[2] : (market === 'rushingYards' ? b.rush : b.rec).find((r) => r[0] === slot)?.[2] ?? 0;
+  }
+  const propsOpen = (W, g) => g.state !== 'pre' || g.start - W.now <= 24 * HOUR; // the app picks props within a day of the start
   function props(W) {
     if (W.props) return W.props;
-    const list = W.leagues.nfl.games.filter((g) => g.feature || (g.state === 'post' && g.week > W.cal.week - 5)), out = [];
+    const ranked = (g) => g.sport !== 'cfb' || rank('cfb', g.home) < 99 || rank('cfb', g.away) < 99, recent = (sport, n) => finals(W, sport).filter((g) => !g.feature && ranked(g)).slice(-n), out = [];
+    const list = [...W.leagues.nfl.games.filter((g) => !g.feature && g.state === 'post' && g.week > W.cal.week - 5), ...recent('nba', 14), ...recent('cfb', 12), ...recent('mlb', 14), ...W.features.filter((g) => g.sport !== 'cbb' && propsOpen(W, g))];
     for (const g of list) {
-      const d = dice(`${g.id} props`), first = d.int(0, 3);
-      [0, 1].forEach((n) => {
-        const home = n === 0, t = home ? g.home : g.away, [slot, market, label, step] = PROP_MARKETS[(first + n * (1 + d.int(0, 1))) % 4], who = roster('nfl', t)[slot], mean = { qb: 236, rb: 71, wr: 72, te: 47 }[slot] + t.rating * 2 + d.bell() * step * .6, line = Math.round(mean + d.bell() * step * .5) + .5, size = Math.min(20, 5 + W.cal.week), side = mean > line ? 'over' : 'under', rate = clamp(.5 + Math.abs(mean - line) / (step * 6) + d.next() * .08, .45, .68), hits = Math.round(size * rate), price = [-118, -112, -108, 102, 106][d.int(0, 4)], book = cents(price) / 1.045, p = (hits + 80 * book) / (size + 80), at = Math.min(W.now - 2 * HOUR, g.start - 22 * HOUR);
-        const log = Array.from({ length: size }, () => Math.max(0, Math.round(mean + d.bell() * step * 2.1))), avg = (a) => r1(sum(a) / a.length), actual = g.state === 'post' ? statOf(footballBox(g)[home ? 'home' : 'away'], slot, market) : null, won = actual == null ? null : side === 'over' ? actual > line : actual < line, ended = iso(Math.min(W.now - 4 * MIN, g.start + 4 * HOUR));
-        out.push({ id: `sample-prop-${g.id}-${n + 1}`, sport: 'nfl', event_id: g.id, model_version: 'props-v2', rank: n + 1, starts_at: iso(g.start), captured_at: iso(at), quote_at: iso(at - 5 * MIN), athlete_id: who.id, athlete_name: who.name, team_id: t.id, team_abbr: t.abbr, market, market_label: label, side, line, price, provider: 'DraftKings', projection: avg(log), model_probability: +p.toFixed(4), push_probability: 0, expected_return: +(p * (price > 0 ? price / 100 : 100 / -price) - (1 - p)).toFixed(4), result: won == null ? 'pending' : won ? 'win' : 'loss', actual, settled_at: won == null ? null : ended, settlement_note: won == null ? null : 'Final box score',
-          features: { sample_size: size, hits, losses: size - hits, pushes: 0, mean: avg(log), last5: avg(log.slice(-5)), last10: avg(log.slice(-10)), market_probability: +book.toFixed(4), hit_rate: +(hits / size).toFixed(4), market_weight: 80, games: [] }, prop_games: { matchup: `${g.away.abbr} @ ${g.home.abbr}`, game: plainGame(g) } });
+      const d = dice(`${g.id} props`), menu = PROP_MARKETS[kind(g.sport)], first = d.int(0, 3);
+      [g.home, g.away].forEach((t, n) => {
+        const [pos, market, label, step] = menu[(first + n * (1 + d.int(0, 1))) % 4], slot = pos === 'sp' ? `sp${starter(g)}` : pos, who = roster(g.sport, t)[slot], plays = (x) => pos !== 'sp' || starter(x) === starter(g), now = finals(W, g.sport, t.id, g.start).filter(plays), games = [...(now.length < 20 ? lastSeason(W, g.sport).of.get(t.id).filter((x) => x.state === 'post' && plays(x)) : []), ...now].slice(-20), log = games.map((x) => ({ date: iso(x.start), value: statOf(x, t, slot, market) })), values = log.map((x) => x.value);
+        if (values.length < 8) return;
+        const avg = (a) => r1(sum(a) / a.length), mean = avg(values), line = Math.max(0, Math.floor(mean + d.bell() * step)) + .5, overs = values.filter((v) => v > line).length, side = overs * 2 >= values.length ? 'over' : 'under', hits = side === 'over' ? overs : values.length - overs, price = [-118, -112, -108, 102, 106][d.int(0, 4)], book = cents(price) / 1.045, p = (hits + 80 * book) / (values.length + 80), at = Math.min(W.now - 2 * HOUR, g.start - 22 * HOUR);
+        const actual = g.state === 'post' ? statOf(g, t, slot, market) : null, won = actual == null ? null : side === 'over' ? actual > line : actual < line;
+        out.push({ id: `sample-prop-${g.id}-${n + 1}`, sport: g.sport, event_id: g.id, model_version: 'props-v2', rank: n + 1, starts_at: iso(g.start), captured_at: iso(at), quote_at: iso(at - 5 * MIN), athlete_id: who.id, athlete_name: who.name, team_id: t.id, team_abbr: t.abbr, market, market_label: label, side, line, price, provider: 'DraftKings', projection: mean, model_probability: +p.toFixed(4), push_probability: 0, expected_return: +(p * (price > 0 ? price / 100 : 100 / -price) - (1 - p)).toFixed(4), result: won == null ? 'pending' : won ? 'win' : 'loss', actual, settled_at: won == null ? null : iso(Math.min(W.now - 4 * MIN, g.start + 4 * HOUR)), settlement_note: won == null ? null : 'Final box score',
+          features: { sample_size: values.length, hits, losses: values.length - hits, pushes: 0, mean, last5: avg(values.slice(-5)), last10: avg(values.slice(-10)), market_probability: +book.toFixed(4), hit_rate: +(hits / values.length).toFixed(4), market_weight: 80, candidates_evaluated: d.int(18, 30), quotes_observed: d.int(34, 52), history: log }, prop_games: { matchup: `${g.away.abbr} @ ${g.home.abbr}`, game: plainGame(g) } });
       });
     }
     return (W.props = out);
   }
   const plainGame = (g) => { const t = (x) => ({ id: x.id, name: x.name, abbr: x.abbr, short: nick(x, g.sport), color: x.color, logo: crest(g.sport, x) }); return { id: g.id, date: iso(g.start), season: g.year, seasonType: g.type, state: g.state, status: g.state, neutral: !!g.neutral, home: t(g.home), away: t(g.away) }; };
-  const propGames = (W) => [...new Set(props(W).map((p) => p.event_id))].map((id) => { const g = W.game.get(`nfl:${id}`), at = iso(Math.min(W.now - 14 * MIN, g.start - 20 * HOUR)); return { sport: 'nfl', event_id: id, starts_at: iso(g.start), matchup: `${g.away.abbr} @ ${g.home.abbr}`, coverage_status: 'captured', coverage_note: 'Two picks saved', quote_count: 38, modeled_count: 24, pick_count: 2, checked_at: at, game: plainGame(g) }; });
+  const propGames = (W) => [...new Set([...props(W).map((p) => `${p.sport}:${p.event_id}`), ...W.features.filter((g) => g.sport !== 'cbb').map((g) => `${g.sport}:${g.id}`)])].map((key) => {
+    const g = W.game.get(key), picks = props(W).filter((p) => p.event_id === g.id && p.sport === g.sport), f = picks[0]?.features;
+    return { sport: g.sport, event_id: g.id, starts_at: iso(g.start), matchup: `${g.away.abbr} @ ${g.home.abbr}`, coverage_status: picks.length ? 'saved' : 'queued', coverage_note: picks.length ? `${picks.length} ranked props saved from ${f.candidates_evaluated} modeled selections` : 'Props are picked within 24 hours of the start', quote_count: f?.quotes_observed || 0, modeled_count: f?.candidates_evaluated || 0, pick_count: picks.length, checked_at: iso(Math.min(W.now - 14 * MIN, g.start - 20 * HOUR)), game: plainGame(g) };
+  });
   TABLES.prop_picks = props;
   TABLES.prop_games = propGames;
 
@@ -853,8 +951,8 @@
    * An invented 12-team league in the current NFL week. Players in the three
    * sample games score from the same box scores the reports show (half-PPR). */
   const LINEUPS = {
-    me: { name: 'Sample Squad', start: [['QB', 'BUF', 'qb'], ['RB', 'PHI', 'rb'], ['RB', 'DET', 'rb'], ['WR', 'PHI', 'wr'], ['WR', 'KC', 'wr'], ['TE', 'SF', 'te'], ['RB/WR/TE', 'DAL', 'wr2'], ['D/ST', 'PHI', 'dst'], ['K', 'BUF', 'pk']], bench: [['SF', 'qb'], ['PHI', 'rb2'], ['DAL', 'rb2'], ['BUF', 'wr2'], ['DET', 'wr2'], ['DET', 'te']], reserve: [['KC', 'wr2']] },
-    them: { name: 'Team Maple', start: [['QB', 'DET', 'qb'], ['RB', 'DAL', 'rb'], ['RB', 'SF', 'rb'], ['WR', 'DET', 'wr'], ['WR', 'DAL', 'wr'], ['TE', 'KC', 'te'], ['RB/WR/TE', 'BUF', 'rb'], ['D/ST', 'BUF', 'dst'], ['K', 'DAL', 'pk']], bench: [['PHI', 'qb'], ['KC', 'rb'], ['SF', 'wr'], ['PHI', 'wr2'], ['DAL', 'te'], ['KC', 'rb2']], reserve: [] },
+    me: { name: 'Sample Squad', start: [['QB', 'BUF', 'qb'], ['RB', 'PHI', 'rb'], ['RB', 'DET', 'rb'], ['WR', 'PHI', 'wr'], ['WR', 'KC', 'wr'], ['TE', 'SF', 'te'], ['RB/WR/TE', 'SF', 'wr'], ['D/ST', 'PHI', 'dst'], ['K', 'BUF', 'pk']], bench: [['SF', 'qb'], ['PHI', 'rb2'], ['DAL', 'wr2'], ['BUF', 'wr2'], ['DET', 'wr2'], ['DET', 'te']], reserve: [['KC', 'wr2']] },
+    them: { name: 'Team Maple', start: [['QB', 'DET', 'qb'], ['RB', 'DAL', 'rb'], ['RB', 'KC', 'rb'], ['WR', 'DET', 'wr'], ['WR', 'DAL', 'wr'], ['TE', 'KC', 'te'], ['RB/WR/TE', 'BUF', 'rb'], ['D/ST', 'BUF', 'dst'], ['K', 'DAL', 'pk']], bench: [['PHI', 'qb'], ['SF', 'rb'], ['DAL', 'rb2'], ['PHI', 'wr2'], ['DAL', 'te'], ['KC', 'rb2']], reserve: [] },
   };
   const OTHER_TEAMS = ['Team Oak', 'Team Birch', 'Team Cedar', 'Team Elm', 'Team Aspen', 'Team Willow', 'Team Pine', 'Team Spruce', 'Team Hazel', 'Team Juniper'];
   const BASE = { qb: 18.4, qb2: 9, rb: 14.2, rb2: 8.1, wr: 13.6, wr2: 10.2, wr3: 7.3, te: 9.4, te2: 4.6, pk: 8.3, dst: 7.4 };
@@ -939,6 +1037,8 @@
       if (tail === 'schedule') return schedule(W, sport, t, q);
       if (tail === 'depthcharts') return depth(W, sport, t, W.now - 6 * HOUR, core);
       if (tail === 'roster') return rosterPayload(sport, t);
+      if (tail === 'statistics') return seasonStats(W, sport, t);
+      if (tail === 'leaders') return seasonLeaders(W, sport, t);
       if (tail === key) return teamDetail(W, sport, t);
     }
     return undefined;
@@ -946,11 +1046,13 @@
   function file(W, name) {
     if (name === 'draftkings-evidence.json') return (W.evidence ||= evidence(W));
     if (name === 'nfl-football-live.json') return footballHistory(W, W.now);
+    if (name === 'market-check.json') return marketCheck(W, W.opts || {});
     if (name === 'nfl-qb-overrides.json') return { schema: 1, overrides: [] };
     if (name === 'cbb-history.json') { const L = [...lastSeason(W, 'cbb').games, ...W.leagues.cbb.games].filter((g) => g.state === 'post'); return { schema: 1, season: W.leagues.cbb.year, generatedAt: iso(W.now - 4 * HOUR), source: 'Sample season', games: L.map((g) => [g.id, iso(g.start), g.year, g.home.id, g.away.id, g.hs, g.as, !!g.neutral]) }; }
     return undefined;
   }
   function respond(address, W, opts = {}) {
+    W.opts = opts;
     const u = new URL(address, 'https://app.invalid/'), path = decodeURIComponent(u.pathname), host = u.hostname;
     if (host.endsWith('.supabase.co')) {
       if (path.endsWith('/functions/v1/espn-teams')) return respond('https://site.api.espn.com' + u.searchParams.get('path'), W, opts);
@@ -958,7 +1060,7 @@
       return name && rest(TABLES[name] ? TABLES[name](W, opts) : [], u.search);
     }
     if (host.endsWith('.espn.com')) return espn(W, path, u.searchParams, opts);
-    if (host.endsWith('.onrender.com')) { W.opts = opts; const bets = path.match(/^\/api\/betting\/(\w+)\/report$/); return bets ? betting(W, bets[1]) : path.startsWith('/api/articles/') ? articles(W) : fantasy(W, path, u.searchParams); }
+    if (host.endsWith('.onrender.com')) { const bets = path.match(/^\/api\/betting\/(\w+)\/report$/); return bets ? betting(W, bets[1]) : path.startsWith('/api/articles/') ? articles(W) : fantasy(W, path, u.searchParams); }
     if (host === 'raw.githubusercontent.com' || host === 'app.invalid') return file(W, path.split('/').pop());
     return undefined;
   }
@@ -1024,7 +1126,7 @@
       await ready; // the app's own model scripts are part of the pack's forecasts
       if (init.signal?.aborted) throw new win.DOMException('Aborted', 'AbortError');
       world ||= build(Date.now());
-      const data = respond(local ? address.pathname.split('/').slice(-2).join('/') : address.href, world, { engine: win.SportsHubNFLLive });
+      const data = respond(local ? address.pathname.split('/').slice(-2).join('/') : address.href, world, { engine: win.SportsHubNFLLive, signals: win.SportsHubSignalsCore, studies: win.SportsHubFootballResearch });
       if (data === undefined && local) return realFetch(input, init);
       if (data === undefined) unknown.push(address.href);
       return new win.Response(JSON.stringify(data ?? {}), { status: 200, headers: { 'content-type': 'application/json' } });
