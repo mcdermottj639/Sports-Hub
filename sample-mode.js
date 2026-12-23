@@ -517,12 +517,12 @@
   }
   const rating = ([c, a, y, td, int]) => { const f = (v) => clamp(v, 0, 2.375); return (((f((c / a - .3) * 5) + f((y / a - 3) * .25) + f((td / a) * 20) + f(2.375 - (int / a) * 25)) / 6) * 100).toFixed(1); };
   function makeBoxscore(g) {
-    const sport = g.sport, players = [], teams = [], sides = [['away', g.away, g.home], ['home', g.home, g.away]];
+    const sport = g.sport, players = [], teams = [], sides = [['away', g.away], ['home', g.home]];
     const team = (t) => ({ id: t.id, abbreviation: t.abbr, displayName: t.name, shortDisplayName: nick(t, sport), color: t.color, logo: crest(sport, t) });
     if (kind(sport) === 'football') {
       const box = footballBox(g);
-      for (const [key, t, foe] of sides) {
-        const b = box[key], o = box[key === 'home' ? 'away' : 'home'], R = roster(sport, t), D = roster(sport, foe), [c, a, y, td, int, sk, skYds] = b.pass, car = sum(b.rush, (r) => r[1]), ry = sum(b.rush, (r) => r[2]), net = y - skYds;
+      for (const [key, t] of sides) {
+        const b = box[key], o = box[key === 'home' ? 'away' : 'home'], R = roster(sport, t), [c, a, y, td, int, sk, skYds] = b.pass, car = sum(b.rush, (r) => r[1]), ry = sum(b.rush, (r) => r[2]), net = y - skYds;
         const plays = a + sk + car, row = (p, stats) => ({ athlete: athlete(p), stats: stats.map(String) }), avg = (x, n) => (n ? (x / n).toFixed(1) : '0.0');
         const tds = td + sum(b.rush, (r) => r[3]), tack = dice(`${g.id} ${key} tackles`), oCar = sum(o.rush, (r) => r[1]), stops = oCar + o.pass[0];
         const def = ['mlb', 'ss', 'wlb', 'rcb', 'rde'].map((s, i) => { const n = Math.max(1, Math.round(stops * [.17, .13, .12, .09, .06][i])), solo = Math.round(n * .6); return [R[s], [n, solo, i === 4 ? Math.min(o.pass[5], 2) : i === 2 && o.pass[5] > 2 ? 1 : 0, i === 4 ? 2 : i % 2, i === 3 ? tack.int(1, 3) : i % 2, i === 4 ? tack.int(1, 3) : 0, 0]]; });
@@ -534,7 +534,6 @@
           ...(o.pass[4] ? [{ name: 'interceptions', text: `${t.name} Interceptions`, labels: ['INT', 'YDS', 'TD'], athletes: [row(R.fs, [1, 14, 0]), ...(o.pass[4] > 1 ? [row(R.rcb, [o.pass[4] - 1, 8, 0])] : [])], totals: [o.pass[4], o.pass[4] > 1 ? 22 : 14, 0].map(String) }] : []),
           { name: 'kicking', text: `${t.name} Kicking`, labels: ['FG', 'PCT', 'LONG', 'XP', 'PTS'], athletes: [row(R.pk, [`${b.fg[0]}/${b.fg[1]}`, b.fg[1] ? ((100 * b.fg[0]) / b.fg[1]).toFixed(1) : '0.0', b.fg[0] ? b.fg[2] : 0, `${tds}/${tds}`, b.fg[0] * 3 + tds])], totals: [] },
         ];
-        void D;
         players.push({ team: team(t), statistics: groups });
         const s = (name, label, displayValue) => ({ name, label, displayValue: String(displayValue) });
         teams.push({ homeAway: key, team: team(t), statistics: [s('totalYards', 'Total Yards', net + ry), s('netPassingYards', 'Passing', net), s('rushingYards', 'Rushing', ry), s('firstDowns', '1st Downs', b.firsts), s('thirdDownEff', '3rd down efficiency', b.third.join('-')), s('redZoneAttempts', 'Red Zone (Made-Att)', b.red.join('-')), s('turnovers', 'Turnovers', int + b.lost), s('possessionTime', 'Possession', b.poss), s('totalOffensivePlays', 'Total Plays', plays), s('yardsPerPlay', 'Yards per Play', avg(net + ry, plays)), s('sacksYardsLost', 'Sacks-Yards Lost', `${sk}-${skYds}`), s('totalPenaltiesYards', 'Penalties', b.pens.join('-'))] });
@@ -551,12 +550,11 @@
         teams.push({ homeAway: key, team: team(t), statistics: [s('fieldGoalsMade-fieldGoalsAttempted', 'FG', `${fg}-${fga}`), s('fieldGoalPct', 'Field Goal %', Math.round((100 * fg) / fga)), s('threePointFieldGoalsMade-threePointFieldGoalsAttempted', '3PT', `${three}-${ta}`), s('threePointFieldGoalPct', 'Three Point %', Math.round((100 * three) / Math.max(1, ta))), s('totalRebounds', 'Rebounds', reb), s('assists', 'Assists', sum(cols.ast)), s('steals', 'Steals', sum(cols.stl)), s('turnovers', 'Turnovers', sum(cols.tov))] });
       }
     } else {
-      for (const [key, t, foe] of sides) {
+      for (const [key, t] of sides) {
         const home = key === 'home', runs = home ? g.hs : g.as, against = home ? g.as : g.hs, R = roster(sport, t), d = dice(`${g.id} ${key} bats`), hits = runs + d.int(3, 6), order = ['cf', 'sh', 'dh', 'b1', 'rf', 'b3', 'lf', 'ca', 'b2'], h = share(hits, [3, 3, 3, 3, 2.6, 2.4, 2.2, 2, 1.8], d), rs = share(runs, [3, 3, 2.6, 2.4, 2, 1.6, 1.6, 1.2, 1.4], d), rbi = share(runs, [1.6, 2, 3, 3.4, 2.8, 2, 1.8, 1.2, 1], d), oppHits = against + d.int(3, 6);
         const z = (v) => Math.max(0, v), bats = order.map((s, i) => { const ab = Math.max(4, z(h[i])), hr = i === 3 && runs > 2 ? 1 : 0; return { athlete: athlete(R[s]), starter: true, stats: [`${z(h[i])}-${ab}`, ab, z(rs[i]), z(h[i]), z(rbi[i]), hr, i % 3 === 0 ? 1 : 0, (i * 5) % 3, 14 + ((i * 7) % 9), `.${240 + ((i * 37) % 62)}`, `.${310 + ((i * 23) % 60)}`, `.${390 + ((i * 41) % 120)}`].map(String) }; });
         const ab = sum(bats, (b) => +b.stats[1]), ip = home ? 9 : against > runs ? 8 : 9, sp = roster(sport, t)[`sp${1 + (hash(g.id) % 5)}`], ks = d.int(6, 11);
         const arms = [[sp, '6.0', Math.round(oppHits * .7), Math.round(against * .7), 1, ks - 3, 91], [R.rp1, `${ip - 7}.0`, oppHits - Math.round(oppHits * .7), against - Math.round(against * .7), 1, 2, 18], [R.cp, '1.0', 0, 0, 0, 1, 13]].map(([p, inn, hh, rr, bb, k, pc], i) => ({ athlete: athlete(p), starter: i === 0, stats: [inn, hh, rr, rr, bb, k, i ? 0 : 1, `${pc}-${Math.round(pc * .65)}`, ['3.42', '3.05', '2.61'][i], pc].map(String) }));
-        void foe;
         players.push({ team: team(t), statistics: [{ type: 'batting', labels: ['H-AB', 'AB', 'R', 'H', 'RBI', 'HR', 'BB', 'K', '#P', 'AVG', 'OBP', 'SLG'], athletes: bats, totals: [`${hits}-${ab}`, ab, runs, hits, runs, runs > 2 ? 1 : 0, 3, 8, 150, '', '', ''].map(String) }, { type: 'pitching', labels: ['IP', 'H', 'R', 'ER', 'BB', 'K', 'HR', 'PC-ST', 'ERA', 'PC'], athletes: arms, totals: [`${ip}.0`, oppHits, against, against, 2, ks, 1, '122-79', '', 122].map(String) }] });
         teams.push({ homeAway: key, team: team(t), statistics: [{ name: 'batting', displayName: 'Batting', stats: [{ name: 'runs', displayValue: String(runs) }, { name: 'hits', displayValue: String(hits) }] }] });
       }
@@ -682,7 +680,7 @@
     return { rankings: [list('AP Top 25', 'AP Poll')] };
   }
   function depth(W, sport, t, at, core) {
-    const R = roster(sport, t), group = (name, slots) => ({ id: name, name, positions: Object.fromEntries(slots.map(([key, ...people]) => { const [slot, abbr, title] = POSITIONS[kind(sport)].find((x) => x[0] === people[0]); void slot; return [key, { position: { abbreviation: key === 'pk' ? 'PK' : abbr.replace(/^(WR)$/, 'WR'), displayName: title, name: title }, athletes: people.map((x, i) => (core ? { slot: i + 1, rank: i + 1, athlete: { $ref: `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${W.cal.year}/athletes/${R[x].id}`, ...athlete(R[x]) } } : { ...athlete(R[x]) })) }]; })) });
+    const R = roster(sport, t), group = (name, slots) => ({ id: name, name, positions: Object.fromEntries(slots.map(([key, ...people]) => { const [, abbr, title] = POSITIONS[kind(sport)].find((x) => x[0] === people[0]); return [key, { position: { abbreviation: abbr, displayName: title, name: title }, athletes: people.map((x, i) => (core ? { slot: i + 1, rank: i + 1, athlete: { $ref: `https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/seasons/${W.cal.year}/athletes/${R[x].id}`, ...athlete(R[x]) } } : { ...athlete(R[x]) })) }]; })) });
     const charts = [group('Base 4-3 D', [['lde', 'lde'], ['ldt', 'ldt'], ['rdt', 'rdt'], ['rde', 'rde'], ['wlb', 'wlb'], ['mlb', 'mlb'], ['slb', 'slb'], ['lcb', 'lcb'], ['rcb', 'rcb'], ['ss', 'ss'], ['fs', 'fs']]), group('Special Teams', [['pk', 'pk'], ['p', 'p']]), group('3WR 1TE', [['qb', 'qb', 'qb2'], ['rb', 'rb', 'rb2'], ['wr1', 'wr'], ['wr2', 'wr2'], ['wr3', 'wr3'], ['te', 'te', 'te2'], ['lt', 'lt'], ['lg', 'lg'], ['c', 'c'], ['rg', 'rg'], ['rt', 'rt']])];
     return core ? { count: 3, items: charts } : { timestamp: iso(at), status: 'success', season: { year: W.cal.year, type: 2 }, team: { id: t.id, abbreviation: t.abbr, displayName: t.name }, depthchart: charts };
   }
