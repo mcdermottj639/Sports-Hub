@@ -299,14 +299,14 @@
       return { info:s.info, pregame:!!s.pregame };
     } catch (_) { return { info:null, pregame:false }; }
   }
-  function readHTML(read, book, status) {
+  function readHTML(read, book, status, g) {
     if (status === 'final') return '';
     const mcWord = { edge:'Edge', watch:'Watch' };
     const chip = c => c.projection ? `<span class="desk-chip proj" title="A projection, not a pick"><small>${escape(c.label)}</small><b>${escape(c.value)}</b><em>${escape(c.note)}</em></span>`
       : `<span class="desk-chip${c.hot?' hot':''}${c.off?' off':''}"${c.off?' title="Market Check: this market has a losing record, so its picks get no label"':mcWord[c.status]?' title="Market Check: lab measurement, not a bet"':''}><small>${escape(c.label)}${mcWord[c.status]?` · ${mcWord[c.status]}`:''}</small><b>${escape(c.value)}</b></span>`;
     const lineRow = read.line ? `<span class="desk-line"><span>${escape(read.line)}</span>${book.pregame?'<small>pregame line</small>':''}</span>` : '';
     const chips = read.chips.length ? `<span class="desk-chips">${read.chips.map(chip).join('')}</span>`
-      : '<span class="desk-read-none">No saved forecast for this game yet</span>';
+      : `<span class="desk-read-none">${root.SportsHubKnownTeams?.waiting(g) ? 'Waiting for both teams' : 'No saved forecast for this game yet'}</span>`;
     const foot = [read.chips.length && read.savedAt ? `Model saved ${read.savedAt}` : '', read.proj].filter(Boolean);
     const shortMove = text => String(text || '').replace('Model win chance ', 'Win chance ').replace('percentage points', 'pts').replace(/^Model /, '').replace(/^covers/, 'Covers').replace(/^misses/, 'Misses').replace(/^over/, 'Over').replace(/^under/, 'Under');
     const moves = (read.moves || []).length ? `<span class="desk-moves" aria-label="Saved and current lines"><span class="desk-move-heading"><b>Line changes</b><small>Saved → Now</small></span>${read.moves.map(m=>`<span class="desk-move-row ${m.ok===false?'off':m.ok?'ok':''}"><b class="desk-move-market">${m.market==='moneyline'?'ML':m.market==='spread'?'Spread':'Total'}</b><span class="desk-move-values"><span>${escape(m.saved)}</span><span aria-hidden="true">→</span><span><strong>${escape(m.current)}</strong></span></span><small class="desk-move-meaning" title="${escape(m.assessment)}">${escape(shortMove(m.assessment))}</small></span>`).join('')}</span>` : '';
@@ -425,7 +425,7 @@
       const status = gameState(g), started = status !== 'scheduled';
       const tag = status === 'live' ? (g.statusText || 'In progress') : status === 'final' ? 'Final' : dateText(g.date);
       const ml = side => !started && read.moneyline[side] ? `<small class="desk-ml">ML ${escape(read.moneyline[side])}</small>` : '';
-      row.innerHTML = `<button type="button" class="desk-game-main" data-desk-game="${escape(sport+':'+g.id)}" aria-label="Open ${escape(g.away.name)} at ${escape(g.home.name)} game report${saved?' · Saved score':''}"><span class="desk-game-meta"><span class="desk-sport">${escape(LEAGUES[sport].label)}</span><span class="${status==='live'?(saved?'desk-saved-progress':'desk-live'):''}">${escape(tag)}${saved?' · Saved':''}</span>${edgeBadge(read)}</span><span class="desk-matchup"><span class="desk-match-team">${teamMark(g.away)}<span><b>${escape(g.away.abbr || g.away.name)}</b>${ml('away')||`<small>${escape(g.away.name)}</small>`}</span>${started?`<strong>${escape(g.away.score??'–')}</strong>`:''}</span><span class="desk-versus">${started?'–':'at'}</span><span class="desk-match-team">${teamMark(g.home)}<span><b>${escape(g.home.abbr || g.home.name)}</b>${ml('home')||`<small>${escape(g.home.name)}</small>`}</span>${started?`<strong>${escape(g.home.score??'–')}</strong>`:''}</span></span>${saved?'':liveField(sport,g,markets)}${readHTML(read,book,status)}</button>`;
+      row.innerHTML = `<button type="button" class="desk-game-main" data-desk-game="${escape(sport+':'+g.id)}" aria-label="Open ${escape(g.away.name)} at ${escape(g.home.name)} game report${saved?' · Saved score':''}"><span class="desk-game-meta"><span class="desk-sport">${escape(LEAGUES[sport].label)}</span><span class="${status==='live'?(saved?'desk-saved-progress':'desk-live'):''}">${escape(tag)}${saved?' · Saved':''}</span>${edgeBadge(read)}</span><span class="desk-matchup"><span class="desk-match-team">${teamMark(g.away)}<span><b>${escape(g.away.abbr || g.away.name)}</b>${ml('away')||`<small>${escape(g.away.name)}</small>`}</span>${started?`<strong>${escape(g.away.score??'–')}</strong>`:''}</span><span class="desk-versus">${started?'–':'at'}</span><span class="desk-match-team">${teamMark(g.home)}<span><b>${escape(g.home.abbr || g.home.name)}</b>${ml('home')||`<small>${escape(g.home.name)}</small>`}</span>${started?`<strong>${escape(g.home.score??'–')}</strong>`:''}</span></span>${saved?'':liveField(sport,g,markets)}${readHTML(read,book,status,g)}</button>`;
       addWatchControl(row,sport,g);
       const footer = document.createElement('div');footer.className='desk-game-footer';
       footer.innerHTML=gameContext(sport,g,markets);

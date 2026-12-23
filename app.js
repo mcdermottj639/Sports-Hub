@@ -1,7 +1,7 @@
 // Sports-Hub — static browser UI. Live cards come straight from ESPN; durable
 // AI Picks history is read from the scheduled Supabase collector.
 
-const APP_VERSION = 'v401';
+const APP_VERSION = 'v402';
 // UI-only releases must not reset the model's evaluation cohort.
 const AI_MODEL_VERSION = 'v239'; // Other leagues and the archived NFL baseline.
 function modelVersionFor(sport) { return globalThis.SportsHubNFLLive.versionFor(sport); }
@@ -1134,6 +1134,12 @@ async function openGameDetail(sport, id, g, focusSignals = false) {
   activeGameDetail = null;
   try {
     const path = LEAGUES[sport].espnPath;
+    // v402: a stored copy of the game (Player props keeps one) can predate its teams. Read it again.
+    if (g && globalThis.SportsHubKnownTeams?.both(g) === false) {
+      const h = (await fetchLive(`${SITE}/${path}/summary?event=${id}`, 30000).catch(() => null))?.header;
+      const now = h?.competitions?.[0] ? normEvent({ ...h, id, date: h.competitions[0].date || g.date }) : null;
+      if (globalThis.SportsHubKnownTeams.both(now)) g = now;
+    }
     // Preseason: the model's data is regular-season based (and starters sit),
     // so no AI pick, no model-vs-book grades, no model total — real odds and
     // market data still show. Mirrors the AI Picks tab sitting preseason out.
@@ -2569,6 +2575,8 @@ async function restoreForecast(sport, g) {
     lockedOdds:saved.odds, lockedReport:saved.report || null, lockedProbabilities:saved.probabilities || {} } : null;
 }
 async function predictGame(sport, g, opts) {
+  // v402: no forecast, new or restored, until ESPN names both teams. With no `p`, nothing is saved either.
+  if (globalThis.SportsHubKnownTeams?.both(g) === false) return null;
   const lock = globalThis.SportsHubForecastLock;
   if (!lock.eligible(g)) return restoreForecast(sport, g);
   const p = await computePregamePrediction(sport, g, opts);
@@ -3464,6 +3472,8 @@ function gameReportHTML(sport, g, pred, info, report, data) {
   if (pred?.locked) parts.push(pred.savedFallback
     ? `<div class="ai-why">Saved pregame forecast${lineAtLabel(pred.lockedAt) ? ` · ${esc(lineAtLabel(pred.lockedAt))}` : ''}. Today's live inputs couldn't be loaded, so this is the official read the scheduled collector already saved.${sport === 'nfl' && g && globalThis.SportsHubNFLLiveClient?.diagnostic(g) ? ` <span class="muted">Source check: ${esc(globalThis.SportsHubNFLLiveClient.diagnostic(g))}</span>` : ''}</div>`
     : `<div class="ai-why gr-locked">Locked pregame forecast${lineAtLabel(pred.lockedAt) ? ` · saved ${esc(lineAtLabel(pred.lockedAt))}` : ''}</div>`);
+  // v402: with a side still open there is only the line to show.
+  if (!pred && globalThis.SportsHubKnownTeams?.waiting(g)) parts.push(`<div class="ai-why">Waiting for both teams${[info?.details, info?.ou != null ? `O/U ${info.ou}` : ''].filter(Boolean).map((x) => ` · ${esc(x)}`).join('')}</div>`);
 
   // ---- shared pieces -------------------------------------------------------
   const mv = lineMoves(sport, g, report);
@@ -5148,7 +5158,7 @@ const SLATE_LOG_MAX = 60;
 let slateLogQueue = Promise.resolve();
 function recordSlate(sport, games) {
   const todo = (games || []).filter((g) => g.id && g.seasonType !== 1
-    && AI_MATH.pregame(g) && !slateLogged.has(g.id));
+    && AI_MATH.pregame(g) && !slateLogged.has(g.id) && globalThis.SportsHubKnownTeams?.both(g) !== false);
   if (!todo.length || !LEAGUES[sport] || LEAGUES[sport].type === 'golf') return slateLogQueue;
   const batch = todo.slice(0, SLATE_LOG_MAX);
   slateLogQueue = slateLogQueue.then(async () => {
@@ -5290,7 +5300,7 @@ function compactMarketsHTML({ g, sport, p, info, atsR, totR, tier }) {
 
 function marketRowsHTML(r) {
   const { g, sport, p } = r;
-  if (!p) return `<div class="ai-note">${globalThis.SportsHubForecastLock.eligible(g) ? sport === 'nfl' ? 'Forecast withheld: ' + esc(globalThis.SportsHubNFLLiveClient?.reason(g) || 'Required football evidence unavailable') : 'Model data unavailable for this game.' : 'No saved pregame forecast — model locked.'}</div>`;
+  if (!p) return `<div class="ai-note">${globalThis.SportsHubKnownTeams?.waiting(g) ? 'Waiting for both teams' : globalThis.SportsHubForecastLock.eligible(g) ? sport === 'nfl' ? 'Forecast withheld: ' + esc(globalThis.SportsHubNFLLiveClient?.reason(g) || 'Required football evidence unavailable') : 'Model data unavailable for this game.' : 'No saved pregame forecast — model locked.'}</div>`;
   const info = r.shownInfo !== undefined ? r.shownInfo : r.info;
   const ar = r.atsR, tr = r.totR;
   const blocked = p.blockedReasons?.length;
@@ -6279,7 +6289,7 @@ async function paintSportBoard(tok) {
   const withheld = rows.filter(r => sport === 'nfl' && !r.p && globalThis.SportsHubForecastLock.eligible(r.g));
   if (withheld.length) {
     const d = el('details', 'lad-fold');
-    d.innerHTML = `<summary>Forecast withheld · ${withheld.length} games</summary>${withheld.map(r=>`<p><b>${esc(r.g.away.abbr)} @ ${esc(r.g.home.abbr)}</b>: ${esc(globalThis.SportsHubNFLLiveClient?.reason(r.g) || 'Required football evidence unavailable')}</p>`).join('')}`;
+    d.innerHTML = `<summary>Forecast withheld · ${withheld.length} games</summary>${withheld.map(r=>`<p><b>${esc(r.g.away.abbr)} @ ${esc(r.g.home.abbr)}</b>: ${esc(globalThis.SportsHubKnownTeams?.waiting(r.g) ? 'Waiting for both teams' : globalThis.SportsHubNFLLiveClient?.reason(r.g) || 'Required football evidence unavailable')}</p>`).join('')}`;
     container.appendChild(d);
   }
   const watch = rows.filter((r) => r.p && gameState(r.g) !== 'final' && !displayed.has(r.g.id));
@@ -11587,7 +11597,7 @@ async function enrichSlate(sport, host, games) {
 
     const markets = p ? compactMarketsHTML({ g, sport, p, info,
       atsR: atsRead(sport, g, p, info), totR: totalRead(sport, p, info) })
-      : `<div class="slate-unavailable">${g.seasonType === 1 ? 'Preseason · model sits out' : !globalThis.SportsHubForecastLock.eligible(g) ? 'No saved pregame forecast · model locked' : sport === 'nfl' ? 'Forecast withheld: ' + esc(globalThis.SportsHubNFLLiveClient?.reason(g) || 'Required evidence unavailable') : 'Model data unavailable · tap for game report'}</div>`;
+      : `<div class="slate-unavailable">${g.seasonType === 1 ? 'Preseason · model sits out' : globalThis.SportsHubKnownTeams?.waiting(g) ? 'Waiting for both teams' : !globalThis.SportsHubForecastLock.eligible(g) ? 'No saved pregame forecast · model locked' : sport === 'nfl' ? 'Forecast withheld: ' + esc(globalThis.SportsHubNFLLiveClient?.reason(g) || 'Required evidence unavailable') : 'Model data unavailable · tap for game report'}</div>`;
     const strip = el('div', 'bb-strip');
     strip.innerHTML = `${lineRow}${markets}`;
     // Sit above the "tap for game report →" hint so the hint stays last.

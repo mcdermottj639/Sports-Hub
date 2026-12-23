@@ -44,7 +44,7 @@
     const saved = read(sport,g,version); if (saved) return saved;
     const evidence = (suffix) => {
       const row = records?.[`${g.id}${suffix}`], q = row?.q;
-      return row && (row.s || row.sport) === sport && q && (!version || q.v === version) && Date.parse(q.at) < Date.parse(q.start)
+      return row && !root.SportsHubKnownTeams?.open(row.m) && (row.s || row.sport) === sport && q && (!version || q.v === version) && Date.parse(q.at) < Date.parse(q.start)
         && Date.parse(q.start) === Date.parse(g.date) ? {row,q} : null;
     };
     const ml = evidence(''); if (!ml || ml.q.prob < 0 || ml.q.prob > 1 || !Number.isFinite(ml.q.prob) || typeof ml.q.home !== 'boolean') return null;

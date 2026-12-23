@@ -3,6 +3,10 @@
   const CACHE_KEY = 'sportshub:cloud-ai:v1';
   const cfg = root.SPORTS_HUB_SUPABASE;
   const empty = () => ({ at: null, rows: [], run: null });
+  // v402: a pick saved before both teams were known stays on file, but no screen lists, ranks
+  // or counts it while it waits. Once graded it is in the record like any other.
+  const usable = (r) => r.result !== 'pending' || !root.SportsHubKnownTeams?.open(r.matchup);
+  const listed = (v) => (v?.rows ? { ...v, rows: v.rows.filter(usable) } : v);
 
   let memory = null;
   const eventRequests = new Map();
@@ -41,9 +45,9 @@
     try {
       const legacy = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
       if (legacy) {
-        memory = legacy;
+        memory = listed(legacy);
         if (IDB) idbSet(CACHE_KEY, legacy).then(dropLegacy).catch(() => {});
-        return legacy;
+        return memory;
       }
     } catch (_) {}
     return empty();
@@ -51,7 +55,7 @@
   if (IDB) {
     try { if (localStorage.getItem(CACHE_KEY) != null) cached(); } catch (_) {}
     idbGet(CACHE_KEY).then((v) => {
-      if (v && !memory) { memory = v; root.dispatchEvent(new CustomEvent('sportshub:cloud-ai', { detail: v })); }
+      if (v && !memory) { memory = listed(v); root.dispatchEvent(new CustomEvent('sportshub:cloud-ai', { detail: memory })); }
     }).catch(() => {});
   }
   function dateNum(value) { return Number(String(value || '').slice(0, 10).replace(/-/g, '')); }
@@ -124,7 +128,7 @@
       history(),
       request('ai_job_runs?select=*&order=started_at.desc&limit=1'),
     ]);
-    const value = { at: new Date().toISOString(), rows, run: runs[0] || null };
+    const value = listed({ at: new Date().toISOString(), rows, run: runs[0] || null });
     memory = value;
     if (IDB) idbSet(CACHE_KEY, value).then(dropLegacy).catch(() => {});
     else { try { localStorage.setItem(CACHE_KEY, JSON.stringify(value)); } catch (_) {} }
@@ -136,7 +140,7 @@
     const key = `${sport}:${id}`, old = eventRequests.get(key);
     if (old && Date.now() - old.at < 60000) return old.promise;
     const entry = {at:Date.now(), promise:null};
-    entry.promise = request(`ai_predictions?sport=eq.${encodeURIComponent(sport)}&event_id=eq.${encodeURIComponent(id)}&select=*&order=captured_at.desc,id.asc`).catch(error => { eventRequests.delete(key); throw error; });
+    entry.promise = request(`ai_predictions?sport=eq.${encodeURIComponent(sport)}&event_id=eq.${encodeURIComponent(id)}&select=*&order=captured_at.desc,id.asc`).then((rows) => rows.filter(usable)).catch(error => { eventRequests.delete(key); throw error; });
     eventRequests.set(key, entry);
     return entry.promise;
   }

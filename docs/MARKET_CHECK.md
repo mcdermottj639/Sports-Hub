@@ -181,3 +181,6 @@ The rules above are unchanged. These are facts and tooling added afterwards.
   separate from the statuses. `market-check.js` repeats it because the page loads alone;
   `tests/football-totals-projection.test.js` keeps the two equal. The rules, the labels
   and the scored record do not change.
+- v402: the page's Upcoming games list leaves out a game saved before both teams were known
+  ("TBD", "CLE/CHW"). Display only: `market-check.js` repeats the name rule of
+  `known-teams.js`, and `tests/known-teams.test.js` keeps the two equal.

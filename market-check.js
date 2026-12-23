@@ -212,9 +212,12 @@
     if (t.dataset.unit && state.open) document.getElementById('mc-detail')?.scrollIntoView({ block: 'nearest' });
   });
 
+  // v402: a game saved before both teams were known is not listed. Same rule as
+  // supabase/functions/_shared/known-teams.js; this page loads alone.
+  const openSide = g => /\/|\bTBD\b/i.test(String(g.matchup ?? ''));
   function start(data) {
     if (!data || !Array.isArray(data.leagues)) throw new Error('bad data');
-    doc = data;
+    doc = { ...data, upcoming: (data.upcoming || []).filter(g => !openSide(g)) };
     render();
   }
 
