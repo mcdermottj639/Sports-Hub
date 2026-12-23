@@ -109,6 +109,7 @@
     const result = new Map();
     for (const r of rows || []) {
       if (r.model_version !== wanted(version, r.sport) || r.result === 'void' || !SPORTS.includes(r.sport)
+        || globalThis.SportsHubKnownTeams?.open(r.matchup) // v402: saved before both teams were known
         || !['moneyline','spread','total'].includes(r.market)
         || !(Date.parse(r.captured_at) < Date.parse(r.starts_at))) continue;
       const k = key(r.sport, r.event_id);
@@ -149,7 +150,12 @@
       chips.push({ market: 'winner', label: 'ML', value: `${ab(!!ml.selection_home)}${pct != null ? ` ${Math.round(pct)}%` : ''}`, tier: ml.tier || null, status: st('moneyline'), hot: lit('moneyline') });
     }
     if (sp) chips.push({ market: 'spread', label: 'Spread', value: String(sp.selection || '').replace(/ -(?=\d)/, ' −'), tier: sp.tier || null, status: st('spread'), hot: lit('spread') });
-    if (tot) {
+    // v401: a football total is a projection beside the line, never an over or under.
+    const S = globalThis.SportsHubMarketStatus, totalOnly = !!tot && !!S?.projectionOnly(tot.sport, 'total');
+    if (totalOnly) {
+      const [value, note] = S.projectionText(num(tot.projection) ?? tot.snapshot?.forecast?.total, tot.line).split(' \u00b7 ');
+      chips.push({ market: 'total', label: 'Total', value, note, projection: true, tier: null, status: null, hot: false });
+    } else if (tot) {
       const over = /^over/i.test(String(tot.selection || ''));
       chips.push({ market: 'total', label: 'Total', value: `${over ? 'O' : 'U'} ${num(tot.line) ?? String(tot.selection || '').replace(/^\D+/, '')}`, tier: tot.tier || null, status: st('total'), hot: lit('total') });
     }
@@ -185,7 +191,9 @@
       moves.push({ market: 'spread', saved: `${ab(home)} ${side(sLine)}`, current: `${ab(home)} ${side(s)}`, assessment: cushion == null ? 'Projection unavailable' : cushion >= 0 ? `Model covers by ${r1(cushion)} pts` : `Model misses by ${r1(-cushion)} pts`, text: `Spread ${ab(home)} ${side(sLine)} \u2192 ${side(s)} now${cushion == null ? '' : cushion >= 0 ? ` \u00b7 still covers by ${r1(cushion)}` : ` \u00b7 now short by ${r1(-cushion)}`}`, ok: cushion == null ? null : cushion >= 0 });
     }
     const tLine = num(tot?.line);
-    if (tot && tLine != null && ou != null && !same(tLine, ou)) {
+    if (totalOnly && tLine != null && ou != null && !same(tLine, ou)) {
+      moves.push({ market: 'total', saved: `${tLine}`, current: `${ou}`, assessment: total == null ? 'Projection unavailable' : `Projection ${r1(total)}`, text: `Total line ${tLine} \u2192 ${ou} now`, ok: null });
+    } else if (tot && tLine != null && ou != null && !same(tLine, ou)) {
       const over = /^over/i.test(String(tot.selection || ''));
       const cushion = total == null ? null : (over ? total - ou : ou - total);
       moves.push({ market: 'total', saved: `${over ? 'Over' : 'Under'} ${tLine}`, current: `${over ? 'Over' : 'Under'} ${ou}`, assessment: cushion == null ? 'Projection unavailable' : cushion >= 0 ? `Model ${over ? 'over' : 'under'} by ${r1(cushion)} pts` : `Model misses by ${r1(-cushion)} pts`, text: `Total ${over ? 'O' : 'U'} ${tLine} \u2192 ${ou} now${cushion == null ? '' : cushion >= 0 ? ` \u00b7 still ${over ? 'over' : 'under'} by ${r1(cushion)}` : ` \u00b7 now short by ${r1(-cushion)}`}`, ok: cushion == null ? null : cushion >= 0 });

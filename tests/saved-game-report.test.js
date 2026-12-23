@@ -15,13 +15,13 @@ test('college official archive includes original price and projection after fina
 // read can still differ from the saved side; the archive sits behind one toggle.
 test('official strip flags a saved side the live read has moved off, but not after a final',()=>{
  const g={id:'3',date:'2026-10-21T00:15:00Z',state:'pre',home:{name:'San Francisco 49ers',abbr:'SF'},away:{name:'Washington Commanders',abbr:'WSH'}};
- const rows=[{sport:'nfl',event_id:'3',captured_at:'2026-10-19T17:07:00Z',starts_at:g.date,model_version:'v239',market:'total',selection:'OVER 50.5',price:-118,line:50.5,projection:50.7,result:'pending'},
-  {sport:'nfl',event_id:'3',captured_at:'2026-10-19T17:07:00Z',starts_at:g.date,model_version:'v239',market:'moneyline',selection:'San Francisco 49ers',price:-405,result:'pending'}];
+ const rows=[{sport:'nba',event_id:'3',captured_at:'2026-10-19T17:07:00Z',starts_at:g.date,model_version:'v239',market:'total',selection:'OVER 50.5',price:-118,line:50.5,projection:50.7,result:'pending'},
+  {sport:'nba',event_id:'3',captured_at:'2026-10-19T17:07:00Z',starts_at:g.date,model_version:'v239',market:'moneyline',selection:'San Francisco 49ers',price:-405,result:'pending'}];
  const pred={probHome:.792,projMargin:11.1,projTotal:50.7};
- const out=html(rows,g,pred,'nfl',{ou:51.5,spread:-7.5});
+ const out=html(rows,g,pred,'nba',{ou:51.5,spread:-7.5});
  assert.match(out,/gr-saved-k">Official saved picks/);assert.match(out,/now reads Under 51\.5/);
  assert.doesNotMatch(out,/gr-saved-row[^]*Winner[^]*now reads/);
  assert.match(out,/Saved pregame archive · 2 snapshots/);
- const done=html(rows.map(r=>({...r,result:'loss'})),{...g,state:'post'},pred,'nfl',{ou:51.5});
+ const done=html(rows.map(r=>({...r,result:'loss'})),{...g,state:'post'},pred,'nba',{ou:51.5});
  assert.doesNotMatch(done,/now reads/);assert.match(done,/gr-saved-res l">loss/);
 });

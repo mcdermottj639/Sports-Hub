@@ -83,8 +83,11 @@
   }
   let loader;
   function configure(options){loader=createLoader(options);}
+  // v401: an unsettled football total shows its projection and line, not its side.
+  const sideHidden=r=>!!root.SportsHubMarketStatus?.sideHidden(r);
   function savedPick(r,g){
     if(!r)return 'No saved pick';
+    if(sideHidden(r))return root.SportsHubMarketStatus.projectionText(r.projection,r.line);
     if(r.market==='moneyline'&&typeof r.selection_home==='boolean')return team(g,r.selection_home?'home':'away');
     if(r.market==='spread'&&typeof r.selection_home==='boolean'&&num(r.line)!==null)return `${team(g,r.selection_home?'home':'away')} ${signed(r.selection_home?r.line:-r.line)}`;
     return r.selection||'No saved pick';
@@ -101,7 +104,7 @@
     return status?`<b class="mc-result ${status[1]}">${status[0]}</b><small>Saved grading</small>`:'<span>Awaiting grading</span>';
   }
   function savedDetailsHTML(rows,source){
-    return `<details class="mc-sources" data-mc-fold="sources"><summary>Saved prices &amp; source details</summary><p class="mc-note">${esc(source)} Original pregame picks, projections and grading are unchanged.</p><div class="mc-captures">${rows.map(r=>`<div><b>${esc(({moneyline:'ML · winner',spread:'Spread',total:'Total'})[r.market])} · ${esc(r.selection||'No saved pick')}</b><span>Saved odds ${price(r.price)}${r.provider?' · '+esc(r.provider):''}</span><span>Pick saved ${esc(when(r.captured_at))}</span><span>Price saved ${esc(when(r.snapshot?.priceCapturedAt||r.captured_at))}</span></div>`).join('')||'<p class="mc-note">No matching pregame picks saved yet.</p>'}</div></details>`;
+    return `<details class="mc-sources" data-mc-fold="sources"><summary>Saved prices &amp; source details</summary><p class="mc-note">${esc(source)} Original pregame picks, projections and grading are unchanged.</p><div class="mc-captures">${rows.map(r=>`<div><b>${esc(({moneyline:'ML · winner',spread:'Spread',total:'Total'})[r.market])} · ${esc(sideHidden(r)?savedPick(r):r.selection||'No saved pick')}</b><span>${sideHidden(r)?'A projection, not a pick':`Saved odds ${price(r.price)}`}${r.provider?' · '+esc(r.provider):''}</span><span>Pick saved ${esc(when(r.captured_at))}</span><span>Price saved ${esc(when(r.snapshot?.priceCapturedAt||r.captured_at))}</span></div>`).join('')||'<p class="mc-note">No matching pregame picks saved yet.</p>'}</div></details>`;
   }
   function projectionGap(m,r,f,c,g){
     if(!r||!f)return '';
@@ -114,6 +117,7 @@
       return `Model: ${margin(p,g)} · ${gap===0?'even with':`${fixed(Math.abs(gap))} pts toward ${team(g,gap>0?'home':'away')} vs`} ${ref}`;
     }
     const line=num(o?.ou??r.line),p=num(r.projection)??f.total;
+    if(sideHidden(r))return `Model total: ${fixed(p)}${line===null?'':` · ${ref} ${line}`}`;
     return `Model total: ${fixed(p)}${line===null||p===null?'':` · ${fixed(Math.abs(p-line))} pts ${p>=line?'above':'below'} ${ref}`}`;
   }
   function explanationHTML(rows,g){
@@ -134,7 +138,7 @@
     const cards=MARKETS.map((m,i)=>{
       const r=rows.find(x=>x.market===m),p=r?C.forecast(r):f;
       const current=showMarket?c:null;
-      return `<article class="mc-market" aria-label="${['ML · winner','Spread','Total'][i]} comparison"><div class="mc-market-title"><h4>${['ML','Spread','Total'][i]}</h4></div><div class="mc-compare"><div><strong>${esc(savedPick(r,g))}</strong>${r?`<small class="mc-pick-price">${price(r.price)}</small>${r.tier?`<span class="se-tag">Saved ${esc(r.tier)}</span>`:''}`:'<small>No pick saved.</small>'}</div><div><div class="mc-quotes">${done?resultHTML(r):showMarket?(state.loading?'Loading…':latestMarket(m,c,g)):'Pregame prices hidden'}</div></div></div>${r?`<p class="mc-gap">${esc(projectionGap(m,r,p,current,g))}</p>`:''}</article>`;
+      return `<article class="mc-market" aria-label="${['ML · winner','Spread','Total'][i]} comparison"><div class="mc-market-title"><h4>${['ML','Spread','Total'][i]}</h4></div><div class="mc-compare"><div><strong>${esc(savedPick(r,g))}</strong>${sideHidden(r)?'<small>A projection, not a pick</small>':r?`<small class="mc-pick-price">${price(r.price)}</small>${r.tier?`<span class="se-tag">Saved ${esc(r.tier)}</span>`:''}`:'<small>No pick saved.</small>'}</div><div><div class="mc-quotes">${done?resultHTML(r):showMarket?(state.loading?'Loading…':latestMarket(m,c,g)):'Pregame prices hidden'}</div></div></div>${r?`<p class="mc-gap">${esc(projectionGap(m,r,p,current,g))}</p>`:''}</article>`;
     }).join('');
     const warnings=flags.length||uncertainty?`<p class="mc-caution">${flags.map(esc).join(' · ')}${uncertainty?`${flags.length?' · ':''}${esc(uncertainty.replace(/\b(home|away):/g,(_,side)=>team(g,side)+':'))}`:''}</p>`:'';
     const source=showMarket&&c?`ESPN market retrieved ${when(c.at)}${c.sourceUpdatedAt?' · provider updated '+when(c.sourceUpdatedAt):' · quote update time unavailable'}.`:'Original pregame picks and prices are unchanged.';

@@ -15,8 +15,11 @@
     if (market==='total') return Number.isFinite(pred.projTotal)&&Number.isFinite(Number(info?.ou)) ? (pred.projTotal<Number(info.ou) ? 'UNDER' : pred.projTotal>Number(info.ou) ? 'OVER' : null) : null;
     return null;
   }
+  // v401: an unsettled football total shows its projection and line, not its side.
+  const sideHidden = r => !!root.SportsHubMarketStatus?.sideHidden(r);
+  const pickText = r => sideHidden(r) ? root.SportsHubMarketStatus.projectionText(r.projection,r.line) : r.selection;
   function flipped(r,pred,info,g) {
-    if (g.state === 'post') return '';   // nothing is 'now' after a final
+    if (g.state === 'post' || sideHidden(r)) return '';   // nothing is 'now' after a final
     const live = liveSide(r.market,pred,info,g);
     if (live==null) return '';
     const sel = String(r.selection||'');
@@ -26,6 +29,7 @@
     const num = r.market==='spread' && Number.isFinite(Number(info?.spread)) ? ` ${live===g.home ? (Number(info.spread)>0?'+':'')+Number(info.spread) : (-Number(info.spread)>0?'+':'')+(-Number(info.spread))}` : '';
     return `now reads ${esc(live.abbr||live.name)}${num}`;
   }
+  const projectionRow = r => `<div class="saved-report-market"><b>${esc(r.market)} · ${esc(pickText(r))}</b><span>${esc(r.result)}</span><p>A projection, not a pick.</p></div>`;
   const when = iso => { const d=new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], {weekday:'short', hour:'numeric', minute:'2-digit'}); };
   const mkt = m => ({moneyline:'Winner',spread:'Spread',total:'Total'})[m] || m;
   function html(rows,g,pred,sport,info) {
@@ -47,21 +51,22 @@
     // The strip: one line per official market.
     const strip = official.length ? `<div class="gr-saved"><span class="gr-saved-k">Official saved pick${official.length===1?'':'s'}</span><span class="gr-saved-when">saved ${esc(when(official[0].captured_at))}</span>${official.map(r => {
       const flip = flipped(r,pred,info,g);
-      return `<div class="gr-saved-row"><span class="gr-saved-m">${esc(mkt(r.market))}</span><b>${esc(r.selection)}${r.price==null?'':` (${Number(r.price)>0?'+':''}${esc(r.price)})`}</b>${settled(r)?`<span class="gr-saved-res ${/win/i.test(r.result)?'w':/loss|lose/i.test(r.result)?'l':''}">${esc(r.result)}</span>`:''}${flip?`<span class="gr-saved-flip">${esc(flip)} — the line moved since the save</span>`:''}</div>`;
+      return `<div class="gr-saved-row"><span class="gr-saved-m">${esc(mkt(r.market))}</span><b>${esc(pickText(r))}${r.price==null||sideHidden(r)?'':` (${Number(r.price)>0?'+':''}${esc(r.price)})`}</b>${settled(r)?`<span class="gr-saved-res ${/win/i.test(r.result)?'w':/loss|lose/i.test(r.result)?'l':''}">${esc(r.result)}</span>`:''}${flip?`<span class="gr-saved-flip">${esc(flip)} — the line moved since the save</span>`:''}</div>`;
     }).join('')}</div>` : '';
     const summary = [...groups.entries()].filter(([version]) => version !== current).map(([version,group]) => {
       const research = !!group[0].snapshot?.research;
       const label = research ? 'Saved research · ' + version : 'Previous model · ' + version;
       return `<details><summary>${esc(label)}</summary><p>Captured ${esc(new Date(group[0].captured_at).toLocaleString())} · excluded from the current model record.</p>${group.map(r => {
         const withheld = r.snapshot?.research?.candidateAvailable === false;
+        if (!withheld && sideHidden(r)) return projectionRow(r);
         return `<div class="saved-report-market"><b>${esc(r.market)} · ${withheld ? 'Withheld' : esc(r.selection)}</b><span>${withheld ? 'No official pick' : esc(r.result)}</span><p>${r.model_probability == null ? '' : `Model probability ${num(r.model_probability*100)}% · `}Saved odds ${r.price == null ? 'not available' : esc(r.price)}${r.line == null ? '' : ' · line '+esc(r.line)}${r.projection == null ? '' : ' · projection '+(r.market==='spread'&&root.SportsHubNFLFootballUI?root.SportsHubNFLFootballUI.margin(r.projection,g):num(r.projection))}</p></div>`;
       }).join('')}</details>`;
     }).join('');
-    const officialDetail = official.length ? `<details><summary>Official saved picks · detail</summary><p>Captured ${esc(new Date(official[0].captured_at).toLocaleString())}.</p>${official.map(r => `<div class="saved-report-market"><b>${esc(r.market)} · ${esc(r.selection)}</b><span>${esc(r.result)}</span><p>${r.model_probability == null ? '' : `Model probability ${num(r.model_probability*100)}% · `}Saved odds ${r.price == null ? 'not available' : esc(r.price)}${r.line == null ? '' : ' · line '+esc(r.line)}${r.projection == null ? '' : ' · projection '+(r.market==='spread'&&root.SportsHubNFLFootballUI?root.SportsHubNFLFootballUI.margin(r.projection,g):num(r.projection))}</p></div>`).join('')}</details>` : '';
+    const officialDetail = official.length ? `<details><summary>Official saved picks · detail</summary><p>Captured ${esc(new Date(official[0].captured_at).toLocaleString())}.</p>${official.map(r => sideHidden(r) ? projectionRow(r) : `<div class="saved-report-market"><b>${esc(r.market)} · ${esc(r.selection)}</b><span>${esc(r.result)}</span><p>${r.model_probability == null ? '' : `Model probability ${num(r.model_probability*100)}% · `}Saved odds ${r.price == null ? 'not available' : esc(r.price)}${r.line == null ? '' : ' · line '+esc(r.line)}${r.projection == null ? '' : ' · projection '+(r.market==='spread'&&root.SportsHubNFLFootballUI?root.SportsHubNFLFootballUI.margin(r.projection,g):num(r.projection))}</p></div>`).join('')}</details>` : '';
     const inputs = pred?.features || official[0]?.snapshot?.features;
     const withheldNote = reason.length && !pred && !official.length ? `<p>${reason.map(esc).join(' · ')}. The model did not issue an official pick; conditional scenarios remain available below.</p>` : '';
     const evidenceHTML = !pred && evidence ? root.SportsHubNFLFootballUI?.detail(evidence,g) || '' : '';
-    const none = !saved.length ? (sport==='nba'?`<p class="ai-why">${g.state==='pre'&&Date.parse(g.date)>Date.now()?'No cloud snapshot has been saved yet. Automatic NBA capture covers today and tomorrow.':'No cloud snapshot was captured before tipoff.'}</p>`:'<p class="ai-why">No cloud snapshot was captured before kickoff.</p>') : '';
+    const none = !saved.length && !root.SportsHubKnownTeams?.waiting(g) ? (sport==='nba'?`<p class="ai-why">${g.state==='pre'&&Date.parse(g.date)>Date.now()?'No cloud snapshot has been saved yet. Automatic NBA capture covers today and tomorrow.':'No cloud snapshot was captured before tipoff.'}</p>`:'<p class="ai-why">No cloud snapshot was captured before kickoff.</p>') : '';
     const projLine = pred ? `<p>Projection shown above: ${root.SportsHubNFLFootballUI?.margin(pred.projMargin,g,sport==='mlb'?'runs':'pts')||`home margin ${num(pred.projMargin)}`} · total ${num(pred.projTotal)}.</p>` : '';
     const archive = (pred || inputs || summary || officialDetail || saved.length) ? `<details class="md-fold saved-archive"><summary>Saved pregame archive${saved.length ? ` · ${saved.length} snapshot${saved.length===1?'':'s'}` : ''}</summary>${projLine}${officialDetail}${inputs ? `<details><summary>Saved model inputs</summary><pre>${esc(JSON.stringify(inputs,null,2))}</pre></details>` : ''}${summary}${saved.length ? `<details><summary>All saved report data</summary><p>Original prices, projections, model inputs, context and capture timestamps. Missing fields were not saved; nothing is reconstructed using the final result.</p><pre>${esc(JSON.stringify(saved,null,2))}</pre></details>` : ''}</details>` : '';
     const status = !official.length && !pred && reason.length ? '<h3>Pregame forecast withheld</h3>' : '';

@@ -1,7 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+require('../supabase/functions/_shared/known-teams.js');
 const B=require('../supabase/functions/_shared/collector-budget.js');
 const now=Date.parse('2026-10-24T20:00:00Z');
-const game=(id,hoursAhead,extra={})=>({id,sport:'nba',state:'pre',seasonType:2,status:'Scheduled',date:new Date(now+hoursAhead*3600e3).toISOString(),home:{abbr:'H'+id},away:{abbr:'A'+id},...extra});
+const game=(id,hoursAhead,extra={})=>({id,sport:'nba',state:'pre',seasonType:2,status:'Scheduled',date:new Date(now+hoursAhead*3600e3).toISOString(),home:{id:'1',abbr:'H'+id},away:{id:'2',abbr:'A'+id},...extra});
 const odds=()=>({spread:-3.5,ou:224.5});
 const saved=(id,markets,quality=[])=>markets.map(m=>({event_id:id,market:m,quality}));
 

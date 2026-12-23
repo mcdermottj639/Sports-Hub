@@ -176,3 +176,11 @@ The rules above are unchanged. These are facts and tooling added afterwards.
   reruns the script on main daily at 11:23 UTC (6:23 AM ET in winter), tests the new
   snapshot and commits only the two data files. The locked starting tiers are the same
   file as on lab/nightly.
+- v401: NFL and college totals show a projection beside the line and no side, whatever
+  their label here. That is a fixed list, `projectionOnly` in `market-check-status.js`,
+  separate from the statuses. `market-check.js` repeats it because the page loads alone;
+  `tests/football-totals-projection.test.js` keeps the two equal. The rules, the labels
+  and the scored record do not change.
+- v402: the page's Upcoming games list leaves out a game saved before both teams were known
+  ("TBD", "CLE/CHW"). Display only: `market-check.js` repeats the name rule of
+  `known-teams.js`, and `tests/known-teams.test.js` keeps the two equal.

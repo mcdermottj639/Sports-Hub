@@ -33,6 +33,10 @@
     return `<span class="hm-badge" aria-hidden="true"><span>${escape(abbr)}</span>${img}</span>`;
   }
   function ticket(r) {
+    const MS=root.SportsHubMarketStatus;
+    if(MS?.sideHidden(r))return `<div class="hm-ticket">
+      <div class="hm-between"><b>${labels[r.market]}</b><strong>${escape(MS.projectionText(r.projection,r.line))}</strong></div>
+      ${note('A projection, not a pick')}${note('Saved '+stamp(r.captured_at))}</div>`;
     const price=A().american(r.price),p=A().number(r.model_probability);
     const timing=r.snapshot?.priceCapturedAt;
     return `<div class="hm-ticket">
@@ -411,7 +415,7 @@
       const foot=note('* Research only. Select a record for games and cutoff. Bars show the share with saved odds.')+context();
       return ['<div class="mr-panel">'+heading+intro+leagueGrid(m,sample)+foot+'</div>',right];
     }
-    return ['<div class="mr-panel">'+scope+selectionBox+(sport==='cfb'&&!isStudy?note('* CFB totals are research only.'):'')+banner+'</div>',right];
+    return ['<div class="mr-panel">'+scope+selectionBox+(!isStudy&&root.SportsHubMarketStatus?.projectionOnly(sport,'total')&&(sport==='cfb'||m.market==='total')?note((sport==='cfb'?'* ':'')+'Football totals now show a projection, not a pick. Past results stay here.'):'')+banner+'</div>',right];
   }
 
   function loadWindow(){

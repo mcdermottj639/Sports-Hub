@@ -11,7 +11,7 @@ function load() {
     lineMoves: () => null, moveHistory: () => null, bookConsensus: () => null,
     splitsFor: () => null, ATS_SPORTS: new Set(['nfl']), timeAgo: () => '3h ago',
     sharpSignals: () => [], lineRec: () => null,
-    globalThis: { SportsHubForecastLock: { eligible: () => true, captureReport: () => {} } },
+    globalThis: { SportsHubForecastLock: { eligible: () => true, captureReport: () => {} }, SportsHubMarketStatus: require('../market-check-status.js') },
   });
   vm.runInContext('const impliedP = (v) => AI_MATH.implied(v);', s);
   for (const name of ['fairML', 'fmtML', 'ATS_EDGE_MIN', 'EDGE_BAR', 'TOT_EDGE_MIN', 'TOT_MAX_DIFF', 'HEAT_STEPS']) {
@@ -24,7 +24,7 @@ function load() {
     }
     script.runInContext(s);
   }
-  for (const name of ['countMoves', 'marketHomeProb', 'priceGrade', 'heatCls', 'atsRead', 'totalRead', 'gameReportHTML']) {
+  for (const name of ['countMoves', 'marketHomeProb', 'priceGrade', 'heatCls', 'atsRead', 'projectionOnly', 'totalRead', 'gameReportHTML']) {
     vm.runInContext(source.match(new RegExp(`^function ${name}\\([^]*?^}`, 'm'))[0], s);
   }
   return s;
@@ -118,8 +118,10 @@ test('three market cards, each with model, book and that market\'s own money spl
   // Spread: model SF -11.1 vs book SF -7.5, 3.6 pts to SF, spread splits (not ML's).
   assert.match(html, /SF -11\.1/); assert.match(html, /SF -7\.5/); assert.match(html, /3\.6 pts/);
   assert.match(html, /57% \$/); assert.match(html, /38% bets/); assert.match(html, /62% bets/);
-  // Total: 50.7 vs 52.5 → Under by 1.8; Over = away row, Under = home row.
-  assert.match(html, /Under 52\.5 · 1\.8 pts/);
+  // Total: the model's 50.7 beside the book's 52.5, no side (v401). The money
+  // split is the book's own data and stays: Over = away row, Under = home row.
+  assert.match(html, /data-mkt="total"[^]*?projection only<[^]*?>50\.7<[^]*?O\/U 52\.5/);
+  assert.doesNotMatch(html, /Under 52\.5|→ Under/);
   assert.match(html, /gr-mside">Over<[^]*?57% \$[^]*?54% bets/);
   assert.match(html, /gr-mside">Under<[^]*?43% \$[^]*?46% bets/);
   // Dollars-vs-bets flags: ML and spread lean WSH (27/11, 57/38); the total's
@@ -154,19 +156,17 @@ test('movement sits under the book number for each market', () => {
   assert.match(html, /gr-mv">51\.5 → 52\.5/);
 });
 
-// v316 — one caveat line per card: an NFL total that is both under the bar and
-// a no-bet says so once, in the pill and one sentence, not "(read only)" plus a
-// second "No-bet" row. The break-even line the old odds banner carried sits on
-// the moneyline card. No factor breakdown section exists outside the toggle.
-test('nfl no-bet total carries one combined caveat and the moneyline shows break-even', () => {
+// v316/v401 — one caveat line per card: an NFL total says once that it is a
+// projection, with no play bar or no-bet row. The break-even line the old odds
+// banner carried sits on the moneyline card. No factor breakdown section exists
+// outside the toggle.
+test('nfl total carries one projection caveat and the moneyline shows break-even', () => {
   const s = load();
-  s.nflNoBet = (sport, market) => market === 'total' ? 'No-bet: NFL totals are 9-14 this season' : '';
   s.aiFactors = () => '<div class="md-section-title">Why — Factor Breakdown</div><div class="fac-list"><div class="fac-row">Team strength</div></div>';
   const html = s.gameReportHTML('nfl', nflGame, nflPred, nflOdds);
-  assert.match(html, /Under 52\.5 · 1\.8 pts · no-bet</);
-  assert.doesNotMatch(html, /read only/);
-  assert.equal((html.match(/No-bet: NFL totals/g) || []).length, 1);
-  assert.match(html, /No-bet: NFL totals are 9-14 this season · 1\.8 pts is under the 4-pt play bar — still tracked, not a play\./);
+  assert.equal((html.match(/projection only</g) || []).length, 1);
+  assert.equal((html.match(/A projection, not a pick\./g) || []).length, 1);
+  assert.doesNotMatch(html, /read only|play bar|No-bet: NFL totals/);
   assert.match(html, /-410 needs 80\.4% to break even · model 79\.2% → no model EV/);
   // The factor rows ride inside the single toggle, and the old heading is gone.
   assert.match(html, /<details class="gr-model-notes"><summary>Why this read[^]*fac-row/);
