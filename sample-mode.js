@@ -600,7 +600,7 @@
   function competitor(W, g, key, full) {
     const home = key === 'home', t = home ? g.home : g.away, before = g.state === 'post' ? g.start + 1 : g.start, rec = g.type === 1 ? null : record(W, g.sport, t, before), r = rank(g.sport, t), pts = home ? g.hs : g.as, opp = home ? g.as : g.hs, line = g.state === 'pre' ? null : periods(g)[key];
     const records = rec ? [{ name: 'overall', abbreviation: 'Any', type: 'total', summary: rec.text, displayValue: rec.text }, { name: 'Home', type: 'home', summary: `${rec.hw}-${rec.hl}`, displayValue: `${rec.hw}-${rec.hl}` }, { name: 'Road', type: 'road', summary: `${rec.rw}-${rec.rl}`, displayValue: `${rec.rw}-${rec.rl}` }] : [];
-    return { id: t.id, homeAway: key, order: home ? 0 : 1, score: g.state === 'pre' ? '0' : String(pts), ...(g.state === 'post' ? { winner: pts > opp } : {}), ...(r < 99 ? { curatedRank: { current: r } } : {}), ...(full ? { rank: r < 99 ? r : undefined, record: records } : { records }), ...(line ? { linescores: line.map((v, i) => ({ value: v, displayValue: String(v), period: i + 1 })) } : {}),
+    return { id: t.id, homeAway: key, order: home ? 0 : 1, ...(g.state !== 'pre' ? { score: String(pts) } : full ? {} : { score: '0' }), ...(g.state === 'post' ? { winner: pts > opp } : {}), ...(r < 99 ? { curatedRank: { current: r } } : {}), ...(full ? { rank: r < 99 ? r : undefined, record: records } : { records }), ...(line ? { linescores: line.map((v, i) => ({ value: v, displayValue: String(v), period: i + 1 })) } : {}),
       ...(g.sport === 'mlb' ? { probables: [{ name: 'probableStartingPitcher', athlete: athlete(roster('mlb', t)[`sp${1 + (hash(g.id) % 5)}`]), statistics: [{ name: 'ERA', abbreviation: 'ERA', displayValue: (3.1 + (hash(t.abbr + g.id) % 160) / 100).toFixed(2) }, { name: 'wins', abbreviation: 'W', displayValue: '11' }, { name: 'losses', abbreviation: 'L', displayValue: '7' }, { name: 'WHIP', abbreviation: 'WHIP', displayValue: '1.18' }, { name: 'inningsPitched', abbreviation: 'IP', displayValue: '142.1' }] }] } : {}),
       team: teamPayload(g.sport, t) };
   }
@@ -822,8 +822,101 @@
     if (order.length) out = out.slice().sort((a, b) => { for (const [col, dir] of order) { const c = (a[col] == null) - (b[col] == null) || same(a[col] ?? '', b[col] ?? ''); if (c) return dir === 'desc' ? -c : c; } return 0; });
     out = out.slice(offset, offset + limit);
     if (pick === '*' || pick.includes('*')) return out;
-    const cols = splitTop(pick).map((c) => { const [name, path] = /^[\w]+:/.test(c) ? [c.slice(0, c.indexOf(':')), c.slice(c.indexOf(':') + 1)] : [c.split('->').at(-1), c]; return [name, path.split(/->>?/)]; });
+    const cols = splitTop(pick).map((c) => { if (c.includes('(')) return [c.slice(0, c.indexOf('(')), [c.slice(0, c.indexOf('('))]]; const [name, path] = /^[\w]+:/.test(c) ? [c.slice(0, c.indexOf(':')), c.slice(c.indexOf(':') + 1)] : [c.split('->').at(-1), c]; return [name, path.split(/->>?/)]; });
     return out.map((r) => Object.fromEntries(cols.map(([name, path]) => [name, path.reduce((v, k) => v?.[k], r) ?? null])));
+  }
+
+  /* -------------------------------------------------------- player props
+   * Two saved picks per NFL game, graded against the box scores above. */
+  const PROP_MARKETS = [['qb', 'passing_yards', 'passing yards', 24.5], ['rb', 'rushing_yards', 'rushing yards', 9.5], ['wr', 'receiving_yards', 'receiving yards', 11.5], ['te', 'receiving_yards', 'receiving yards', 8.5]];
+  const statOf = (b, slot, market) => (market === 'passing_yards' ? b.pass[2] : (market === 'rushing_yards' ? b.rush : b.rec).find((r) => r[0] === slot)?.[2] ?? 0);
+  function props(W) {
+    if (W.props) return W.props;
+    const list = W.leagues.nfl.games.filter((g) => g.feature || (g.state === 'post' && g.week > W.cal.week - 5)), out = [];
+    for (const g of list) {
+      const d = dice(`${g.id} props`), first = d.int(0, 3);
+      [0, 1].forEach((n) => {
+        const home = n === 0, t = home ? g.home : g.away, [slot, market, label, step] = PROP_MARKETS[(first + n * (1 + d.int(0, 1))) % 4], who = roster('nfl', t)[slot], mean = { qb: 236, rb: 71, wr: 72, te: 47 }[slot] + t.rating * 2 + d.bell() * step * .6, line = Math.round(mean + d.bell() * step * .5) + .5, size = Math.min(20, 5 + W.cal.week), side = mean > line ? 'over' : 'under', rate = clamp(.5 + Math.abs(mean - line) / (step * 6) + d.next() * .08, .45, .68), hits = Math.round(size * rate), price = [-118, -112, -108, 102, 106][d.int(0, 4)], book = cents(price) / 1.045, p = (hits + 80 * book) / (size + 80), at = Math.min(W.now - 2 * HOUR, g.start - 22 * HOUR);
+        const log = Array.from({ length: size }, () => Math.max(0, Math.round(mean + d.bell() * step * 2.1))), avg = (a) => r1(sum(a) / a.length), actual = g.state === 'post' ? statOf(footballBox(g)[home ? 'home' : 'away'], slot, market) : null, won = actual == null ? null : side === 'over' ? actual > line : actual < line, ended = iso(Math.min(W.now - 4 * MIN, g.start + 4 * HOUR));
+        out.push({ id: `sample-prop-${g.id}-${n + 1}`, sport: 'nfl', event_id: g.id, model_version: 'props-v2', rank: n + 1, starts_at: iso(g.start), captured_at: iso(at), quote_at: iso(at - 5 * MIN), athlete_id: who.id, athlete_name: who.name, team_id: t.id, team_abbr: t.abbr, market, market_label: label, side, line, price, provider: 'DraftKings', projection: avg(log), model_probability: +p.toFixed(4), push_probability: 0, expected_return: +(p * (price > 0 ? price / 100 : 100 / -price) - (1 - p)).toFixed(4), result: won == null ? 'pending' : won ? 'win' : 'loss', actual, settled_at: won == null ? null : ended, settlement_note: won == null ? null : 'Final box score',
+          features: { sample_size: size, hits, losses: size - hits, pushes: 0, mean: avg(log), last5: avg(log.slice(-5)), last10: avg(log.slice(-10)), market_probability: +book.toFixed(4), hit_rate: +(hits / size).toFixed(4), market_weight: 80, games: [] }, prop_games: { matchup: `${g.away.abbr} @ ${g.home.abbr}`, game: plainGame(g) } });
+      });
+    }
+    return (W.props = out);
+  }
+  const plainGame = (g) => { const t = (x) => ({ id: x.id, name: x.name, abbr: x.abbr, short: nick(x, g.sport), color: x.color, logo: crest(g.sport, x) }); return { id: g.id, date: iso(g.start), season: g.year, seasonType: g.type, state: g.state, status: g.state, neutral: !!g.neutral, home: t(g.home), away: t(g.away) }; };
+  const propGames = (W) => [...new Set(props(W).map((p) => p.event_id))].map((id) => { const g = W.game.get(`nfl:${id}`), at = iso(Math.min(W.now - 14 * MIN, g.start - 20 * HOUR)); return { sport: 'nfl', event_id: id, starts_at: iso(g.start), matchup: `${g.away.abbr} @ ${g.home.abbr}`, coverage_status: 'captured', coverage_note: 'Two picks saved', quote_count: 38, modeled_count: 24, pick_count: 2, checked_at: at, game: plainGame(g) }; });
+  TABLES.prop_picks = props;
+  TABLES.prop_games = propGames;
+
+  /* ------------------------------------------------------------- fantasy
+   * An invented 12-team league in the current NFL week. Players in the three
+   * sample games score from the same box scores the reports show (half-PPR). */
+  const LINEUPS = {
+    me: { name: 'Sample Squad', start: [['QB', 'BUF', 'qb'], ['RB', 'PHI', 'rb'], ['RB', 'DET', 'rb'], ['WR', 'PHI', 'wr'], ['WR', 'KC', 'wr'], ['TE', 'SF', 'te'], ['RB/WR/TE', 'DAL', 'wr2'], ['D/ST', 'PHI', 'dst'], ['K', 'BUF', 'pk']], bench: [['SF', 'qb'], ['PHI', 'rb2'], ['DAL', 'rb2'], ['BUF', 'wr2'], ['DET', 'wr2'], ['DET', 'te']], reserve: [['KC', 'wr2']] },
+    them: { name: 'Team Maple', start: [['QB', 'DET', 'qb'], ['RB', 'DAL', 'rb'], ['RB', 'SF', 'rb'], ['WR', 'DET', 'wr'], ['WR', 'DAL', 'wr'], ['TE', 'KC', 'te'], ['RB/WR/TE', 'BUF', 'rb'], ['D/ST', 'BUF', 'dst'], ['K', 'DAL', 'pk']], bench: [['PHI', 'qb'], ['KC', 'rb'], ['SF', 'wr'], ['PHI', 'wr2'], ['DAL', 'te'], ['KC', 'rb2']], reserve: [] },
+  };
+  const OTHER_TEAMS = ['Team Oak', 'Team Birch', 'Team Cedar', 'Team Elm', 'Team Aspen', 'Team Willow', 'Team Pine', 'Team Spruce', 'Team Hazel', 'Team Juniper'];
+  const BASE = { qb: 18.4, qb2: 9, rb: 14.2, rb2: 8.1, wr: 13.6, wr2: 10.2, wr3: 7.3, te: 9.4, te2: 4.6, pk: 8.3, dst: 7.4 };
+  function fantasyPoints(g, slot, home) {
+    if (g.state === 'pre') return null;
+    const box = footballBox(g), b = box[home ? 'home' : 'away'], o = box[home ? 'away' : 'home'], given = home ? g.as : g.hs, tds = b.pass[3] + sum(b.rush, (r) => r[3]);
+    if (slot === 'pk') return b.fg[0] * 3 + tds;
+    if (slot === 'dst') return o.pass[5] + o.pass[4] * 2 + (given < 7 ? 7 : given < 14 ? 4 : given < 21 ? 1 : given < 28 ? 0 : -1);
+    const run = b.rush.find((r) => r[0] === slot), got = b.rec.find((r) => r[0] === slot);
+    return r1((slot === 'qb' ? b.pass[2] / 25 + b.pass[3] * 4 - b.pass[4] * 2 : 0) + (run ? run[2] / 10 + run[3] * 6 : 0) + (got ? got[1] * .5 + got[2] / 10 + got[3] * 6 : 0));
+  }
+  function fantasyPlayer(W, abbr, slot, lineupSlot = 'BE') {
+    const t = byAbbr('nfl', abbr), dst = slot === 'dst', who = dst ? { id: String(-16000 - Number(t.id)), name: `${nick(t, 'nfl')} D/ST`, pos: 'D/ST' } : roster('nfl', t)[slot], pos = dst ? 'D/ST' : slot === 'pk' ? 'K' : who.pos, d = dice(`fantasy ${abbr} ${slot}`), avg = r1(Math.max(2, BASE[slot] + t.rating * .25 + d.bell() * 1.4)), w = W.cal.week, reserve = lineupSlot === 'IR';
+    const past = Array.from({ length: Math.min(6, w - 1) }, (_, i) => ({ w: w - Math.min(6, w - 1) + i, pts: r1(Math.max(0, avg + d.bell() * avg * .38)), proj: r1(avg + d.bell()) })), g = [W.final, W.live, W.next].find((x) => x.home === t || x.away === t), points = g && !reserve ? fantasyPoints(g, slot, g.home === t) : null, projected = reserve ? 0 : r1(Math.max(1, avg + d.bell() * 1.2));
+    return { id: who.id, name: who.name, pos, isPitcher: false, lineupSlot, status: reserve ? 'il' : lineupSlot === 'BE' ? 'bench' : 'active', eligibleSlots: dst || slot === 'pk' ? [pos] : pos === 'QB' ? ['QB'] : [pos, 'RB/WR/TE'], proTeam: t.abbr, injuryStatus: reserve ? 'INJURY_RESERVE' : slot === 'te2' ? 'QUESTIONABLE' : 'ACTIVE', owned: r1(clamp(avg * 6 + d.next() * 10, 4, 99)), started: r1(clamp(avg * 5, 2, 96)), points, projected, total: r1(avg * (w - 1)), avg, projAvg: r1(avg + .4), prk: 1 + d.int(0, 31), weeks: [...past, { w, pts: points, proj: projected }] };
+  }
+  const lineup = (W, L) => [...L.start.map(([slot, abbr, key]) => fantasyPlayer(W, abbr, key, slot)), ...L.bench.map(([abbr, key]) => fantasyPlayer(W, abbr, key)), ...L.reserve.map(([abbr, key]) => fantasyPlayer(W, abbr, key, 'IR'))];
+  function fantasyLeague(W) {
+    if (W.fantasy) return W.fantasy;
+    const week = W.cal.week, regular = 14, names = [LINEUPS.me.name, LINEUPS.them.name, ...OTHER_TEAMS], d = dice(`fantasy ${W.cal.year}`), strength = names.map((_, i) => (i === 0 ? 6 : i === 1 ? 4 : d.bell() * 8)), scored = (L) => r1(sum(lineup(W, L).filter((p) => p.status === 'active'), (p) => p.points || 0)), now = [scored(LINEUPS.me), scored(LINEUPS.them)];
+    const teams = names.map((team, i) => ({ teamId: String(i + 1), team, abbrev: team.replace('Team ', '').slice(0, 4).toUpperCase(), isMe: i === 0, wins: 0, losses: 0, ties: 0, pointsFor: 0, pointsAgainst: 0, playoffPct: 0, scores: [], outcomes: [], schedule: [] }));
+    for (let w = 1; w <= 17; w++) {
+      const games = pairs(teams, w - 1).map((x) => x.slice());
+      if (w === week) { const mine = games.find((x) => x.includes(teams[0])), foe = mine.find((x) => x !== teams[0]); if (foe !== teams[1]) { const other = games.find((x) => x.includes(teams[1])); other[other.indexOf(teams[1])] = foe; mine[mine.indexOf(foe)] = teams[1]; } }
+      for (const [a, b] of games) {
+        const pts = (t) => { const i = teams.indexOf(t); return w < week ? r1(112 + strength[i] + d.bell() * 16) : w === week ? (i < 2 ? now[i] : r1(48 + d.next() * 30)) : 0; }, x = pts(a), y = pts(b);
+        [[a, x, y, b], [b, y, x, a]].forEach(([t, own, opp, foe]) => { t.schedule.push(foe.teamId); t.scores.push(own); t.outcomes.push(w >= week ? 'U' : own > opp ? 'W' : 'L'); if (w < week && w <= regular) { t[own > opp ? 'wins' : 'losses']++; } if (w < week) { t.pointsFor = r1(t.pointsFor + own); t.pointsAgainst = r1(t.pointsAgainst + opp); } });
+      }
+    }
+    const order = teams.slice().sort((a, b) => b.wins - a.wins || b.pointsFor - a.pointsFor);
+    order.forEach((t, i) => { t.standing = i + 1; t.playoffPct = week > regular ? (i < 6 ? 100 : 0) : r1(clamp(96 - i * 8.6 + (week < 4 ? -20 + i * 3 : 0), 1, 99.5)); });
+    const allPlay = Object.fromEntries(teams.map((t) => { let w = 0, l = 0; for (let k = 0; k < week - 1 && k < 17; k++) for (const o of teams) if (o !== t) { if (t.scores[k] > o.scores[k]) w++; else if (t.scores[k] < o.scores[k]) l++; } return [t.teamId, { w, l }]; }));
+    // Everyone else's players: the rest of the pool, dealt out by position.
+    const taken = new Set([LINEUPS.me, LINEUPS.them].flatMap((L) => [...L.start.map((x) => x.slice(1).join()), ...L.bench.map((x) => x.join()), ...L.reserve.map((x) => x.join())])), pool = (slot) => TEAMS.nfl.filter((t) => !taken.has(`${t.abbr},${slot}`)).sort((a, b) => b.rating - a.rating).map((t) => [t.abbr, slot]), deal = {};
+    for (const slot of ['qb', 'rb', 'rb2', 'wr', 'wr2', 'te', 'dst', 'pk']) deal[slot] = pool(slot);
+    const rosters = teams.map((t, i) => ({ teamId: t.teamId, team: t.team, isMe: i === 0, roster: i < 2 ? lineup(W, i ? LINEUPS.them : LINEUPS.me) : [['QB', 'qb'], ['RB', 'rb'], ['RB', 'rb2'], ['WR', 'wr'], ['WR', 'wr2'], ['TE', 'te'], ['RB/WR/TE', 'rb'], ['D/ST', 'dst'], ['K', 'pk'], ['BE', 'wr2'], ['BE', 'rb2'], ['BE', 'wr'], ['BE', 'qb']].map(([slot, key]) => { const x = deal[key].shift(); return x && fantasyPlayer(W, ...x, slot); }).filter(Boolean) }));
+    const free = [...Object.values(deal).flat(), ...pool('wr3'), ...pool('te2')].map((x) => fantasyPlayer(W, ...x)).sort((a, b) => b.avg - a.avg).slice(0, 80).map((p, i) => ({ ...p, acquisitionState: i % 3 ? 'free_agent' : 'waivers', waiverClearsAt: i % 3 ? null : iso(onDay(W.now, 1, 4)) }));
+    return (W.fantasy = { week, teams, order, allPlay, rosters, free, now });
+  }
+  function fantasy(W, path, q) {
+    if (path === '/api/health') return { ok: true, version: 'sample', configured: { baseball: false, football: true }, origins: [] };
+    if (path === '/api/refresh') return { ok: true };
+    const L = fantasyLeague(W), me = L.teams[0], foe = L.teams[1], sport = 'football';
+    switch (path.split('/').pop()) {
+      case 'roster': return { sport, team: me.team, record: { wins: me.wins, losses: me.losses, ties: 0 }, live: true, roster: lineup(W, LINEUPS.me), rules: { lineupSlotCounts: { 0: 1, 2: 2, 4: 2, 6: 1, 16: 1, 17: 1, 20: 6, 21: 1, 23: 1 }, source: 'ESPN' } };
+      case 'matchup': return { sport, me: { team: me.team, score: L.now[0] }, opponent: { team: foe.team, score: L.now[1] }, categories: [] };
+      case 'opponent': return { sport, opponent: foe.team, roster: lineup(W, LINEUPS.them) };
+      case 'season': return { sport, week: L.week, playoffTeams: 6, regularSeasonWeeks: 14, teams: L.teams, allPlay: L.allPlay };
+      case 'standings': return { sport, teams: L.order.map((t) => { const form = t.outcomes.filter((x) => x !== 'U'), last = form.slice(-5), run = form.length ? form.length - 1 - form.findLastIndex((x) => x !== form.at(-1)) : 0, pct = t.wins / Math.max(1, t.wins + t.losses); return { teamId: Number(t.teamId), team: t.team, abbrev: t.abbrev, wins: t.wins, losses: t.losses, ties: 0, standing: t.standing, last5: last.join(''), streak: run ? `${form.at(-1)}${run}` : '', winPct: +pct.toFixed(3), powerScore: r1(100 * (.6 * pct + .4 * (last.filter((x) => x === 'W').length / Math.max(1, last.length)))), isMe: t.isMe }; }) };
+      case 'freeagents': return { sport, players: L.free.slice(0, Number(q.get('size')) || 40) };
+      case 'rosters': return { sport, teams: L.rosters };
+      case 'rankings': return { ok: true, year: W.cal.year, scoring: 'PPR', players: Object.entries({ rb: 'RB', wr: 'WR', qb: 'QB', te: 'TE', rb2: 'RB', wr2: 'WR' }).flatMap(([slot, pos]) => TEAMS.nfl.map((t) => ({ name: roster('nfl', t)[slot].name, pos, team: t.abbr, v: BASE[slot] + t.rating * .25 }))).sort((a, b) => b.v - a.v).slice(0, 150).map((x, i) => ({ name: x.name, pos: x.pos, team: x.team, rank: i + 1, tier: Math.min(5, 1 + Math.floor(i / 30)) })) };
+      default: return undefined;
+    }
+  }
+  const articles = (W) => ({ ok: true, source: 'sample', site: 'Sample', items: [['Week {w} start and sit calls', 'Start/Sit'], ['Waiver adds worth a claim in Week {w}', 'Waivers'], ['Streaming defenses for Week {w}', 'Streaming'], ['Playoff lineups: floor or ceiling?', 'Strategy'], ['Injury notes that change Week {w} lineups', 'Injuries']].map(([title, category], i) => ({ title: title.replace('{w}', W.cal.week), url: 'https://www.fantasypros.com/nfl/', author: person(`writer ${i}`), date: iso(W.now - (5 + i * 9) * HOUR), summary: 'A sample article row, so the page has something to show.', category })) });
+  /* DraftKings tickets-and-dollars splits plus the day's line moves. */
+  function betting(W, sport) {
+    const games = W.features.filter((g) => g.sport === sport), rows = quotes(W, W.opts);
+    const side = (g, home) => { const d = dice(`${g.id} splits`), v = Array.from({ length: 6 }, () => d.int(34, 66)), s = home ? v.map((x) => 100 - x) : v; return { team: (home ? g.home : g.away).name, spread_handle: s[0], spread_bets: s[1], total_handle: s[2], total_bets: s[3], ml_handle: s[4], ml_bets: s[5] }; };
+    const movement = Object.fromEntries(games.map((g) => { const at = [...new Set(rows.filter((r) => r.event_id === g.id).map((r) => r.observed_at))].sort(), hist = at.map((t) => { const r = (m) => rows.find((x) => x.event_id === g.id && x.observed_at === t && x.market === m); return { t: Date.parse(t) / 1000, hML: r('moneyline')?.home_price ?? null, aML: r('moneyline')?.away_price ?? null, sp: r('spread')?.line ?? null, ou: r('total')?.line ?? null, details: g.odds.details }; }); return [g.id, { home: g.home.abbr, away: g.away.abbr, first: hist[0], last: hist.at(-1), n: hist.length, hist }]; }).filter(([, m]) => m.n));
+    return { ok: true, sport, splits: { ok: true, source: 'sample', book: 'DraftKings', error: null, fetched: Math.round((W.now - 9 * MIN) / 1000), games: games.map((g) => ({ away: side(g, false), home: side(g, true) })) }, movement, pollSeconds: 900 };
   }
 
   /* --------------------------------------------------------------- router
@@ -839,6 +932,7 @@
     if (tail === 'news') return news(W, sport, byId(sport, q.get('team')));
     if (tail === 'standings') return standings(W, sport, q);
     if (tail === 'rankings') return rankings(W, sport);
+    if (tail === 'powerindex') return {}; // no power index: the app falls back to its own college rating
     if (tail === 'injuries') return injuries(W, sport, W.now - 40 * MIN);
     if (tail === 'teams') return { sports: [{ leagues: [{ teams: TEAMS[sport].map((x) => ({ team: teamPayload(sport, x) })) }] }] };
     if (t) {
@@ -864,6 +958,7 @@
       return name && rest(TABLES[name] ? TABLES[name](W, opts) : [], u.search);
     }
     if (host.endsWith('.espn.com')) return espn(W, path, u.searchParams, opts);
+    if (host.endsWith('.onrender.com')) { W.opts = opts; const bets = path.match(/^\/api\/betting\/(\w+)\/report$/); return bets ? betting(W, bets[1]) : path.startsWith('/api/articles/') ? articles(W) : fantasy(W, path, u.searchParams); }
     if (host === 'raw.githubusercontent.com' || host === 'app.invalid') return file(W, path.split('/').pop());
     return undefined;
   }
@@ -936,6 +1031,12 @@
     }
     win.fetch = feed;
     win.XMLHttpRequest = class extends win.EventTarget { open() {} setRequestHeader() {} abort() {} send() { setTimeout(() => { this.onerror?.(); this.dispatchEvent(new win.Event('error')); }); } };
+
+    // Today's record card asks the record math for one model version, the one college football and
+    // baseball use; Models asks for each league's own. Here both get each league's own, so the two
+    // screens count the same sample rows. The real app is not changed.
+    let math;
+    put(win, 'SportsHubAI', { get: () => math, set: (v) => { math = Object.freeze({ ...v, evaluate: (rows, version) => v.evaluate(rows, typeof version === 'string' ? (sport) => win.SportsHubNFLLive?.versionFor(sport) ?? version : version) }); } });
 
     // 4. Pictures from other sites become letter badges before the page asks for them.
     const swap = (v) => (typeof v === 'string' && outside(v) ? picture(v) : v);
