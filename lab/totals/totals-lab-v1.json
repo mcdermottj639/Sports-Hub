@@ -1,0 +1,168 @@
+{
+ "version": {
+  "nfl": "nfl-totals-lab-v1",
+  "cfb": "cfb-totals-lab-v1"
+ },
+ "note": "Lab measurement, not a bet. Frozen before any 2025 or 2026 game was scored.",
+ "fit_through": 2024,
+ "sports": {
+  "nfl": {
+   "sport": "nfl",
+   "seasons": [
+    2010,
+    2024
+   ],
+   "n": 4078,
+   "inputs": [
+    "passSum",
+    "rushSum",
+    "qbSum",
+    "accuracySum",
+    "sackSum",
+    "successSum",
+    "explosiveSum",
+    "pace",
+    "level",
+    "pts",
+    "ppp_cap",
+    "indoor",
+    "neutral",
+    "division",
+    "short",
+    "playoffs",
+    "early"
+   ],
+   "weights": [
+    6.085550247536229,
+    4.354818607120041,
+    19.416483622098053,
+    0.18884705366211188,
+    -22.702966794728948,
+    10.65484049120548,
+    8.062163961780998,
+    0.40029327734810183,
+    -0.03963693975234582,
+    0.19805984408255897,
+    0.2104856301877899,
+    2.1210024333708546,
+    -0.45809849077995024,
+    -1.1935040726008255,
+    -0.27810706974033933,
+    0.4451650282249949,
+    0.07851495886432716
+   ],
+   "constant": 15.733374837175901,
+   "middle_shift": -0.6733673613075695,
+   "anchors": {
+    "closing": {
+     "n": 4078,
+     "inputs": [
+      "gap",
+      "lineDev",
+      "indoor",
+      "neutral",
+      "division",
+      "short",
+      "playoffs",
+      "early"
+     ],
+     "weights": [
+      0.003072435286380393,
+      -0.0036609402524427855,
+      0.7372418648523931,
+      -0.6524309380043946,
+      -0.5475222864532718,
+      -0.14173515662895875,
+      0.34835033310796865,
+      0.034972501554829304
+     ],
+     "constant": 0.460672518515121,
+     "middle_shift": -0.7921089034191837
+    },
+    "early": {
+     "n": 2657,
+     "inputs": [
+      "gap"
+     ],
+     "weights": [
+      0.3312166004370294
+     ],
+     "constant": 0.13709306437775567,
+     "middle_shift": -0.6211218433287764
+    }
+   },
+   "ratings": {
+    "pts": "p6_c0.7_h0"
+   },
+   "rule": null,
+   "inputs_cutoff": "Tuesday 12:00 UTC before the game"
+  },
+  "cfb": {
+   "sport": "cfb",
+   "seasons": [
+    2012,
+    2024
+   ],
+   "n": 9123,
+   "inputs": [
+    "pts",
+    "plays",
+    "ypp",
+    "epa",
+    "level",
+    "neutral",
+    "conference",
+    "postseason",
+    "early"
+   ],
+   "weights": [
+    0.39189536103165684,
+    0.2604776359285086,
+    1.0553524579734124,
+    12.18853179408714,
+    -0.23018609416428368,
+    -1.8243060961053261,
+    -0.4893246867360237,
+    0.5074224210294785,
+    0.01985358037552562
+   ],
+   "constant": -1.43659282208732,
+   "middle_shift": -0.7700515039165055,
+   "anchors": {
+    "closing": {
+     "n": 9123,
+     "inputs": [
+      "gap"
+     ],
+     "weights": [
+      0.12002153655629037
+     ],
+     "constant": 0.42329114886103836,
+     "middle_shift": -0.8222945084718788
+    },
+    "early": {
+     "n": 8592,
+     "inputs": [
+      "gap"
+     ],
+     "weights": [
+      0.3490426638707223
+     ],
+     "constant": 0.09434123041712938,
+     "middle_shift": -0.9130149907955603
+    }
+   },
+   "ratings": {
+    "pts": "p6_c0.7_h0",
+    "plays": "p3_c0.7_h0",
+    "ypp": "p6_c0.7_h45",
+    "epa": "p3_c0.7_h0"
+   },
+   "rule": {
+    "kind": "rebuilt",
+    "at_least": 4.0
+   },
+   "inputs_cutoff": "Sunday 10:00 UTC before the game"
+  }
+ }
+}

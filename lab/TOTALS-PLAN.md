@@ -142,4 +142,58 @@ read only.
 
 ## Changes after the plan
 
-None yet.
+All made on Dec 23 2026 before season 2025 or any rebuilt-model number for 2026 was opened.
+
+1. **Cutoffs match the app.** NFL inputs stop at Tuesday 12:00 UTC before the game, college
+   at Sunday 10:00 UTC. That is when the app freezes most picks. "Five days before" would
+   have dropped Sunday's game from a Thursday pick, which the app does see.
+2. **College 2026 covers all FBS games, not only ranked ones.** ESPN's per-game total equals
+   the app's last pregame quote in 79% of ranked games (0.28 points apart on average).
+   Order of use: the app's last quote inside three hours, else ESPN's number. ESPN writes
+   55.5 when it has no line, so its 55.5 rows are dropped unless the app has a quote.
+3. **Early lines got their own check.** The plan had college openers only. An archive of NFL
+   opening totals for 2011–2021 was found (no licence stated, used locally, not committed).
+   It sits inside the NFL fit seasons, so it was split in time: fit 2011–2018, choose
+   2019–2021. There are no NFL openers for 2022–2025; the 2026 early line is the one the app
+   saved.
+4. **What the fit and choose seasons said.**
+
+   | | NFL | College |
+   |---|---|---|
+   | Rebuilt family and penalty | C, 1000 | C, 1000 |
+   | Average miss on 2022–2024: line / official / rebuilt | 10.11 / 10.48 / 10.38 (n=854) | 12.50 / 12.95 / 12.82 (n=2,324) |
+   | Weight on "rebuilt minus closing line" | +0.003 | +0.10 |
+   | Weight on "rebuilt minus early line" | +0.32 (2011–2018) | +0.35 (2012–2021) |
+   | Pick rules that qualify against the closing line | none | gap 1, 2 or 3+ (53–54%), leaning over 68–72% |
+   | Pick rules that qualify against the early line | none (best 53.5%, low end 49.8%, n=724) | several |
+
+5. **Which college rule goes to the test.** The plan did not say how to choose among several
+   that qualify. The first idea was the highest low end of the 95% range on the choose
+   seasons, which gave "line-anchored, correction of 1 point or more" (55.2%, n=875). A
+   walk-forward (each season 2015–2024 predicted only from earlier seasons, against early
+   lines) then showed that rule is 91% unders, a lean more than a skill. So the choice is the
+   highest low end in the walk-forward: **pick when the rebuilt middle value is 4 or more
+   points from the early line.**
+
+   | College, walk-forward, early lines | Record | Win rate (95% range) | Line later moved toward the pick |
+   |---|---|---|---|
+   | Rebuilt, 4+ points apart (goes to the test) | 820–636 | 56.3% (53.8–58.8%) | +1.23 |
+   | Rebuilt, 3+ | 1,265–1,025 | 55.2% (53.2–57.3%) | +1.04 |
+   | Rebuilt, every game | 3,400–3,104 | 52.3% (51.1–53.5%) | +0.55 |
+   | Line-anchored, 1+ | 1,502–1,270 | 54.2% (52.3–56.0%) | +0.91 |
+   | Always under | 3,371–3,133 | 51.8% (50.6–53.0%) | +0.34 |
+   | Official formula, every game | 3,304–3,159 | 51.1% (49.9–52.3%) | |
+
+6. **No NFL rule goes to the test.** On its choose seasons (2019–2021) no rule had a low end
+   above 50%. The longer walk-forward (2014–2021) looks better, 3+ points apart 279–228,
+   55.0% (50.7–59.3%), but recent seasons are weak and there are no openers to check
+   2022–2025. NFL win rates against the 2026 early lines are reported for information, as a
+   lead to follow, not as a pass.
+7. **Single signals.** None passed. Wind of 15+ mph went under 54.3% on the fit seasons
+   (n=291, t=1.6). Taking the opposite side of the official NFL pick won 48.8% (n=3,154) and
+   49.7% (n=839). Extra looks beyond the plan's list, also not used: wind 10–14 mph, indoor
+   games, neutral sites, college results by bookmaker, with and without expected points.
+8. **Rehearsal.** The test code was run on seasons 2021 and 2024 with weights fitted through
+   2020. That caught a naming bug (the early line overwrote the "first four weeks" flag).
+9. The college schedule archive has no bowl games for 2020–2023, so bowls are thin in the
+   choose seasons.
