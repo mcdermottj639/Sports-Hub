@@ -380,6 +380,10 @@
     return agendaPending;
   }
   // The responsive surface reads the same feeds, locks and watchlist as the agenda.
+  // Spotlight policy only. Keep every game in the feed, watchlist and ticker.
+  function manualSpotlight(sport,g) {
+    return sport==='nfl'&&[g.away,g.home].some(t=>t?.abbr==='PHI');
+  }
   function hubSnapshot() {
     const watch = readWatch();
     const cloud = root.SportsHubCloudAI?.cached?.() || {rows:[]};
@@ -416,6 +420,7 @@
     list.slice(0,isToday ? list.length : agendaLimit).forEach(({sport,g,markets,book,read,savedScore}) => {
       const saved = !!(savedScore || g.__stale || root.navigator?.onLine === false);
       const row = document.createElement('div'); row.className = 'desk-game' + (read.hot ? ' desk-game-hot' : '');
+      if(manualSpotlight(sport,g))row.dataset.manualSpotlight='true';
       const status = gameState(g), started = status !== 'scheduled';
       const tag = status === 'live' ? (g.statusText || 'In progress') : status === 'final' ? 'Final' : dateText(g.date);
       const ml = side => !started && read.moneyline[side] ? `<small class="desk-ml">ML ${escape(read.moneyline[side])}</small>` : '';
@@ -478,20 +483,123 @@
     }
     await loadAgenda();
   }
+  // Use the same admitted rows as Today. Prefer fresh over cached when
+  // the daily and weekly scoreboards completed independently.
+  function watchScores() {
+    const scores=new Map();
+    for(const row of [...todayGames,...games]){
+      const k=C.key(row.sport,row.g.id),old=scores.get(k);
+      if(!old || ((old.savedScore||old.g.__stale)&&!row.savedScore&&!row.g.__stale))scores.set(k,row);
+    }
+    return scores;
+  }
+  function watchStatus(card,row) {
+    const g=row?.g, state=g?gameState(g):'missing';
+    const saved=row?.savedScore||g?.__stale||root.navigator.onLine===false;
+    const live=state==='live'&&!saved;
+    const status=card.querySelector('.watch-status');
+    card.dataset.phase=live?'live':state==='final'?'final':'other';
+    if(!g)status.textContent=agendaLoaded?'No current score':'Waiting for scores';
+    else if(state==='scheduled')status.textContent=saved?'Saved schedule':Date.parse(g.date)<Date.now()?'Check start time':'Scheduled · ESPN';
+    else {
+      const detail=state==='final'?'Final':g.statusText||'In progress';
+      status.textContent=[saved?'Saved score':live?'Live':'ESPN',
+        (g.away.score??'–')+' – '+(g.home.score??'–'),detail,live?'ESPN':''].filter(Boolean).join(' · ');
+    }
+  }
+  // Session-only filters, never written to the saved games or preferences.
+  function watchTools(host){
+    if($d('watch-tools'))return;
+    const bar=document.createElement('div');
+    bar.id='watch-tools';
+    bar.innerHTML=`<div class="watch-search"><input id="watch-find" aria-label="Search saved teams, leagues and notes" type="search" autocomplete="off" placeholder="Team, league or note"><button type="button" id="watch-reset">Reset</button></div>
+      <div class="watch-modes" role="group" aria-label="Filter saved games">${[['all','All'],['live','Live'],['final','Final'],['notes','Notes']].map(([key,label])=>`<button type="button" data-wf="${key}" aria-pressed="${key==='all'}">${label} <span></span></button>`).join('')}</div>
+      <div role="status" id="watch-count"></div>`;
+    const info=host.parentElement.querySelector('.desk-watch-info');
+    const help=document.createElement('details');
+    help.innerHTML='<summary>Saved on this device</summary>';
+    help.append(info.querySelector('p'));
+    info.prepend(help);
+    info.classList.add('watch-help');
+    host.before(bar);
+    const input=bar.querySelector('input');
+    input.addEventListener('input',filterWatch);
+    bar.addEventListener('click',e=>{
+      const btn=e.target.closest('button');if(!btn)return;
+      const mode=btn.dataset.wf||'all';
+      if(!btn.dataset.wf){input.value='';input.focus({preventScroll:true});}
+      bar.querySelectorAll('[data-wf]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.wf===mode)));
+      filterWatch();
+    });
+    host.addEventListener('focusout',()=>requestAnimationFrame(()=>filterWatch()));
+  }
+  function filterWatch(){
+    const bar=$d('watch-tools'),host=$d('desk-watch-items');
+    if(!bar)return;
+    const cards=host.querySelectorAll('.desk-watch-card');
+    bar.hidden=!cards.length;
+    if(!cards.length)return;
+    const tokens=$d('watch-find').value.toLowerCase().trim().split(/\s+/);
+    const mode=bar.querySelector('[aria-pressed=true]').dataset.wf;
+    const counts={all:0,live:0,notes:0,final:0};
+    let editing=false;
+    for(const card of cards){
+      const note=card.querySelector('textarea'),hasNote=!!note.value.trim();
+      const matches=(card.dataset.teams+' '+note.value).toLowerCase();
+      const match=tokens.every(t=>matches.includes(t));
+      const phase=card.dataset.phase;
+      if(match){
+        counts.all++;
+        if(hasNote)counts.notes++;
+        if(phase==='live'||phase==='final')counts[phase]++;
+      }
+      const show=match&&(mode==='all'||phase===mode||(mode==='notes'&&hasNote));
+      const keep=!show&&card.contains(document.activeElement);
+      if(keep)editing=true;
+      card.hidden=!show&&!keep;
+    }
+    bar.querySelectorAll('[data-wf]').forEach(b=>b.querySelector('span').textContent=counts[b.dataset.wf]);
+    const count=counts[mode];
+    const message=editing?'Keeping your edit open':count?`${count} of ${cards.length} saved games`:
+      mode==='live'&&!root.navigator.onLine?'Offline · Reset to see saved scores':'No matches · Reset to see all saved games';
+    if($d('watch-count').textContent!==message)$d('watch-count').textContent=message;
+  }
   function paintWatchlist() {
     const host=$d('desk-watch-items'); if(!host)return;
-    // A background feed refresh must never replace a note being edited.
-    if(host.contains(document.activeElement) && document.activeElement.matches('textarea'))return;
+    watchTools(host);
+    const scores=watchScores();
+    const focused=host.contains(document.activeElement)?document.activeElement:null;
+    // Keep the editor and selection intact, even when the score goes offline.
+    if(host.contains(document.activeElement) && document.activeElement.matches('textarea')){
+      for(const card of host.querySelectorAll('.desk-watch-card'))watchStatus(card,scores.get(card.dataset.watchKey));
+      filterWatch();
+      return;
+    }
     const list=readWatch();
     host.innerHTML=list.length?'':`<div class="desk-empty desk-empty-large">${icon('watchlist')}<h3>A shortlist that’s yours.</h3><p>Bookmark games from Today or the model board. Keep the matchups you care about together, and add your own notes.</p>${button('today','Find a game','desk-primary')}</div>`;
     list.forEach(item=>{
       const card=document.createElement('article');card.className='desk-watch-card';
-      const current=games.find(x=>C.key(x.sport,x.g.id)===C.key(item.sport,item.id));
-      const status=current ? gameState(current.g) : null;
-      card.innerHTML=`<div class="desk-watch-head"><div><span class="desk-eyebrow">${escape(LEAGUES[item.sport].label)} · ${escape(dateText(item.date,true))}</span><h3>${escape(item.away)} <span>at</span> ${escape(item.home)}</h3>${status && status!=='scheduled' ? `<p>${escape(current.g.away.score??'–')} – ${escape(current.g.home.score??'–')} · ${escape(current.g.statusText || status)}</p>`:''}</div><button type="button" class="desk-remove" data-watch-remove="${escape(C.key(item.sport,item.id))}" aria-label="Remove ${escape(item.away+' at '+item.home)} from watchlist">Remove</button></div><label class="desk-note-label" for="note-${item.sport}-${item.id}">Your note <span data-note-status>Saved on this device</span></label><textarea id="note-${item.sport}-${item.id}" data-watch-note="${escape(C.key(item.sport,item.id))}" maxlength="800" rows="2" placeholder="What are you watching for?">${escape(item.note)}</textarea><button type="button" class="desk-link" data-desk-game="${escape(C.key(item.sport,item.id))}">Open game report ${icon('arrow')}</button>`;
+      card.dataset.watchKey=C.key(item.sport,item.id);
+      const current=scores.get(card.dataset.watchKey);
+      card.innerHTML=`<div class="desk-watch-head"><div><span class="desk-eyebrow">${escape(LEAGUES[item.sport].label)} · ${escape(dateText(item.date,true))}</span><h3>${escape(item.away)} <span>at</span> ${escape(item.home)}</h3><p class="watch-status"></p></div><button type="button" class="desk-remove" data-watch-remove="${escape(C.key(item.sport,item.id))}" aria-label="Remove ${escape(item.away+' at '+item.home)} from watchlist">Remove</button></div><label class="desk-note-label" for="note-${item.sport}-${item.id}">Your note <span data-note-status>Saved on this device</span></label><textarea id="note-${item.sport}-${item.id}" data-watch-note="${escape(C.key(item.sport,item.id))}" maxlength="800" rows="2" placeholder="What are you watching for?">${escape(item.note)}</textarea><button type="button" class="desk-link" data-desk-game="${escape(C.key(item.sport,item.id))}">Open game report ${icon('arrow')}</button>`;
+      card.dataset.teams=[item.sport,LEAGUES[item.sport].label,item.away,item.home,current?.g.away.abbr,current?.g.home.abbr].join(' ');
+      watchStatus(card,current);
       if(current){const marks=document.createElement('div');marks.className='desk-watch-crests';marks.innerHTML=teamMark(current.g.away)+`<span>vs</span>`+teamMark(current.g.home);card.prepend(marks);}
+      const report=card.querySelector('[data-desk-game]');
+      report.setAttribute('aria-label','Open game report for '+item.away+' at '+item.home);
+      card.querySelector('.desk-watch-head').after(report);
+      const line=document.createElement('div');line.className='watch-line';
+      if(current)line.append(card.querySelector('.desk-watch-crests'));
+      line.append(card.querySelector('.watch-status'));card.prepend(line);
       host.appendChild(card);
     });
+    filterWatch();
+    if(focused){
+      const key=focused.closest('article')?.dataset.watchKey;
+      const card=Array.from(host.children).find(n=>n.dataset.watchKey===key&&!n.hidden);
+      const next=card?.querySelector(focused.matches('[data-desk-game]')?'[data-desk-game]':'[data-watch-remove]');
+      (next||host.querySelector('article:not([hidden]) [data-desk-game]')||($d('watch-tools').hidden?host.querySelector('button'):$d('watch-find')))?.focus({preventScroll:true});
+    }
   }
   async function renderWatchlist() { paintWatchlist(); await loadAgenda(); }
   function renderResearch() {
@@ -628,6 +736,7 @@
     window.addEventListener('offline', () => {
       games = games.map(savedRow);
       todayGames = todayGames.map(savedRow);
+      paintWatchlist();
       paintAgenda();
     });
     window.addEventListener('sportshub:live-scores', e => {
@@ -640,7 +749,7 @@
     $d('desk-board-fold').addEventListener('toggle',e=>{try{localStorage.setItem('sportshub:desk:board-open',String(e.target.open));}catch(_){}});
     try{$d('desk-board-fold').open=localStorage.getItem('sportshub:desk:board-open')==='true';}catch(_){}
   }
-  root.SportsHubDesk=Object.freeze({init,hubSnapshot,renderHome,renderResearch,renderWatchlist,renderExplore,addWatchControl,onTab,restoreRoute,navigate,syncAI,syncResearch,syncLab,labReturn,backFromLab,openLab,reportClosed,paintBrief,focusSection});
+  root.SportsHubDesk=Object.freeze({init,manualSpotlight,hubSnapshot,renderHome,renderResearch,renderWatchlist,renderExplore,addWatchControl,onTab,restoreRoute,navigate,syncAI,syncResearch,syncLab,labReturn,backFromLab,openLab,reportClosed,paintBrief,focusSection});
 })(globalThis);
 
 /* ===== v394 Today extras: model record tiles (3), model vs market bar (4), biggest edge (16). Display only: every figure is read from what

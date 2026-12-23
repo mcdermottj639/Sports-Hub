@@ -688,3 +688,97 @@ html:not([data-duo-pose]) body.desk-shell #hub-models[open] .hm-days {max-height
 .se-crest img[data-team-logo][hidden] {display:none!important}
 .se-crest b {color:#18334c}
 html:not([data-duo-pose]) body.desk-shell #hub-models[open] .hm-right h2:has(+.hm-inspector){display:none}
+
+/* One league at a time. The native picker stays in the safe part of the
+   phone header and shares the tab row on wide displays. */
+.hub-view .hubBrowse{display:flex;align-items:center;justify-content:center;min-width:0;gap:2px}
+.hub-view .hubBrowse button{display:grid;place-items:center;flex:0 0 44px;height:44px;color:var(--accent);border-radius:12px}
+.hub-view .hubBrowse button:disabled{opacity:.38;cursor:default;color:var(--muted)}
+.hub-view .hubBrowse button:enabled:hover{background:var(--soft)}
+.hub-view .hubBrowse label{position:relative;display:flex;align-items:center;justify-content:center;width:120px;min-height:44px;min-width:44px;color:var(--accent);margin:0}
+.hub-view .hubBrowse label span{display:flex;align-items:center;pointer-events:none;gap:3px;background:var(--soft);padding:6px 10px;border-radius:16px;white-space:nowrap;font-size:13px;font-weight:750}
+.hub-view .hubBrowse label .hic{width:14px;height:14px}
+.hub-view .hubBrowse select{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;cursor:pointer;font-size:16px}
+.hub-view .hubBrowse label:focus-within{outline:2px solid var(--accent);outline-offset:-2px;border-radius:12px}
+.hub-view .hubGameNav .hubBrowse{border-bottom:1px solid var(--line)}
+#hub-sheet .hubSheetTop:has(.hubBrowse){gap:0;padding-left:6px}
+#hub-sheet .hubBrowse{flex:auto}
+@container (max-width:350px){
+ .hub-view .hubBrowse label span{font-size:11px;padding-inline:4px;gap:1px}
+ .hub-view .hubBrowse label .hic{display:none}
+ .hub-view .hubBrowse{gap:0}
+}
+@container (min-width:620px){
+ .hub-view .hubGameNav{display:flex}
+ .hub-view .hubGameNav .hubBrowse{flex:0 0 225px;padding-inline:6px;border-right:1px solid var(--line)}
+ .hub-view .hubGameNav .hubTabs{flex:1;min-width:0}
+}
+
+/* Watchlist controls fit the narrow pane as well as the folded display. */
+#watch-tools {margin:0 0 12px;container-type:inline-size}
+#watch-tools[hidden],#desk-watch-items article[hidden]{display:none!important}
+#watch-tools .watch-search,#watch-tools .watch-modes{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#watch-tools .watch-modes{grid-template-columns:repeat(4,minmax(0,1fr));margin-block:8px}
+#watch-tools :is(input,button){background:var(--sf);color:var(--ink);border:1px solid var(--tr);border-radius:11px;min-height:44px;min-width:0;font:inherit}
+#watch-tools input{padding:0 10px;font-size:16px;width:100%}
+#watch-tools button{font-size:14px;font-weight:750;padding:4px 6px;cursor:pointer}
+#watch-tools button span{font-variant-numeric:tabular-nums;display:inline-block;margin-left:3px}
+#watch-tools button[aria-pressed=true]{background:var(--ac);color:var(--sf);border-color:var(--ac)}
+#watch-tools :focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+#watch-count{color:var(--gy);font-size:13px;line-height:1.45}
+#desk-watch-items .desk-watch-head>div{min-width:0;overflow-wrap:anywhere}
+#desk-watch-items .desk-remove{min-height:44px;flex:none}
+#desk-watch-items .watch-status{font:650 13px/1.45 var(--hub-font);color:var(--gy);font-variant-numeric:tabular-nums}
+#desk-watch-items [data-phase=live] .watch-status{color:var(--ac)}
+@container (max-width:350px){
+ #watch-tools button{font-size:12px;padding-inline:2px}
+ #watch-tools button span{display:block;margin:1px 0 0}
+}
+#main-content #watchlist .watch-help {padding:0;flex-flow:row wrap;align-items:flex-start;gap:0 6px;background:none;border:0;margin:0 0 4px}
+#watchlist .watch-help details{flex:1;min-width:0}
+#watchlist .watch-help summary,#watchlist .watch-help button{min-height:44px;line-height:1.4;font:650 13px/1.4 var(--hub-font);color:var(--ac);cursor:pointer}
+#watchlist .watch-help summary{padding:13px 0}
+#watchlist .watch-help details[open]{flex-basis:100%}
+#watchlist .watch-line{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+#main-content #watchlist .watch-line .desk-watch-crests{margin:0;gap:4px}
+#main-content #watchlist .watch-line .desk-team-mark{width:34px;height:34px;background:#fff;color:#18334c;font-size:11px}
+#watchlist .watch-line p{margin:0;overflow-wrap:anywhere}
+#watchlist .desk-remove{color:var(--ac);font-weight:700}
+#watch-tools input::placeholder{color:var(--gy);opacity:1}
+:root[data-duo-pose=seated] #watch-tools .watch-search{grid-area:search}
+:root[data-duo-pose=seated] #watch-tools .watch-modes{grid-area:modes;margin:0}
+:root[data-duo-pose=seated] #watch-count{grid-area:count}
+@media(min-width:620px){
+ :root[data-duo-pose=seated] #watch-tools:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);grid-template-areas:"search modes" "count count";gap:6px}
+}
+#main-content #watchlist .desk-watch-head h3{margin-block:5px 2px}
+#main-content #watchlist .desk-watch-card .desk-link{min-height:44px;margin:0;font-size:14px}
+#main-content #watchlist .desk-note-label{margin:4px 0 6px}
+
+/* Today keeps the featured game and the record shortcut in one scope. */
+.hub-view .hubFocusBar{order:-2;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px var(--edge);flex-wrap:wrap;background:var(--paper);color:var(--ink);border-radius:12px;font-size:13px;font-weight:700}
+.hubFocusBar [role="group"]{display:flex;background:var(--bg);border-radius:12px;padding:0 2px}
+.hub-view .hubFocusBar button{min-height:44px;min-width:54px;padding:0 9px;border-radius:10px;color:var(--muted)}
+.hub-view .hubFocusBar [aria-pressed="true"]{color:var(--accent);background:var(--paper);box-shadow:inset 0 0 0 2px var(--accent)}
+.hub-view .hubFocusBar .hubRecords{display:inline-flex;align-items:center;gap:5px;color:var(--accent);padding:0 3px}
+.hubFocusBar .hubRecords svg{width:15px;height:15px}
+.hub-view .hubFocusBar button:focus-visible{outline:3px solid var(--hub-violet);outline-offset:1px}
+.hubFocusStatus{font-size:12px;color:var(--muted)}
+@container (max-width:365px){.hubFocusStatus{display:none}}
+
+/* Neutral slate. The ticker remains independent of the featured game. */
+.hubSlate{border-radius:16px;background:var(--hub-paper);color:var(--hub-ink);overflow:auto;min-width:0;font:600 14px/1.4 var(--hub-font)}
+.hubSlate header,#duo-feature .hubSlate{background:linear-gradient(110deg,#071b40,#10499a 68%,#00676f);color:white;padding:16px 18px}
+.hubSlate small{font-size:11px;font-weight:800;letter-spacing:.1em}
+.hub-view .hubSlate header small,#duo-feature .hubSlate small{color:#79ffe0}
+.hubSlate h2,#duo-feature .hubSlate h2{color:inherit;font:900 32px/1.1 var(--hub-display);margin:5px 0 12px}
+.hubTotals{display:flex;gap:8px 22px;flex-wrap:wrap;font-size:13px}
+.hubTotals b{font-size:20px;font-weight:800;margin-right:6px}
+.hubSlateNav,.hubLeague{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:4px 14px;border-bottom:1px solid var(--hub-line)}
+.hubLeague select{flex:1;min-width:0;max-width:180px;color:var(--hub-ink);background:var(--hub-bg);border:1px solid var(--hub-line);border-radius:10px;min-height:44px;padding:4px;font-size:16px}
+.hubLeague select:focus-visible{outline:2px solid var(--hub-accent)}
+.hub-view .hubLeague button,#duo-feature .hubSlate button{display:flex;align-items:center;min-height:44px;color:var(--hub-accent);font:700 13px var(--hub-font);background:var(--hub-paper);border:0;border-radius:10px}
+#duo-feature .hubSlate button{padding:6px 14px}
+.hubLeague svg{width:15px;height:15px}
+@container(max-width:440px){.hub-view .hubFocusBar .hubFocusStatus{display:none}.hub-view .hubFocusBar [role=group] button{min-width:44px;padding-inline:7px}}
+#duo-feature .duo-return-auto{align-self:center;flex:none;min-height:44px;padding:6px 18px;border:1px solid var(--hub-line);border-radius:12px;background:var(--hub-paper);color:var(--hub-accent);font:700 14px var(--hub-font)}
