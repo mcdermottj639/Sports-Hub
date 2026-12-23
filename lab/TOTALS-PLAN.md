@@ -177,12 +177,12 @@ All made on Dec 23 2026 before season 2025 or any rebuilt-model number for 2026 
 
    | College, walk-forward, early lines | Record | Win rate (95% range) | Line later moved toward the pick |
    |---|---|---|---|
-   | Rebuilt, 4+ points apart (goes to the test) | 820–636 | 56.3% (53.8–58.8%) | +1.23 |
-   | Rebuilt, 3+ | 1,265–1,025 | 55.2% (53.2–57.3%) | +1.04 |
-   | Rebuilt, every game | 3,400–3,104 | 52.3% (51.1–53.5%) | +0.55 |
-   | Line-anchored, 1+ | 1,502–1,270 | 54.2% (52.3–56.0%) | +0.91 |
+   | Rebuilt, 4+ points apart (goes to the test) | 827–642 | 56.3% (53.7–58.8%) | +1.24 |
+   | Rebuilt, 3+ | 1,261–1,030 | 55.0% (53.0–57.1%) | +1.04 |
+   | Rebuilt, every game | 3,412–3,092 | 52.5% (51.2–53.7%) | +0.56 |
+   | Line-anchored, 1+ | 1,513–1,289 | 54.0% (52.1–55.8%) | +0.91 |
    | Always under | 3,371–3,133 | 51.8% (50.6–53.0%) | +0.34 |
-   | Official formula, every game | 3,304–3,159 | 51.1% (49.9–52.3%) | |
+   | Official formula, every game | 3,304–3,159 | 51.1% (49.9–52.3%) | +0.12 |
 
 6. **No NFL rule goes to the test.** On its choose seasons (2019–2021) no rule had a low end
    above 50%. The longer walk-forward (2014–2021) looks better, 3+ points apart 279–228,
