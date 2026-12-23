@@ -58,7 +58,7 @@ function loadApp(pred = {}) {
     script.runInContext(s);
   }
   for (const name of ['heatCls', 'countMoves', 'priceGrade', 'marketHomeProb', 'pickedPrice', 'pickTier', 'marketGap', 'atsRead', 'atsCall', 'projectionOnly', 'projectionText', 'totalRead', 'buildBoard', 'marketProbabilityFor', 'marketProbabilityHTML',
-    'pickSnapshot', 'recordPick', 'recordAtsPick', 'recordTotalPick', 'commitRow', 'comparisonGraphic', 'moneylineValuesHTML', 'nflNoBet', 'compactMarketsHTML', 'marketRowsHTML', 'aiPickHead', 'gameReportHTML']) {
+    'pendingPickText', 'pickSnapshot', 'recordPick', 'recordAtsPick', 'recordTotalPick', 'commitRow', 'comparisonGraphic', 'moneylineValuesHTML', 'nflNoBet', 'compactMarketsHTML', 'marketRowsHTML', 'aiPickHead', 'gameReportHTML']) {
     const m = app.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm')); assert.ok(m, name); vm.runInContext(m[0], s);
   }
   s.pending = () => JSON.parse(store.get('sportshub:pending') || '{}');
@@ -123,6 +123,26 @@ test('game report: football total is a projection before kickoff and is not grad
     assert.match(after, /final total 44</); assert.doesNotMatch(after, /HIT|MISS/);
   }
   assert.match(card('mlb', game({ odds: { ...game().odds, ou: 8.5 } }), { ...pred, projMargin: null, projTotal: 6.6 }), /Under 8\.5 · 1\.9 runs/);
+});
+
+test('waiting list, team trends and model info name no football side either', async () => {
+  const s = loadApp();
+  for (const sport of ['nfl', 'cfb']) assert.equal(s.pendingPickText({ sport, t: 1, pick: 'UNDER', line: 52.5, proj: 46.9 }), 'Model 46.9 · line 52.5');
+  assert.equal(s.pendingPickText({ sport: 'nba', t: 1, pick: 'OVER', line: 224.5, proj: 231 }), 'OVER 224.5');
+  assert.equal(s.pendingPickText({ sport: 'nfl', pick: 'Buffalo Bills' }), 'Buffalo Bills');
+
+  const box = () => ({ html: '', appendChild(x) { this.html += x.html; } });
+  s.el = (_tag, _cls, html = '') => ({ html, appendChild(x) { this.html += x.html; } });
+  s.teamProfile = async () => ({ gp: 12, ppg: 35, papg: 34, streak: 0, last10: { w: 5, l: 5 } });
+  vm.runInContext(app.match(/^const TOTALS = .*$/m)[0] + app.match(/^async function renderAiTrends\([^]*?^}/m)[0], s);
+  const teams = [{ home: { id: '1', name: 'Broncos' }, away: { id: '2', name: 'Bills' } }];
+  for (const sport of ['nfl', 'cfb']) { const c = box(); await s.renderAiTrends(c, sport, teams, []); assert.match(c.html, /games averaging 69\.0 pts/); assert.doesNotMatch(c.html, /trending/); }
+  s.teamProfile = async () => ({ gp: 12, ppg: 120, papg: 119, streak: 0, last10: { w: 5, l: 5 } });
+  const nba = box(); await s.renderAiTrends(nba, 'nba', teams, []); assert.match(nba.html, /overs trending/);
+
+  const row = app.match(/\$\{projectionOnly\(sport, 'total'\)\s+\? row\('Total', '([^']+)'\)\s+: row\('Total', `plays at/);
+  assert.ok(row, 'model info swaps the "plays at" rule for the projection wording'); assert.match(row[1], /never an over or under/);
+  assert.doesNotMatch(app, /to pick over or under/);
 });
 
 // ---- Today ----
@@ -210,6 +230,14 @@ test('Matchup Lab shows the saved projection beside the market, and the saved si
   const done = { ...g, status: 'Final', home: { abbr: 'DEN', score: 20 }, away: { abbr: 'BUF', score: 24 } };
   const after = M.modelHTML({ ...slate, leagues: { nfl: { games: [done], teams: [] } } }, 'nfl', done, [total(won)], {});
   assert.match(pick(after), /<strong>UNDER 52\.5<\/strong>/); assert.match(after, /Won/);
+});
+
+test('the football study list prints the projection, not the side', () => {
+  globalThis.SportsHubFootballResearch = require('../supabase/functions/_shared/football-research-core.js');
+  require('../football-development.js');
+  const { savedText } = globalThis.SportsHubFootballDevelopment;
+  assert.equal(savedText(total({ sport: undefined })), 'total Model 46.9 · line 52.5');
+  assert.equal(savedText({ market: 'spread', selection: 'DEN +3', price: -107, provider: 'DraftKings' }), 'spread DEN +3 · -107 · DraftKings');
 });
 
 test('the Market Check page uses the same rule and wording as the app', () => {

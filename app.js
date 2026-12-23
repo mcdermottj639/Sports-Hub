@@ -4510,7 +4510,7 @@ function recordPanel(det, pend, sport) {
       const d = String(e.date || '');
       const dd = d.length === 8 ? `${Number(d.slice(4, 6))}/${Number(d.slice(6, 8))}` : '';
       const mark = e.a ? '📐' : e.t ? '🎯' : '';
-      const pk = !e.t ? e.pick : projectionOnly(e.sport, 'total') ? projectionText(e.proj, e.line) : `${e.pick} ${e.line}`;
+      const pk = pendingPickText(e);
       return `<div class="rep-pick" style="opacity:.72"><span class="rep-i">⏳${mark}</span><span class="rep-m">${esc(e.m || '')}</span><span class="rep-p">${esc(pk || '')}${e.conf ? ` <span class="rep-cf">${e.conf}%</span>` : ''}</span><span class="rep-d">${dd}</span></div>`;
     }).join('');
     box.insertAdjacentHTML('beforeend', pRows + pShRow + pendRows +
@@ -4875,6 +4875,11 @@ function heatCls(edge, bar) {
 // v401: which markets show a projection and never a side (market-check-status.js).
 function projectionOnly(sport, market) { return !!globalThis.SportsHubMarketStatus?.projectionOnly(sport, market); }
 function projectionText(projection, line) { return globalThis.SportsHubMarketStatus.projectionText(projection, line); }
+// One row of the "Logged, awaiting results" list.
+function pendingPickText(e) {
+  if (!e.t) return e.pick;
+  return projectionOnly(e.sport, 'total') ? projectionText(e.proj, e.line) : `${e.pick} ${e.line}`;
+}
 
 // The model's raw totals read, same idea: always computed, flagged for whether
 // it clears the sport's own floor.
