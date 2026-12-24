@@ -303,11 +303,11 @@
     if (status === 'final') return '';
     const mcWord = { edge:'Edge', watch:'Watch' };
     const chip = c => c.projection ? `<span class="desk-chip proj" title="A projection, not a pick"><small>${escape(c.label)}</small><b>${escape(c.value)}</b><em>${escape(c.note)}</em></span>`
-      : `<span class="desk-chip${c.hot?' hot':''}${c.off?' off':''}"${c.off?' title="Market Check: this market has a losing record, so its picks get no label"':mcWord[c.status]?' title="Market Check: lab measurement, not a bet"':''}><small>${escape(c.label)}${mcWord[c.status]?` · ${mcWord[c.status]}`:''}</small><b>${escape(c.value)}</b></span>`;
+      : `<span class="desk-chip${c.hot?' hot':''}${c.off?' off':''}"${c.flags?' data-flagged':''}${c.off?' title="Market Check: this market has a losing record, so its picks get no label"':mcWord[c.status]?' title="Market Check: lab measurement, not a bet"':''}><small>${escape(c.label)}${mcWord[c.status]?` · ${mcWord[c.status]}`:''}</small><b>${escape(c.value)}</b></span>`;
     const lineRow = read.line ? `<span class="desk-line"><span>${escape(read.line)}</span>${book.pregame?'<small>pregame line</small>':''}</span>` : '';
     const chips = read.chips.length ? `<span class="desk-chips">${read.chips.map(chip).join('')}</span>`
       : `<span class="desk-read-none">${root.SportsHubKnownTeams?.waiting(g) ? 'Waiting for both teams' : 'No saved forecast for this game yet'}</span>`;
-    const foot = [read.chips.length && read.savedAt ? `Model saved ${read.savedAt}` : '', read.proj].filter(Boolean);
+    const foot = [read.chips.length && read.savedAt ? `Model saved ${read.savedAt}` : '', ...(read.chips.find(c => c.flags)?.flags || []), read.proj].filter(Boolean);
     const shortMove = text => String(text || '').replace('Model win chance ', 'Win chance ').replace('percentage points', 'pts').replace(/^Model /, '').replace(/^covers/, 'Covers').replace(/^misses/, 'Misses').replace(/^over/, 'Over').replace(/^under/, 'Under');
     const moves = (read.moves || []).length ? `<span class="desk-moves" aria-label="Saved and current lines"><span class="desk-move-heading"><b>Line changes</b><small>Saved → Now</small></span>${read.moves.map(m=>`<span class="desk-move-row ${m.ok===false?'off':m.ok?'ok':''}"><b class="desk-move-market">${m.market==='moneyline'?'ML':m.market==='spread'?'Spread':'Total'}</b><span class="desk-move-values"><span>${escape(m.saved)}</span><span aria-hidden="true">→</span><span><strong>${escape(m.current)}</strong></span></span><small class="desk-move-meaning" title="${escape(m.assessment)}">${escape(shortMove(m.assessment))}</small></span>`).join('')}</span>` : '';
     return `${lineRow}${chips}${foot.length?`<span class="desk-read-foot">${foot.map(t=>`<span>${escape(t)}</span>`).join('')}</span>`:''}${moves}`;
@@ -791,7 +791,7 @@
     if (!me || me.ml == null || !(model >= 0 && model <= 100)) return null;
     var mkt = implied(me.ml) * 100;
     var meta = main.querySelectorAll('.desk-game-meta > span');
-    return { row: row, pick: pick, opp: opp ? opp.abbr : '', model: model, mkt: mkt, edge: model - mkt, ml: me.ml,
+    return { row: row, flagged: chip.hasAttribute('data-flagged'), pick: pick, opp: opp ? opp.abbr : '', model: model, mkt: mkt, edge: model - mkt, ml: me.ml,
       sport: txt(meta[0]), when: txt(meta[1]), line: txt(main.querySelector('.desk-line')),
       saved: txt(row.querySelector('.desk-saved-signal')) };
   }
@@ -813,11 +813,11 @@
     else { var chips = main.querySelector('.desk-chips'); chips.parentNode.insertBefore(el, chips.nextSibling); }
   }
 
-  // 16) Biggest edge among the games in view.
+  // 16) Biggest edge among the games in view. Lab: a forecast with a quality flag never leads.
   function paintSpot(card, reads) {
     var host = card.querySelector('.shx-spot');
     var best = null;
-    reads.forEach(function (r) { if (r.edge > 0 && (!best || r.edge > best.edge)) best = r; });
+    reads.forEach(function (r) { if (r.edge > 0 && !r.flagged && (!best || r.edge > best.edge)) best = r; });
     if (!best) { if (host) host.remove(); return; }
     var eyebrow = ['Biggest model gap', best.sport, best.when].filter(Boolean).join(' · ');
     var bits = ['Model ' + pct(best.model) + '% vs ' + pct(best.mkt) + '% from ML ' + mlText(best.ml)];

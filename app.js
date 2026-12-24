@@ -5493,6 +5493,9 @@ function boardNote() {
 // model a second time — no extra ESPN calls, and the three surfaces can't
 // disagree about what the model said, which is the same reason buildBoard is
 // shared by Home and AI Picks in the first place.
+// Lab: the group a game is listed under. A provisional forecast (an unconfirmed quarterback,
+// for example) keeps its pick and its own tier, but its gap leads nothing and takes no rank.
+const shownTier = (r) => (r.p?.provisional || r.p?.football?.candidate?.provisional ? null : r.tier);
 const MODEL_TODAY = { byGame: new Map(), line: '' };
 // Saved gap tiers, named as gaps. "Edge" is a Market Check word only.
 const RAIL_TIER = {
@@ -5502,7 +5505,7 @@ const RAIL_TIER = {
 function noteModelToday(rows) {
   rows.forEach((r) => {
     if (!r.g?.id || !r.p) return;
-    const t = RAIL_TIER[r.tier];
+    const t = RAIL_TIER[shownTier(r)];
     // A game with no side play still has a read worth carrying — the spread or
     // the total that put it on the board.
     const pick = t ? `${(r.p.winner.abbr || r.p.winner.name)} ${r.p.conf}%`
@@ -5522,7 +5525,7 @@ function noteModelToday(rows) {
 // that is wrong the moment the slate turns over.
 function paintBotBar(rows) {
   const live = rows.filter((r) => AI_MATH.pregame(r.g));
-  const n = (t) => live.filter((r) => r.tier === t).length;
+  const n = (t) => live.filter((r) => shownTier(r) === t).length;
   const bits = [];
   const a = n('alert'), b = n('best'), e = n('edge'), l = n('lean');
   const gaps = a + b + e;
@@ -5582,7 +5585,7 @@ async function renderHomeBoard() {
   const live = rows.filter((r) => AI_MATH.pregame(r.g));
   // 🚨 Red alerts sort ABOVE everything, whatever their gap — that's the
   // owner's rule, and it's why they sort by tier first rather than by gap.
-  const plays = live.filter((r) => r.tier === 'alert' || r.tier === 'best' || r.tier === 'edge')
+  const plays = live.filter((r) => ['alert', 'best', 'edge'].includes(shownTier(r)))
     .sort((a, b) => (b.tier === 'alert' ? 1 : 0) - (a.tier === 'alert' ? 1 : 0)
       || (b.gap ?? -1) - (a.gap ?? -1) || (b.p?.conf || 0) - (a.p?.conf || 0));
   // Football is a spread market first, so ATS calls sit on the board beside
@@ -5592,8 +5595,8 @@ async function renderHomeBoard() {
   const totals = live.filter((r) => r.tot && !r.tot.researchOnly).sort((a, b) =>
     (b.tot.tier === 'best' ? 1 : 0) - (a.tot.tier === 'best' ? 1 : 0)
     || Math.abs(b.tot.diff) - Math.abs(a.tot.diff));
-  const leans = live.filter((r) => r.tier === 'lean').length;
-  const watchOnly = live.filter((r) => r.p && !r.tier && !r.ats && (!r.tot || r.tot.researchOnly)).length;
+  const leans = live.filter((r) => shownTier(r) === 'lean').length;
+  const watchOnly = live.filter((r) => r.p && !shownTier(r) && !r.ats && (!r.tot || r.tot.researchOnly)).length;
 
   box.innerHTML = '';
   const head = el('div', 'brd-head');
@@ -5970,13 +5973,13 @@ async function paintOverviewBoard(tok) {
   if (tok !== aiViewToken) return;                       // view changed under us
   const rows = cached.flatMap((c) => c.rows);
   const live = rows.filter((r) => AI_MATH.pregame(r.g));
-  const byTier = (t) => live.filter((r) => r.tier === t)
+  const byTier = (t) => live.filter((r) => shownTier(r) === t)
     .sort((a, b) => (b.gap ?? -1) - (a.gap ?? -1) || (b.p?.conf || 0) - (a.p?.conf || 0));
   const alerts = byTier('alert'), best = byTier('best'), edges = byTier('edge'), leans = byTier('lean');
   const ats = live.filter((r) => r.ats).sort((a, b) => Math.abs(b.ats.edge) - Math.abs(a.ats.edge));
   const tots = live.filter((r) => r.tot && !r.tot.researchOnly).sort((a, b) =>
     (b.tot.tier === 'best' ? 1 : 0) - (a.tot.tier === 'best' ? 1 : 0) || Math.abs(b.tot.diff) - Math.abs(a.tot.diff));
-  const passes = live.filter((r) => r.p && r.info?.favName && !r.tier).length;
+  const passes = live.filter((r) => r.p && r.info?.favName && !shownTier(r)).length;
 
   container.innerHTML = '';
   const notes = $('#desk-model-notes') || container;
@@ -6040,7 +6043,7 @@ async function paintOverviewBoard(tok) {
   container.appendChild(el('div', 'lad-sec', `🏟️ By league <span class="n">today</span> <span class="n">${listed.length}</span>`));
   const strip = el('div', 'ai-lgstrip');
   strip.innerHTML = listed.map((c) => {
-    const plays = c.rows.filter((r) => gameState(r.g) !== 'final' && (r.tier === 'alert' || r.tier === 'best' || r.tier === 'edge')).length;
+    const plays = c.rows.filter((r) => gameState(r.g) !== 'final' && ['alert', 'best', 'edge'].includes(shownTier(r))).length;
     const mkts = c.rows.filter((r) => gameState(r.g) !== 'final' && (r.ats || (r.tot && !r.tot.researchOnly))).length;
     return `<button type="button" class="ai-lgrow" data-league="${c.sport}">
       <span class="lgn">${lgLabel(c.sport)}</span>
@@ -6173,10 +6176,10 @@ async function paintSportBoard(tok) {
   // No line ≠ no disagreement: if ESPN sent no odds, say so instead of
   // claiming the model agrees with a book that never posted.
   const anyLines = rows.some((r) => r.info?.favName);
-  const byTier = (t) => upcoming.filter((r) => r.tier === t)
+  const byTier = (t) => upcoming.filter((r) => shownTier(r) === t)
     .sort((a, b) => (b.gap ?? -1) - (a.gap ?? -1) || (b.p?.conf || 0) - (a.p?.conf || 0));
   const alerts = byTier('alert'), best = byTier('best'), edges = byTier('edge'), leans = byTier('lean');
-  const passes = upcoming.filter((r) => r.p && r.info?.favName && !r.tier);
+  const passes = upcoming.filter((r) => r.p && r.info?.favName && !shownTier(r));
   const gradedEdges = rows.filter((r) => r.isEdge && gameState(r.g) === 'final');
   const upTot = upcoming.filter((r) => r.tot && !r.tot.researchOnly).length;
   const upAts = upcoming.filter((r) => r.ats).length;

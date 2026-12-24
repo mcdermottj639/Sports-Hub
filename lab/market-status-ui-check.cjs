@@ -56,9 +56,10 @@ const srv = http.createServer((q, s) => { let p = path.join(root, decodeURICompo
     const g0 = today.chips[0] || [], all = today.chips.flat();
     const want = { start: { ml: false, edges: '0 Edge · 2 Watch', tiers: ['WATCH'] }, edge: { ml: true, edges: '2 Edge · 0 Watch', tiers: ['EDGE', 'WATCH'] }, missing: { ml: false, edges: '0 Edge · 0 Watch', tiers: [] } }[name];
     const checks = { games: today.chips.length === 2, mlHot: g0[0]?.hot === want.ml, spread: name === 'missing' ? g0[1] && !g0[1].hot && !/Watch/.test(g0[1].t) : g0[1]?.hot && /Spread · Watch/.test(g0[1].t),
-      total: name === 'missing' ? g0[2] && !g0[2].off && /O 41\.5/.test(g0[2].t) : g0[2]?.off && /off/.test(g0[2].t) && !/41\.5/.test(g0[2].t), strip: today.strip.includes(want.edges),
+      // v401: a football total is a projection beside the line in every case, never an over or under.
+      total: !!g0[2] && !g0[2].hot && !g0[2].off && /^Total ?Model 46.*line 41\.5/.test(g0[2].t) && !/\b[OU] 41\.5|over|under/i.test(g0[2].t), strip: today.strip.includes(want.edges),
       badge: today.badges.every(t => (name === 'edge' ? /^(Edge|Dog flip)/ : /^(Model|Dog flip)/).test(t)) && today.badges.length > 0, noOldWords: !/RED ALERT|LARGEST GAP|Alert \+|Best \+/.test(all.map(c => c.t).join(' ') + today.ticker + today.badges.join(' ')),
-      ticker: JSON.stringify(today.tiers.sort()) === JSON.stringify(want.tiers) && (name === 'missing' ? /OVER 41\.5/.test(today.ticker) : !/OVER 41\.5/.test(today.ticker)),
+      ticker: JSON.stringify(today.tiers.sort()) === JSON.stringify(want.tiers) && !/OVER 41\.5/.test(today.ticker),
       perf: name === 'missing' ? /no pick carries an Edge or Watch badge/.test(perf.none) && !perf.rows : perf.rows === 5 && perf.words.length === 15 && perf.words.includes('Watch') && perf.words.includes('Pass') && perf.words.includes('Edge') === (name === 'edge'),
       layout: !today.over && !perf.over && !today.small && !perf.small && today.bg !== 'rgba(0, 0, 0, 0)', errors: !errs.length };
     const bad = Object.entries(checks).filter(([, v]) => !v).map(([k]) => k);
