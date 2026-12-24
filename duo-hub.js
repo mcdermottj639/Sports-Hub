@@ -5,8 +5,12 @@
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const svg=(d,cl='')=>`<svg class="hic ${cl}" aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
   const arrow=svg('M9 5l7 7-7 7','chev'),swap=svg('M3 8h18l-5-5M21 16H3l5 5');
-  const clock=(d,o)=>new Date(d).toLocaleString('en-US',{timeZone:'America/New_York',...o}).replace(':00 ',' ');
-  const when=d=>clock(d,{hour:'numeric',minute:'2-digit'}), day=d=>clock(d,{month:'short',day:'numeric'}), wd=d=>clock(d,{weekday:'short'});
+  // Three formatters, made once. Making one for every time on the score strip was over half the work of drawing the top.
+  const clock=o=>{
+    const f=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',...o});
+    return d=>{const t=new Date(d);return isNaN(t)?'Invalid Date':f.format(t).replace(':00 ',' ');};
+  };
+  const when=clock({hour:'numeric',minute:'2-digit'}), day=clock({month:'short',day:'numeric'}), wd=clock({weekday:'short'});
   const stamp=d=>d?day(d)+' · '+when(d)+' ET':'Time unavailable';
   const pct=n=>n==null?'—':(100*n).toFixed(1)+'%';
   const signed=n=>(n>0?'+':'')+n.toFixed(1).replace('-','−');

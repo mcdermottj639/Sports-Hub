@@ -356,6 +356,9 @@
     if (!force && agendaLoaded && Date.now() - agendaAt < 60000) { paintAgenda(); return; }
     agendaPending = (async () => {
       const sports = ['nfl','cfb','mlb','nba','cbb'];
+      // Only ranked college games are listed, so the list waits for the rankings. Ask for them with the
+      // scores. Asked for afterwards, they came back behind about a hundred model board requests.
+      if (typeof cfbRankings === 'function') cfbRankings().catch(() => null);
       const weeklyPending = Promise.allSettled(sports.map(async sport => ({ sport, list: WEEK_SPORTS.has(sport) ? (await weekSlate(sport)).games : await getGames(sport,ymd(sportsDate())) })));
       // Keep the device-calendar day and the other leagues' daily coverage.
       // Filter before caching, even when the scoreboard itself came from disk.
