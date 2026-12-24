@@ -102,7 +102,7 @@
   let todayGames = [], todayErrors = [];
   const savedRow = row => ({ ...row, savedScore:true });
   let games = [], agendaFilter = 'all', agendaEdges = false, agendaLimit = 6, agendaErrors = [], agendaLoaded = false;
-  let agendaPending = null, agendaAt = 0, boardPending = null, boardAt = 0;
+  let agendaPending = null, agendaAt = 0, agendaNews = 0, boardPending = null, boardAt = 0;
   let currentRoute = { panel: 'home' }, routing = false, searchItems = [], searchInvoker = null;
   let restoringScroll = null;
   let toastTimer, cloudFailed = false, undoItem = null, sectionPending = false;
@@ -354,6 +354,7 @@
   async function loadAgenda(force = false) {
     if (agendaPending) return agendaPending;
     if (!force && agendaLoaded && Date.now() - agendaAt < 60000) { paintAgenda(); return; }
+    const news = agendaNews;
     agendaPending = (async () => {
       const sports = ['nfl','cfb','mlb','nba','cbb'];
       const weeklyPending = Promise.allSettled(sports.map(async sport => ({ sport, list: WEEK_SPORTS.has(sport) ? (await weekSlate(sport)).games : await getGames(sport,ymd(sportsDate())) })));
@@ -371,13 +372,13 @@
       const next = [], errors = [];
       results.forEach((r,i) => { if (r.status === 'fulfilled') next.push(...r.value.list.map(g => ({ sport:r.value.sport,g }))); else errors.push(sports[i].toUpperCase()); });
       // Keep the last known schedule for an unavailable league and disclose it.
-      games = [...next,...games.filter(x=>errors.includes(x.sport.toUpperCase())).map(savedRow)]; agendaErrors = errors; agendaLoaded = true; agendaAt = Date.now();
+      games = [...next,...games.filter(x=>errors.includes(x.sport.toUpperCase())).map(savedRow)]; agendaErrors = errors; agendaLoaded = true; agendaAt = news === agendaNews ? Date.now() : 0;
       // The calendar or rankings request may settle after the live tick.
       // Apply the same resolved rows again so a late load cannot undo it.
       if (typeof liveScoreRows !== 'undefined' && liveScoreRows) updateAgendaScores(liveScoreRows);
       setMode(errors.length < sports.length);
       paintAgenda(); paintWatchlist(); paintBrief();paintClubs();
-    })().finally(() => { agendaPending = null; });
+    })().finally(() => { agendaPending = null; if (news !== agendaNews) loadAgenda().catch(() => {}); });
     return agendaPending;
   }
   // The responsive surface reads the same feeds, locks and watchlist as the agenda.
@@ -746,6 +747,9 @@
       if (currentTab === 'home' || currentTab === 'watchlist') { paintAgenda(); paintWatchlist(); paintClubs(); }
       else if (document.documentElement.dataset.duoPose === 'seated') paintAgenda(); // v378: the fold's featured game copies a games-ahead row on every route
     });
+    // The first list can come from saved copies. When a real feed lands, the repaint that follows it
+    // reads the list again, from memory, instead of waiting out the minute.
+    window.addEventListener('sportshub:fresh', e => { if (/\/(scoreboard|rankings)\b/.test(e.detail?.url || '')) { agendaAt = 0; agendaNews++; } });
     window.addEventListener('sportshub:duo-agenda',()=>{loadAgenda().catch(()=>{});});
     $d('desk-board-fold').addEventListener('toggle',e=>{try{localStorage.setItem('sportshub:desk:board-open',String(e.target.open));}catch(_){}});
     try{$d('desk-board-fold').open=localStorage.getItem('sportshub:desk:board-open')==='true';}catch(_){}
