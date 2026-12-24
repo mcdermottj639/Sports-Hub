@@ -144,3 +144,9 @@ button.ph-sys { cursor:pointer; } button.ph-sys:hover { background:#f6faf3; }
 .ph-mc-watch b { background:#f6e3a1; color:#5b4300; }
 .ph-mc-pass b { background:transparent; color:#8a4a52; border:1px dashed #c99aa0; }
 .ph-mc-none b { background:transparent; color:#66736b; border:1px dashed #b9c2ba; }
+/* v401: Football totals test (why totals show no pick) */
+.ph-tl-table { margin-bottom:0; }
+.ph-tl-table th:first-child { white-space:normal; font-weight:500; }
+.ph-tl-table td small { display:block; color:var(--dk-slate-lbl,#66736b); font-size:11px; }
+.ph-tl-table .ph-tl-best th,.ph-tl-table .ph-tl-best td { background:var(--dk-green-bg,#eef6f0); color:var(--dk-green-val,inherit); }
+@media (max-width:360px) { .ph-tl-table th,.ph-tl-table td { padding-inline:7px; } }

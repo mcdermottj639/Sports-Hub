@@ -88,17 +88,17 @@ test('ticker: only Edge and Watch units get a badge, they lead, and Pass units a
   const rows = [
     row({ event_id: 'fc', tier: 'alert' }),                                                    // forecast unit, loud saved tier
     row({ event_id: 'wa', market: 'spread', selection: 'CLE -8.5', starts_at: new Date(NOW + 9 * H).toISOString() }),
-    row({ event_id: 'pa', sport: 'nfl', model_version: 'nfl-football-v1', market: 'total', selection: 'OVER 44.5', tier: 'best' }),
+    row({ event_id: 'pa', sport: 'mlb', model_version: 'v239', market: 'total', selection: 'OVER 8.5', tier: 'best' }),
     row({ event_id: 'ed', sport: 'cbb', model_version: 'cbb-v1', market: 'total', selection: 'UNDER 141.5', starts_at: new Date(NOW + 20 * H).toISOString() }),
   ];
-  S.set(doc({ 'cbb|total': 'edge' }), NOW); // synthetic eligible Edge
+  S.set(doc({ 'cbb|total': 'edge', 'mlb|total': 'pass' }), NOW); // synthetic eligible Edge
   let items = T.buildPickItems(rows, NOW);
   assert.deepEqual(items.map((i) => i.id), ['ed', 'wa', 'fc']);
   assert.match(items[0].html, /tk-t-mc-edge[^>]*>EDGE</);
   assert.match(items[1].html, /tk-t-mc-watch[^>]*>WATCH</);
   assert.doesNotMatch(items[2].html, /tk-tier|RED ALERT/);
   // Status changed on the next snapshot: the same rows repaint from the new status.
-  S.set(doc({ 'nba|spread': 'forecast', 'nfl|total': 'forecast' }), NOW);
+  S.set(doc({ 'nba|spread': 'forecast', 'mlb|total': 'forecast' }), NOW);
   items = T.buildPickItems(rows, NOW);
   assert.equal(items.length, 4);
   assert.doesNotMatch(items.map((i) => i.html).join(''), /tk-tier/);
