@@ -31,7 +31,8 @@
 .hub-view .hubStrip .active:after{content:"";position:absolute;height:3px;background:var(--accent);inset:auto 0 0}
 .hub-view .hubRow,.hubStatus{display:flex;align-items:center;gap:6px;text-align:left;white-space:nowrap}
 .hub-view .hubRow strong,.hubStatus em,.hubRow small{margin-left:auto}
-.hub-view .hubRow small{font-size:11px;max-width:42%;overflow:hidden;text-overflow:ellipsis}
+/* The TV name gives way first, so a long network never cuts the team to one letter. */
+.hub-view .hubRow small{font-size:11px;max-width:42%;overflow:hidden;text-overflow:ellipsis;flex-shrink:1000}
 .hub-view .hubStatus{color:var(--muted);font-size:11px;font-weight:700;line-height:1.2;min-height:18px;margin-bottom:2px;gap:4px;flex-wrap:wrap;white-space:normal;overflow-wrap:anywhere}
 .hub-view .hubStatus em{font-size:11px;font-weight:600;font-style:normal;color:var(--muted)}
 .hub-view .hubStatus.clock{color:#ca3343}

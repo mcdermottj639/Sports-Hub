@@ -967,9 +967,9 @@ function gameCard(sport, g, opts = {}) {
     ${g.tv ? `<div class="game-tv">📺 ${esc(g.tv)}</div>` : ''}${oddsLine}${tapHint}`;
   if (opts.compact !== false) {
     card.classList.add('slate-compact');
-    const team = (t) => `${logoHTML(t)}${rankHTML(t)}<b>${esc(t.abbr || t.name || 'TBD')}</b>`;
+    const team = (t) => `<span class="slate-team">${logoHTML(t)}${rankHTML(t)}<b>${esc(t.abbr || t.name || 'TBD')}</b></span>`;
     const scores = st === 'scheduled' ? '' : `<strong class="slate-scores">${g.away.score ?? '–'}–${g.home.score ?? '–'}</strong>`;
-    card.innerHTML = `<div class="slate-matchup">${team(g.away)}<span class="slate-at">at</span>${team(g.home)}${scores}<span class="slate-chevron" aria-hidden="true">›</span></div>
+    card.innerHTML = `<div class="slate-matchup"><span class="slate-teams">${team(g.away)}<span class="slate-at">at</span>${team(g.home)}</span>${scores}<span class="slate-chevron" aria-hidden="true">›</span></div>
       <div class="slate-time ${st === 'live' ? 'live' : ''}">${esc(label)}${g.tv ? ` · ${esc(g.tv)}` : ''}</div>${oddsLine}${tapHint}`;
     if (interactive && g.id) {
       card.tabIndex = 0;
@@ -1753,12 +1753,22 @@ async function refreshLiveScores() {
       // differs from the sports day, which rolls over at 4 a.m. ET.
       const queries = new Set([sportsDay, calendarDay]);
       if (WEEK_SPORTS.has(sport)) queries.add(null);
-      await Promise.allSettled([...queries].map(async date => {
-        const parts = [cfg.sbQuery, date ? `dates=${date}` : ''].filter(Boolean);
+      const poll = async (params, priority) => {
+        const parts = [cfg.sbQuery, ...params].filter(Boolean);
         const url = `${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`;
         // Wait for the network; disk stale-while-revalidate would paint the old score.
         const json = await fetchLive(url, LIVE_RAIL_MS);
-        slates.push({ sport, priority: date === sportsDay ? 2 : date ? 1 : 0, games: (json.events || []).map(normEvent) });
+        const games = (json.events || []).map(normEvent);
+        slates.push({ sport, priority, games });
+        return { json, games };
+      };
+      await Promise.allSettled([...queries].map(async date => {
+        const { json, games } = await poll(date ? [`dates=${date}`] : [], date === sportsDay ? 2 : date ? 1 : 0);
+        // Early in the week ESPN's plain board can still be last week, all final, while Today
+        // already lists the next one (weekSlate). Poll that week too, or every game on it has no
+        // fresh row and is labelled Saved.
+        const next = date ? null : nextWeekRequest(json, games);
+        if (next) await poll(Object.entries(next).map(([k, v]) => `${k}=${v}`), 0);
       }));
     }));
     if (document.hidden || navigator.onLine === false || connection !== scoreConnection) return;

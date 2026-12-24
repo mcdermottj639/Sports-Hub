@@ -369,7 +369,7 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
         for(const [market,n,w,pushes,priced,pricedWins] of [['moneyline',413,270,0,156,75],['spread',170,93,2,110,58],['total',193,78,5,132,48]]){
           for(let i=0;i<n;i++)tally[`${market}:${i}`]={s:'nba',a:market==='spread'?1:0,t:market==='total'?1:0,
             c:i<w?1:0,pu:i>=n-pushes?1:0,
-            q:{v:AI_MODEL_VERSION,at:'2026-11-01T10:00:00Z',start:'2026-11-01T20:00:00Z',
+            q:{v:SportsHubNFLLive.versionFor('nba'),at:'2026-11-01T10:00:00Z',start:'2026-11-01T20:00:00Z',
               price:(i<w?i<pricedWins:i>=n-pushes||i-w<priced-pricedWins-pushes)?-110:null}};
         }
         window.SportsHubCloudAI={...window.SportsHubCloudAI,
@@ -855,6 +855,7 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
       await check(`${name}: no page errors`,async()=>assert.deepEqual(errors,[]));
       await context.close();
     }
+    await require('./december-review-checks.cjs')({browser,origin,check});
   }finally{await browser.close();server.close();}
   if(failures.length){console.log(`\n${failures.length} failed`);process.exit(1);}
   console.log('\nall duo posture checks passed');
