@@ -10,7 +10,7 @@
 .se-sport button[aria-pressed=true]{background:#ddeb9b;color:#193c33;}
 .se-source{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:0;padding:10px 24px;font-size:11px;line-height:1.4;color:var(--se-muted);border-bottom:1px solid var(--se-line);}
 .se-source>span:last-child:not(.se-dot){margin-left:auto;}
-.se-dot{height:6px;width:6px;background:#247d68;border-radius:50%;display:inline-block;}.se-dot.old{background:#b27a32;}
+.se-dot{height:6px;width:6px;margin-right:8px;background:#247d68;border-radius:50%;display:inline-block;vertical-align:middle;}.se-dot.old{background:#b27a32;}
 .se-tabs{display:flex;align-items:center;gap:4px;padding:8px 20px;border-bottom:1px solid var(--se-line);}
 .se-tabs button{padding:8px 13px;border:0;border-radius:7px;color:var(--se-muted);background:transparent;font-size:12px;font-weight:650;white-space:nowrap;}
 .se-tabs button[aria-pressed=true]{color:var(--se-ink);background:#e6eddd;}

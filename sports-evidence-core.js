@@ -12,8 +12,20 @@
   const dayGap = (earlier,later) => { const a=day(earlier),b=day(later); return a&&b ? Math.round((Date.parse(b+'T12:00:00Z')-Date.parse(a+'T12:00:00Z'))/86400000) : null; };
   const final = g => /^(ScoresOfficial|Final|Completed)$/i.test(g?.status||'') && number(g.home?.score)!==null && number(g.away?.score)!==null;
   const games = (s,sport) => s?.leagues?.[sport]?.games||[];
-  function freshness(s,now=Date.now()) {
-    const age=now-stamp(s?.capturedAt);
+  // Each league stands by itself: one can still show last season while the other refreshes. So its season and
+  // its date come from its own games and its own ESPN read, never from the file as a whole.
+  // Football turns to a new season in March and basketball in August, as scripts/espn-lab-evidence.py does.
+  function seasonOf(sport,value) {
+    const d=day(value);if(!d)return '';
+    const year=Number(d.slice(0,4))-(Number(d.slice(5,7))<(sport==='nba'?8:3)?1:0);
+    return sport==='nba'?year+'-'+String(year+1).slice(2):String(year);
+  }
+  const season = (s,sport) => seasonOf(sport,games(s,sport)[0]?.start);
+  const readAt = (s,sport) => (s?.queries||[]).filter(q=>q.league===sport&&q.observedAt).map(q=>q.observedAt).sort().at(-1)||s?.capturedAt;
+  // The season that has started by the calendar while this league still shows the one before it, or ''.
+  function waitingFor(s,sport,now=Date.now()) { const shown=season(s,sport),next=seasonOf(sport,now);return shown&&next>shown?next:''; }
+  function freshness(s,now=Date.now(),sport) {
+    const age=now-stamp(sport?readAt(s,sport):s?.capturedAt);
     return {available:s?.schemaVersion===1&&Number.isFinite(age)&&age>=-60000,stale:!Number.isFinite(age)||age>36*3600000||age< -60000,hours:Math.max(0,age/3600000)};
   }
   function team(s,sport,abbr) { return s?.leagues?.[sport]?.teams?.find(t=>canonical(sport,t.abbr)===canonical(sport,abbr))||null; }
@@ -88,19 +100,21 @@
     });
     return {metrics,buckets};
   }
-  function validate(s) {
+  function validate(s,sports=['nfl','nba']) {
     const errors=[];
     if(!freshness(s).available)errors.push('Invalid schema or capture time');
     if(!Array.isArray(s?.queries)||!s.queries.length)errors.push('Missing source queries');
-    for(const sport of ['nfl','nba']) {
+    for(const sport of sports) {
       const l=s?.leagues?.[sport];
       if(!l?.teams?.length||!l?.games?.length){errors.push('Missing '+sport+' coverage');continue;}
+      const own=season(s,sport);
+      if(l.games.some(g=>seasonOf(sport,g.start)!==own))errors.push('Two seasons in '+sport);
       const ids=new Set(),teams=new Set();
       for(const t of l.teams){if(!t.abbr||teams.has(t.abbr)||!Array.isArray(t.stats)||!t.stats.length)errors.push('Invalid/duplicate team '+sport+':'+t.abbr);teams.add(t.abbr);if(!Number.isFinite(stamp(t.observedAt)))errors.push('Missing team timestamp');}
       for(const g of l.games){if(!g.id||ids.has(g.id)||!Number.isFinite(stamp(g.start))||!Number.isFinite(stamp(g.observedAt))||g.home?.abbr===g.away?.abbr||!teams.has(g.home?.abbr)||!teams.has(g.away?.abbr))errors.push('Invalid game '+sport+':'+g.id);ids.add(g.id);if(/^(ScoresOfficial|Final|Completed)$/i.test(g.status)&&(!final(g)||number(g.home.score)<0||number(g.away.score)<0))errors.push('Missing final scores '+g.id);}
     }
     return errors;
   }
-  const api={canonical,number,mean,day,dayGap,final,games,freshness,team,findGame,rowGame,priorGames,form,baseline,forecast,audit,diagnostics,validate};
+  const api={canonical,number,mean,day,dayGap,final,games,seasonOf,season,readAt,waitingFor,freshness,team,findGame,rowGame,priorGames,form,baseline,forecast,audit,diagnostics,validate};
   root.SportsHubEvidenceCore=Object.freeze(api);if(typeof module!=='undefined')module.exports=api;
 })(globalThis);
