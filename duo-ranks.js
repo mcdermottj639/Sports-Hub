@@ -55,9 +55,15 @@
       {label, value:null, rank:'—', percent:null});
   }
 
-  function source() {
-    const stale = core.freshness(snapshot).stale;
-    return `<span class="hr-source">${stale ? 'Saved · ' : ''}ESPN · ${day(snapshot.capturedAt)}</span>`;
+  function source(s) {
+    const old = core.waitingFor(snapshot,s) ? core.season(snapshot,s)+' season · ' : core.freshness(snapshot,undefined,s).stale ? 'Saved · ' : '';
+    return `<span class="hr-source">${old}ESPN · ${day(core.readAt(snapshot,s))}</span>`;
+  }
+
+  // Between seasons a league keeps last season's numbers. They never stand in for a game of the new season.
+  function lastSeason(sport, date) {
+    const s = String(sport).toLowerCase();
+    return !!snapshot && Object.hasOwn(config,s) && core.season(snapshot,s) !== core.seasonOf(s,date);
   }
 
   function radar(s, teams, selected) {
@@ -116,7 +122,7 @@
       const [a,b]=teams.map(t=>Number.parseInt(t.stats[i].rank,10));
       const gap=Math.abs(a-b);
       const lead=Number.isFinite(gap) ? (gap===0 ? 'Tied' : esc(teams[a<b?0:1].abbr)+' ranks '+gap+' place'+(gap===1?'':'s')+' higher') : '';
-      return `<span><b>${config[s].names[i]}</b> · ${values}${lead?' · '+lead:''}</span> ${source()}`;
+      return `<span><b>${config[s].names[i]}</b> · ${values}${lead?' · '+lead:''}</span> ${source(s)}`;
     }
     const rows = snapshot.leagues[s].teams.map(t=>t.stats.find(q=>q.label===config[s].labels[i]))
       .map(q=>core.number(q?.value)).filter(n=>n!==null).sort((x,y)=>x-y);
@@ -145,7 +151,7 @@
         <button type="button" class="hr-chart" data-hr-expand aria-label="Explore all ${s.toUpperCase()} team ranks">${chart}</button>
         <div><div class="hr-head"><span>${s.toUpperCase()} ranks</span><i class="hr-ends" aria-hidden="true"><em>Last</em><em>1st</em></i><b class="hr-side-0">${a}</b><b class="hr-side-1">${b}</b></div>${rows}</div>
       </div>${tip}`;
-    return `<div class="hr-top"><strong>Season comparison</strong>${source()}</div>
+    return `<div class="hr-top"><strong>Season comparison</strong>${source(s)}</div>
       <div class="hr-legend"><b class="hr-side-0">${a}</b><span>Outer edge is strongest</span><b class="hr-side-1">${b}</b></div>
       ${chart}${tip}
       <div class="hr-legend"><b class="hr-side-0">${a}</b><span>Per game · League rank</span><b class="hr-side-1">${b}</b></div>
@@ -185,7 +191,7 @@
     const full = view==='ranks';
     // Without a specific game date, include all finals through the snapshot.
     const cutoff = Number.isFinite(Date.parse(before)) ? before : new Date(Date.parse(snapshot.capturedAt)+86400000).toISOString();
-    const body = view==='recent' ? `<div class="hr-top"><strong>Recent form</strong>${source()}</div>${teams.map(t=>recent(s,t,cutoff)).join('')}`
+    const body = view==='recent' ? `<div class="hr-top"><strong>Recent form</strong>${source(s)}</div>${teams.map(t=>recent(s,t,cutoff)).join('')}`
       : comparison(s,teams,full);
     return `<div class="hub-ranks${full?' hr-full':''}" data-hr-sport="${s}" data-hr-away="${esc(away)}" data-hr-home="${esc(home)}">${body}</div>`;
   }
@@ -212,5 +218,5 @@
     host.querySelector('.hr-tip').innerHTML = readout(s,teams,i,host.classList.contains('hr-full'));
   });
 
-  root.HubRanks = Object.freeze({load, games:()=>schedule, stats, render});
+  root.HubRanks = Object.freeze({load, games:()=>schedule, stats, render, lastSeason});
 })(globalThis);

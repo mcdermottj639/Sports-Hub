@@ -1,7 +1,7 @@
 // Sports Hub · live Today. The desk owns preferences, feeds, official versions and routing.
 (function(root){
   'use strict';
-  const $=s=>document.querySelector(s), C=root.SportsHubDeskCore;
+  const $=s=>document.querySelector(s), C=root.SportsHubDeskCore, E=root.SportsHubEvidenceCore;
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const svg=(d,cl='')=>`<svg class="hic ${cl}" aria-hidden="true" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
   const arrow=svg('M9 5l7 7-7 7','chev'),swap=svg('M3 8h18l-5-5M21 16H3l5 5');
@@ -144,7 +144,7 @@
         title='Can Philly run on '+(opp.name?.replace(/\s+\S+$/,'')||club(opp))+'?';
         if(opp.abbr==='SEA')title='Can Philly run on Seattle?';
         if(title.length>33)title='Can Philly run on '+club(opp)+'?';
-        if(rush?.value!=null&&def?.value!=null)story=`Philly ranks ${rush.rank} in rushing. ${club(opp)} allows ${def.value} yards a game, ${def.rank} in the NFL.`;
+        if(rush?.value!=null&&def?.value!=null&&!root.HubRanks.lastSeason?.('nfl',g.date))story=`Philly ranks ${rush.rank} in rushing. ${club(opp)} allows ${def.value} yards a game, ${def.rank} in the NFL.`;
       }
     }
     if(g.state!=='pre')story=`${club(g.away)} ${g.away.score??'—'} – ${g.home.score??'—'} ${club(g.home)} · ${g.statusText||day(g.date)}`;
@@ -156,7 +156,7 @@
     const {sport:s,g}=x;
     const side=n=>{
       const t=g[n],path=s==='nfl'&&t.abbr==='PHI'?'eagles':s==='mlb'&&t.abbr==='BOS'?'redsox':s==='mlb'?'models/mlb/picks':s;
-      const rec=t.record||record(s,t.abbr);
+      const rec=t.record||(root.HubRanks?.lastSeason?.(s,g.date)?'':record(s,t.abbr));
       return btn(`${drawLogo(s,t,56)}<span><strong>${esc(club(t))}</strong><small>${esc(rec||s.toUpperCase())}</small></span>`,'route:'+path,'hubClub',club(t)+' · Open '+path);
     };
     const pre=g.state==='pre';
@@ -536,7 +536,7 @@
       case 'close':closePanel();break;
       case 'sources':
         sources=true;sheet._last=null;
-        sheet.innerHTML=`<div class="hubMarket"><div class="between"><h3>Sources & timing</h3>${btn('Close','close','link')}</div><p>Live games come from ESPN. Saved schedule rows and team ranks are dated separately.</p><p>Ranks · ${esc(stamp(snapshot?.capturedAt))}<br>Forecasts refreshed · ${esc(stamp(data.cloudAt))}${data.cloudFailed?' · Refresh unavailable':''}</p><p>Forecasts use the saved pregame record. The market comparison removes the sportsbook margin. Paper results are hypothetical.</p><p>Photo · Kiel Leggere / Philadelphia Eagles, Dec 13, 2026. <a href="https://www.philadelphiaeagles.com/photos/colts-vs-eagles-gameday-photo-gallery-december-13-2026-nfl-week-14" target="_blank" rel="noopener noreferrer">Game gallery</a></p>${btn('All settings & sources','route:about','link')}</div>`;
+        sheet.innerHTML=`<div class="hubMarket"><div class="between"><h3>Sources & timing</h3>${btn('Close','close','link')}</div><p>Live games come from ESPN. Saved schedule rows and team ranks are dated separately.</p><p>${['nfl','nba'].map(s=>s.toUpperCase()+' ranks · '+(snapshot?esc(E.season(snapshot,s)+' season · '+stamp(E.readAt(snapshot,s))):stamp())).join('<br>')}<br>Forecasts refreshed · ${esc(stamp(data.cloudAt))}${data.cloudFailed?' · Refresh unavailable':''}</p><p>Forecasts use the saved pregame record. The market comparison removes the sportsbook margin. Paper results are hypothetical.</p><p>Photo · Kiel Leggere / Philadelphia Eagles, Dec 13, 2026. <a href="https://www.philadelphiaeagles.com/photos/colts-vs-eagles-gameday-photo-gallery-december-13-2026-nfl-week-14" target="_blank" rel="noopener noreferrer">Game gallery</a></p>${btn('All settings & sources','route:about','link')}</div>`;
         sheet.showModal();sheet.scrollTop=0;break;
     }
   });
