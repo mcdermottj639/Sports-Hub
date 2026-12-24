@@ -147,7 +147,7 @@
       const k = g.markets[m];
       if (onlyProjection(g, m)) return `<div class="mc-gd-row st-forecast"><span>${MARKET[m]}<small>Projection</small></span><b>${esc(projectionText(k))}</b></div>`;
       const gap = k.gap == null ? '\u2014' : m === 'moneyline' ? `${signed(k.gap, 1)} pts of chance` : `${k.gap.toFixed(1)} pts from the line`;
-      return `<div class="mc-gd-row st-${k.status}"><span>${MARKET[m]}<small>${LABEL[k.status]}</small></span><b>${esc(k.pick)}${k.price != null ? `<small>${signed(k.price, 0)}</small>` : ''}</b><em>${gap}</em></div>`;
+      return `<div class="mc-gd-row st-${k.status}"><span>${MARKET[m]}<small>${LABEL[k.status]}</small></span><b>${esc(k.pick)}${k.price != null ? `<small>${signed(k.price, 0)}</small>` : ''}</b><em>${gap}${k.flags && k.flags.length ? `<small class="mc-flag">${esc(k.flags.join(' · '))} · not ranked</small>` : ''}</em></div>`;
     }).join('');
     return `<div class="mc-gd">${g.split ? '<p class="mc-note warn">Winner pick and projected score disagree on this game.</p>' : ''}${rows}</div>`;
   }

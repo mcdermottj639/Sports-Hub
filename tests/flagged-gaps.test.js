@@ -67,3 +67,34 @@ test('the league boards list a provisional forecast without a gap group, and its
   assert.equal(s.tier(r), null); assert.equal(r.tier, 'best'); assert.equal(s.tier({ tier: 'edge', p: { football: { candidate: { provisional: true } } } }), null);
   assert.equal(app.match(/r\.tier === (?:t\b|'lean')/g), null, 'no list groups by the raw tier');
 });
+
+// Lab 2026-12-23 (scheduled run): the two data files that print a gap carry the saved flag too.
+test('Market Check upcoming list carries a saved quality flag beside the gap', () => {
+  const M = require('../market-check-core.js');
+  const base = { event_id: 'g1', sport: 'nfl', market: 'moneyline', model_version: 'nfl-football-v1', matchup: 'JAX @ DAL',
+    starts_at: '2026-12-27T18:00:00Z', captured_at: '2026-12-22T18:00:00Z', selection: 'DAL', selection_home: true, tier: null,
+    price: 120, line: null, projection: null, model_probability: 0.69, market_probability: 0.452, result: 'pending' };
+  const doc = M.build([{ ...base, quality: ['Provisional forecast', '', null] }, { ...base, event_id: 'g2', matchup: 'LAR @ SEA', quality: [] }],
+    {}, { now: Date.parse('2026-12-24T00:00:00Z') });
+  const by = Object.fromEntries(doc.upcoming.map(g => [g.id, g.markets.moneyline]));
+  assert.deepEqual(by.g1.flags, ['Provisional forecast']);
+  assert.equal(by.g1.gap, by.g2.gap, 'the saved gap itself is untouched');
+  assert.ok(!('flags' in by.g2), 'an unflagged pick is written exactly as before');
+});
+
+test('widget file: flags ride with a flagged winner pick, unflagged output is unchanged, bad flags fail the gate', async () => {
+  const { buildPicks, checkPicks } = await import('../scripts/publish-picks.mjs');
+  const row = o => ({ event_id: '401', sport: 'nba', market: 'moneyline', model_version: 'nba-v1', matchup: 'PHI @ ORL',
+    slate_date: '2026-12-16', starts_at: '2026-12-17T00:00:00Z', captured_at: '2026-12-16T15:00:00Z', result: 'pending',
+    selection: 'ORL', selection_home: true, model_probability: 0.62, market_probability: 0.5, price: -150, line: null, projection: null,
+    snapshot: { odds: { spread: -3.5, ou: 221.5 }, forecast: { margin: 4.1, total: 222.0 } }, ...o });
+  const plain = buildPicks([row({ quality: [] })], { date: '2026-12-16' });
+  assert.ok(!('flags' in plain.picks[0]));
+  const flagged = buildPicks([row({ quality: ['Provisional forecast'] })], { date: '2026-12-16' });
+  assert.deepEqual(flagged.picks[0].flags, ['Provisional forecast']);
+  assert.equal(flagged.picks[0].edge, plain.picks[0].edge);
+  const bad = structuredClone(flagged); bad.picks[0].flags = ['Best bet'];
+  assert.throws(() => checkPicks(bad), /flags/);
+  const empty = structuredClone(flagged); empty.picks[0].flags = [];
+  assert.throws(() => checkPicks(empty), /flags/);
+});
