@@ -91,6 +91,9 @@ the same schema 1, and publishes through `scripts/refresh-sports-evidence.js`,
 which validates it and archives the team profiles. Team stats are season
 averages from box scores; league ranks are computed by the script (1 = best;
 lower is better for points/yards allowed and turnovers; ties share a rank).
+Preseason games are left out. Playoff games and the NBA Cup final stay in the game
+list with `counts: false`: ESPN keeps them out of the standings, so team records
+and season averages skip them too.
 The run fails and publishes nothing if team coverage is incomplete. Game ids
 are ESPN event ids. The file keeps its old name `data/draftkings-evidence.json`
 so the app code paths are unchanged. ⚠️ The ChatGPT connector contract below is

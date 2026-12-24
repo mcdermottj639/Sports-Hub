@@ -123,10 +123,17 @@ def status(comp):
     return {'pre': 'Upcoming', 'in': 'InProgress'}.get(t.get('state'), t.get('description') or 'Upcoming')
 
 
+def in_standings(event, comp):
+    """Only regular-season games make a team's record and averages; the NBA leaves its Cup final out too."""
+    return event.get('season', {}).get('type', 2) == 2 and comp.get('type', {}).get('abbreviation') != 'CC'
+
+
 def build_league(sport, season, today, captured):
     events = scoreboards(sport, season, today)
     teams, games, acc = {}, [], {}
     for e in sorted(events, key=lambda x: x.get('date', '')):
+        if e.get('season', {}).get('type') == 1:  # the NBA calendar starts with preseason games
+            continue
         comp = (e.get('competitions') or [{}])[0]
         sides = {c.get('homeAway'): c for c in comp.get('competitors', [])}
         if 'home' not in sides or 'away' not in sides:
@@ -143,6 +150,9 @@ def build_league(sport, season, today, captured):
         g = {'id': str(e['id']), 'start': e['date'], 'status': st, 'observedAt': captured,
              'away': {'abbr': sides['away']['team']['abbreviation'], 'name': sides['away']['team'].get('name'), 'score': 0},
              'home': {'abbr': sides['home']['team']['abbreviation'], 'name': sides['home']['team'].get('name'), 'score': 0}}
+        counts = in_standings(e, comp)
+        if not counts:
+            g['counts'] = False
         if g['start'].count(':') == 1:  # ESPN sends "2026-11-20T01:15Z"
             g['start'] = g['start'].replace('Z', ':00Z')
         if st == 'Final':
@@ -152,7 +162,7 @@ def build_league(sport, season, today, captured):
             h, a = g['home']['abbr'], g['away']['abbr']
             if h in b and a in b:
                 g['stats'] = [{'label': lab, 'home': b[h][k], 'away': b[a][k]} for lab, k in GAME_LINES[sport]]
-            for me, opp in ((h, a), (a, h)):
+            for me, opp in ((h, a), (a, h)) if counts else ():
                 r = acc.setdefault(me, {'n': 0, 'pf': 0, 'pa': 0, 'bn': 0, 'for': {}, 'against': {}})
                 r['n'] += 1
                 r['pf'] += g['home' if me == h else 'away']['score']

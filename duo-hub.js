@@ -163,7 +163,8 @@
     return `<div class="hubTeams">${side('away')}${btn(`<small>${esc(pre?wd(g.date)+', '+day(g.date):g.statusText||(g.state==='in'?'In progress':'Final'))}</small><strong>${esc(pre?when(g.date)+' ET':(g.away.score??'—')+' – '+(g.home.score??'—'))}</strong><small>${esc(x.asOf?'Saved '+day(x.asOf):savedScore(x)?'Saved score':String(g.tv||s).toUpperCase())}</small>`,'report:'+key(x),'hubWhen','Game report · '+matchup(x)+(savedScore(x)?' · Saved score':''))}${side('home')}</div>`;
   }
   function record(s,a){
-    const all=(root.HubRanks?.games?.()||[]).filter(g=>g.s===s&&g.status==='Final'&&[g.away.abbr,g.home.abbr].includes(a));
+    // counts:false marks a game outside the standings (playoffs, the NBA Cup final).
+    const all=(root.HubRanks?.games?.()||[]).filter(g=>g.s===s&&g.status==='Final'&&g.counts!==false&&[g.away.abbr,g.home.abbr].includes(a));
     if(!all.length)return '';
     const diffs=all.map(g=>(g.home.score-g.away.score)*(g.home.abbr===a?1:-1));
     const ties=diffs.filter(v=>!v).length;

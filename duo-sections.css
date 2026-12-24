@@ -255,7 +255,8 @@ thead th {
 :is(#research, #matchup-lab) .mc-comparison-head > span:last-child {color: var(--hub-violet);}
 :is(#research, #matchup-lab) :is(.mc-note, .se-source, .mc-source-fold > summary small, .se-rank-label, .mc-injury) {font-size: .75rem;}
 :is(#research, #matchup-lab) .mc-source-fold > summary b {font-size: .875rem; letter-spacing: -.015em;}
-:is(#research, #matchup-lab) :is(.mc-market-title h4, .mc-form h4, .mc-section-title h3) {overflow-wrap: anywhere;}
+/* Not the market labels: their column is one word wide, and "Spread" broke into "Sprea" and "d". */
+:is(#research, #matchup-lab) :is(.mc-form h4, .mc-section-title h3) {overflow-wrap: anywhere;}
 :is(#research, #matchup-lab) .mc-form {grid-template-columns: repeat(2, minmax(0, 1fr));}
 :is(#research, #matchup-lab) :is(.mc-form .se-form, .mc-form .se-form-stats) {flex-wrap: wrap; gap: 4px 8px;}
 :is(#research, #matchup-lab) .mc-form .se-form {gap: 3px;}
@@ -449,6 +450,9 @@ html[data-hub-theme="dark"] :is(.fc-summary .fc-sample, .fc-summary .fc-explain,
   .fc-model-columns article > span, .duo-settings p, .duo-settings .duo-fold-diag, .bs-heading .bs-tag) {color:var(--gy);}
 html[data-hub-theme="dark"] :is(.bs-positive, .bs-q-up i) {color:var(--pos)!important;}
 html[data-hub-theme="dark"] :is(.bs-negative, .bs-q-down i) {color:var(--neg)!important;}
+/* The Matchup Lab model sentence and Market Check's Pass and counts kept their daylight ink on the dark card. */
+html[data-hub-theme="dark"] :is(.mc-market .mc-gap, .ph-mc small, .ph-mc-none b) {color:var(--gy);}
+html[data-hub-theme="dark"] .ph-mc-pass b {color:var(--neg); border-color:var(--dk-red-bd);}
 html[data-hub-theme="dark"] :is(.bs-q-up, .ph-result.ph-win, .se-form .se-result.w) {background:var(--dk-green-bg); color:var(--dk-green-val); border-color:var(--dk-green-bd);}
 html[data-hub-theme="dark"] :is(.bs-q-down, .ph-result.ph-loss, .se-form .se-result.l) {background:var(--dk-red-bg); color:var(--dk-red-val);border-color:var(--dk-red-bd);}
 html[data-hub-theme="dark"] :is(.ph-result.ph-pending, .ph-result.ph-push) {background:var(--dk-amber-bg); color:var(--dk-amber-val);}

@@ -468,7 +468,8 @@
       const recordDetailsOpen = !!results.querySelector('.desk-record-details')?.open;
       const records = Object.values(root.SportsHubCloudAI?.maps?.().tally || {});
       results.innerHTML = [['Winner',r=>!r.a&&!r.t],['Spread',r=>!!r.a],['Total',r=>!!r.t]].map(([label,filter]) => {
-        const e = AI_MATH.evaluate(records.filter(filter),AI_MODEL_VERSION);
+        // Each league has its own official version. One version for all counted only CFB and MLB.
+        const e = AI_MATH.evaluate(records.filter(filter),officialVersion);
         return `<div class="desk-result"><span><b>${label}</b><small>${e.n} settled · ${e.priced} priced</small></span><span><strong>${e.n ? `${e.w}–${e.l}${e.pushes ? `–${e.pushes}P` : ''}` : 'Collecting'}</strong><small class="${e.roi!=null&&e.roi>=0?'desk-positive':''}">${e.roi==null ? 'ROI awaiting odds' : `${e.roi>=0?'+':''}${(e.roi*100).toFixed(1)}% paper ROI`}</small></span></div>`;
       }).join('') + `<p class="desk-caption desk-record-caution">Football totals are projections only.</p><details class="desk-record-details"${recordDetailsOpen ? ' open' : ''}><summary>How the paper record is counted <span aria-hidden="true">⌄</span></summary><p class="desk-caption">Official saved record · one unit risked at each saved quote. Unpriced results do not enter ROI.</p></details>`;
     }
@@ -777,7 +778,8 @@
   function readRow(row) {
     var main = row.querySelector('.desk-game-main'); if (!main) return null;
     var chip = null;
-    main.querySelectorAll('.desk-chips .desk-chip').forEach(function (c) { if (!chip && txt(c.querySelector('small')).toUpperCase() === 'ML') chip = c; });
+    // Market Check adds its word to the label ("ML · Watch"). A market it switched off has no pick to compare.
+    main.querySelectorAll('.desk-chips .desk-chip').forEach(function (c) { if (!chip && !c.classList.contains('off') && /^ML\b/i.test(txt(c.querySelector('small')))) chip = c; });
     if (!chip) return null;
     var m = /^(.+?)\s+(\d+(?:\.\d+)?)%$/.exec(txt(chip.querySelector('b')));
     if (!m) return null;

@@ -20,6 +20,8 @@ function setup(fetcher) {
  // Run the actual shared snapshot, result resolver and polling loop. Only
  // the browser renderers above are replaced with no-op fixtures.
  vm.runInContext([
+   part('const gameState = ', '// Scan order within a league'),
+   part('function nextWeekRequest(', 'async function weekSlate('),
    part('let liveScoreRows', 'async function renderLiveRail('),
    part('function resolveScoreRows(', 'async function renderHome()')
  ].join('\n'),ctx);
@@ -63,4 +65,15 @@ test('a pending pre-disconnect poll cannot relabel saved scores as live on recon
  assert.equal(scores.length,1);
  assert.equal(scores[0].detail.length,expectedFeeds.length);
  assert.ok(scores[0].detail.every(row => row.g.score === 17 && !row.savedScore));
+});
+
+test('a finished NFL week also polls the week Today already lists, so its games are not labelled Saved', async () => {
+ const next = 'espn/nfl/scoreboard?week=16&seasontype=2&dates=2026';
+ const {ctx,calls,events} = setup(async url => url === 'espn/nfl/scoreboard'
+   ? {season:{type:2,year:2026},week:{number:15},events:[{id:'week-15',state:'post'}]}
+   : {events:url === next ? [{id:'week-16',state:'pre'}] : []});
+ await ctx.refreshLiveScores();
+ assert.deepEqual(calls.slice().sort(),[...expectedFeeds,next].sort());
+ const rows = events.find(e => e.type === 'sportshub:live-scores').detail;
+ assert.deepEqual(Array.from(rows,r => `${r.g.id}${r.savedScore ? ' Saved' : ''}`).sort(),['week-15','week-16']);
 });
