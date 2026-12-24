@@ -13269,17 +13269,25 @@ window.addEventListener('sportshub:fresh', (e) => {
    is that it survives a dead network, and a slate that reads as current while
    offline is the v202/v203 lie in a new place. One line under the masthead,
    removed the moment the fresh data lands. */
+let noteFrom = 0, noteTimer = null;
 function paintStaleNote() {
   const host = $('#stale-note');
   if (!host) return;
+  clearTimeout(noteTimer);
   const at = staleSince();
-  if (!at) { host.hidden = true; host.textContent = ''; return; }
+  if (!at) { host.hidden = true; host.textContent = ''; noteFrom = 0; return; }
   sawStale = true;
-  host.hidden = false;
   // Only claim a refresh is running while one actually is — and only call it
   // offline when the network itself says so (see `netDead`).
   const dead = staleFailed.size > 0 && netDead();
   const waiting = [...staleServed.keys()].some((u) => !staleFailed.has(u));
+  // Today marks every saved game itself. On a good signal the new scores are in
+  // before anyone has read this line, and one that comes and goes moves the page
+  // under a thumb. So there it waits a few seconds.
+  noteFrom = noteFrom || Date.now();
+  const wait = currentTab === 'home' && host.hidden && waiting && !dead ? noteFrom + 4000 - Date.now() : 0;
+  if (wait > 0) { noteTimer = setTimeout(paintStaleNote, wait); return; }
+  host.hidden = false;
   host.textContent = dead
     ? `💾 Offline — showing your last saved copy (${timeAgo(at)}).`
     : waiting ? `💾 Showing your last saved copy (${timeAgo(at)}) — refreshing…`

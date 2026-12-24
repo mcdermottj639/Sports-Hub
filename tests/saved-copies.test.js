@@ -162,10 +162,11 @@ test('a score does not step back between two polls', async () => {
   await next;
 });
 
+const NOTE = tab => `let sawStale = false, currentTab = '${tab}'; ${part(app, 'const timeAgo', '\n};')}\n}; ${part(app, 'let noteFrom', '\n}')}\n}`;
 test('the note says offline, part saved or refreshing, and goes when the last feed is in', async () => {
   const note = { textContent:'', hidden:true }, d = device(), { scoreboard, fetchLive } = d.ctx, heard = [];
   Object.assign(d.ctx, { $:() => note, window:{ dispatchEvent:e => heard.push(e.type) } });
-  d.run(`let sawStale = false; ${part(app, 'const timeAgo', '\n};')}\n}; ${part(app, 'function paintStaleNote(', '\n}')}\n}`);
+  d.run(NOTE('nfl'));
   const text = () => { d.run('paintStaleNote()'); return note.hidden ? '' : note.textContent; };
   d.net.answers = { [url('nfl')]:feeds.nfl, [url('nba')]:feeds.nba };
   await scoreboard('nfl'); await scoreboard('nba');
@@ -180,6 +181,25 @@ test('the note says offline, part saved or refreshing, and goes when the last fe
   assert.deepEqual(heard, ['sportshub:fresh'], 'the screen is told once');
   d.later(1); d.net.down = true; await scoreboard('nfl'); await settle();
   assert.match(text(), /^💾 Offline/);
+});
+
+test('on Today the refreshing line waits, so a good signal does not move the page', async () => {
+  const note = { textContent:'', hidden:true }, d = device(), { scoreboard } = d.ctx; let timer = null;
+  Object.assign(d.ctx, { $:() => note, setTimeout:(run, ms) => (timer = { run, ms }), clearTimeout:t => { if (t && t === timer) timer = null; } });
+  d.run(NOTE('home'));
+  const paint = () => { timer = null; d.run('paintStaleNote()'); return note.hidden ? '' : note.textContent; };
+  d.net.answers = { [url('nfl')]:feeds.nfl };
+  await scoreboard('nfl');
+  d.later(1); await scoreboard('nfl');
+  assert.equal(paint(), ''); assert.equal(timer.ms, 4000, 'it looks again in four seconds');
+  await settle(); assert.equal(paint(), ''); assert.equal(timer, null, 'the new scores are in, so there is nothing to say');
+  d.later(1); await scoreboard('nfl'); // a weak signal: still waiting after four seconds
+  d.run('staleServed.set("slow", Date.now() - 36e5)');
+  paint(); const later = timer; d.clock.now += later.ms; later.run();
+  assert.match(note.textContent, /refreshing/); assert.equal(note.hidden, false);
+  await settle(); d.run('staleServed.clear(); paintStaleNote()'); assert.equal(note.hidden, true);
+  d.later(1); d.net.down = true; await scoreboard('nfl'); await settle();
+  assert.match(paint(), /^💾 Offline/, 'no signal is said at once');
 });
 
 test('no line move and no pick is recorded from a saved copy', async () => {
