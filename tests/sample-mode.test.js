@@ -33,6 +33,16 @@ test('only ?sample=1 in the address turns sample mode on', () => {
   }
 });
 
+test('if the sample file does not load, the page stops instead of opening the real app', () => {
+  const written = [];
+  vm.runInNewContext(guards[0][1], { location: { search: '?sample=1' }, document: { write: (html) => written.push(html) } });
+  const check = written[0].match(/^<script src="sample-mode\.js"><\/script><script>(.*?)<\/script><!--$/)?.[1];
+  assert.ok(check, 'a second check follows the sample file');
+  const run = (window) => { const page = { window, stops: 0, stop() { page.stops++; }, document: { documentElement: { textContent: 'the app' } } }; vm.runInNewContext(check, page); return [page.stops, page.document.documentElement.textContent]; };
+  assert.deepEqual(run({}), [1, 'Sample mode could not load.']);
+  assert.deepEqual(run({ sportsSampleUnknown: [] }), [0, 'the app']);
+});
+
 test('sample mode leaves a normal page alone, even if the file is loaded', () => {
   const page = { document: {}, location: { search: '' }, fetch() {}, localStorage: {}, sessionStorage: {}, indexedDB: {}, caches: {}, navigator: { serviceWorker: {} }, XMLHttpRequest() {} };
   const before = { ...page };

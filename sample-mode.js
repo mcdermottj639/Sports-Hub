@@ -6,7 +6,8 @@
  *
  * HOW IT STARTS. index.html has one small inline check at the top of <head>. It
  * loads this file only when the address has ?sample=1. Nothing remembers the
- * choice: open the app without it and this file is never requested.
+ * choice: open the app without it and this file is never requested. If the file
+ * does not load, the page stops there and never falls through to the real app.
  *
  * WHAT IT ISOLATES (install(), at the bottom), before any app script runs:
  *   - fetch / XHR / beacon / sockets answer from the pack below. Files the app
@@ -845,8 +846,8 @@
       const other = nfl ? { margin: plain.margin, total: plain.total, p: plain.p } : { margin: r1(first.margin + d.bell() * 3.2), total: first.total }, old = nfl ? other : { ...first, p: m.selection_home ? m.model_probability : 1 - m.model_probability }, study = nfl ? first : other;
       for (const phase of ['early', 'near']) {
         const at = phase === 'early' ? Date.parse(m.captured_at) : g.start - 40 * MIN; if (at > W.now) continue;
-        const qb = nfl ? Object.fromEntries(['home', 'away'].map((k) => { const q = roster('nfl', g[k]).qb; return [k, { name: q.name, athleteId: q.id, status: 'No current restriction found; listed starter' }]; })) : null;
-        const research = { phase, baseline: { home: old.margin >= 0, probHome: old.p, margin: old.margin, total: old.total }, candidateAvailable: true, evidence: { qb, candidate: m.snapshot.features.football?.candidate || null, candidateTotal: nfl ? study.total : null, context: m.snapshot.features.football?.context || null, fpi: nfl ? null : { home: r1(g.home.rating), away: r1(g.away.rating), updatedAt: iso(at - DAY) }, efficiency: { used: finals(W, 'nfl').length, expected: finals(W, 'nfl').length, mean: null } } };
+        const qb = nfl ? Object.fromEntries(['home', 'away'].map((k) => { const q = roster('nfl', g[k]).qb; return [k, { name: q.name, athleteId: q.id, status: 'No current restriction found; listed starter', depthUpdatedAt: iso(at - 2 * HOUR) }]; })) : null;
+        const research = { phase, baseline: { home: old.margin >= 0, probHome: old.p, margin: old.margin, total: old.total }, candidateAvailable: true, evidence: { qb, candidate: m.snapshot.features.football?.candidate || null, candidateTotal: nfl ? study.total : null, context: m.snapshot.features.football?.context || null, fpi: nfl ? null : { home: r1(g.home.rating), away: r1(g.away.rating), updatedAt: iso(at - DAY) }, ...(nfl ? { efficiency: { used: finals(W, 'nfl').length, expected: finals(W, 'nfl').length, mean: null } } : {}) } };
         for (const r of set) {
           const value = r.market === 'total' ? study.total : study.margin, side = r.market === 'total' ? null : r.market === 'moneyline' ? value >= 0 : value + r.line > 0, text = r.market === 'total' ? `${value > r.line ? 'OVER' : 'UNDER'} ${r.line}` : r.market === 'moneyline' ? (side ? g.home : g.away).name : `${(side ? g.home : g.away).abbr} ${(side ? r.line : -r.line) > 0 ? '+' : ''}${side ? r.line : -r.line}`;
           const row = { ...r, id: `${r.id}-${phase}`, model_version: `${core.versionFor(m.sport)}-${phase}`, captured_at: iso(at), selection: text, selection_home: side, confidence: null, tier: null, projection: value, model_probability: null, market_probability: null, price: r.price == null ? null : r.market === 'moneyline' ? (side ? g.odds.hML : g.odds.aML) : -110, snapshot: { research, odds: r.snapshot.odds, neutral: !!g.neutral, oddsObservedAt: iso(at - 4 * MIN), features: {} } };
@@ -1159,9 +1160,10 @@
       const n = doc.createElement('div'); n.className = 'sample-note'; n.setAttribute('role', 'status'); n.textContent = text; doc.body.append(n); setTimeout(() => n.remove(), 2600);
     }
 
-    // 6. The tag in the header. The header gives up its date and name a little sooner to fit it.
+    // 6. The tag in the header, in place of the app's LIVE badge: nothing here is live. The header
+    // gives up its date and name a little sooner to fit it.
     const style = doc.createElement('style');
-    style.textContent = '@container duo-header (max-width:430px){:root[data-palette] .desk-shell .topbar #hub-date{display:none}}@container duo-header (max-width:340px){:root[data-palette] body.desk-shell .topbar .desk-wordmark>span:last-child{display:none}}.sample-tag{flex:none;margin:0 4px 0 12px;padding:3px 7px;border-radius:6px;background:#ffd34d;color:#1b1500;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.06em}.sample-note{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;max-width:88vw;padding:10px 14px;border-radius:10px;background:#101b2d;color:#fff;font:600 13px/1.35 system-ui,sans-serif}';
+    style.textContent = '@container duo-header (max-width:430px){:root[data-palette] .desk-shell .topbar #hub-date{display:none}}@container duo-header (max-width:340px){:root[data-palette] body.desk-shell .topbar .desk-wordmark>span:last-child{display:none}}#mode-badge{display:none!important}.sample-tag{flex:none;margin:0 4px 0 12px;padding:3px 7px;border-radius:6px;background:#ffd34d;color:#1b1500;font:800 11px/1.2 system-ui,sans-serif;letter-spacing:.06em}.sample-note{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:9999;max-width:88vw;padding:10px 14px;border-radius:10px;background:#101b2d;color:#fff;font:600 13px/1.35 system-ui,sans-serif}';
     ready.then(() => { doc.head.append(style); const tag = doc.createElement('span'); tag.className = 'sample-tag'; tag.title = 'Made-up results. Nothing here is live or saved.'; tag.textContent = 'SAMPLE'; doc.querySelector('.topbar .desk-wordmark')?.after(tag); });
   }
 })(globalThis);
