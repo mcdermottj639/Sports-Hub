@@ -35,7 +35,7 @@ function device() {
     LEAGUES:{ nfl:{ espnPath:PATHS.nfl }, cfb:{ espnPath:PATHS.cfb, sbQuery:CFB, top25:true }, cbb:{ espnPath:PATHS.cbb, sbQuery:CBB }, nba:{ espnPath:PATHS.nba }, mlb:{ espnPath:PATHS.mlb } },
     fetch:async u => {
       net.asked.push(u);
-      if (net.down) throw new Error('no signal');
+      if (net.down || net.lost?.includes(u)) throw new Error('no signal');
       return { ok:true, json:async () => JSON.parse(JSON.stringify(net.answers[u] ?? { events:[] })) };
     },
   });
@@ -160,6 +160,26 @@ test('a score does not step back between two polls', async () => {
   const next = poll(30);
   assert.equal(scoreOf(normEvent((await fetchJSON(u)).events[0])), 20);
   await next;
+});
+
+test('the note says offline, part saved or refreshing, and goes when the last feed is in', async () => {
+  const note = { textContent:'', hidden:true }, d = device(), { scoreboard, fetchLive } = d.ctx, heard = [];
+  Object.assign(d.ctx, { $:() => note, window:{ dispatchEvent:e => heard.push(e.type) } });
+  d.run(`let sawStale = false; ${part(app, 'const timeAgo', '\n};')}\n}; ${part(app, 'function paintStaleNote(', '\n}')}\n}`);
+  const text = () => { d.run('paintStaleNote()'); return note.hidden ? '' : note.textContent; };
+  d.net.answers = { [url('nfl')]:feeds.nfl, [url('nba')]:feeds.nba };
+  await scoreboard('nfl'); await scoreboard('nba');
+  assert.equal(text(), '');
+  d.later(1); d.net.lost = [url('nba')]; // a weak signal: one feed gets through, the other gives up
+  await scoreboard('nfl'); await scoreboard('nba');
+  assert.match(text(), /refreshing/);
+  await settle();
+  assert.match(text(), /^💾 Part of this is still your last saved copy \(1h ago\)/);
+  heard.length = 0; d.net.lost = []; await fetchLive(url('nba'), 30000); // the next poll gets through
+  assert.equal(text(), '');
+  assert.deepEqual(heard, ['sportshub:fresh'], 'the screen is told once');
+  d.later(1); d.net.down = true; await scoreboard('nfl'); await settle();
+  assert.match(text(), /^💾 Offline/);
 });
 
 test('no line move and no pick is recorded from a saved copy', async () => {

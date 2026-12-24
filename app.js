@@ -352,9 +352,10 @@ const globalFeed = (url) => !String(url).startsWith(FANTASY_API);
    denominator shrinks while the numerator does not, and "every stale URL
    failed" degenerated into "at least one failed". Nine good refreshes plus one
    dead endpoint read as a total outage. These two timestamps answer it
-   directly: the most recent outcome wins. */
+   directly. An answer in the last 20 seconds means slow, not offline: on a weak
+   signal one feed gets through and the next one gives up. */
 let netOKAt = 0, netFailAt = 0;
-const netDead = () => netFailAt > netOKAt;
+const netDead = () => netFailAt - netOKAt > 20000;
 
 function staleSince() {
   let oldest = 0;
@@ -367,6 +368,11 @@ function staleSince() {
    the exact bug v200 had to fix by hand for the betting report. Doing it here
    fixes it for all 36 call sites at once. */
 const inFlight = new Map();
+const arrived = (url, data) => {
+  staleServed.delete(url);
+  staleFailed.delete(url);
+  try { window.dispatchEvent(new CustomEvent('sportshub:fresh', { detail: { url, data } })); } catch (_) {}
+};
 function fetchLive(url, ttl, timeoutMs) {
   if (inFlight.has(url)) return inFlight.get(url);
   const p = (async () => {
@@ -384,6 +390,9 @@ function fetchLive(url, ttl, timeoutMs) {
       if (globalFeed(url)) netOKAt = Date.now();
       cache.set(url, { data, exp: Date.now() + ttl });
       dcWrite(url, data);
+      // The refresh behind a saved copy gave up earlier. A later poll got through,
+      // so the screen and the note above it must hear about this one too.
+      if (staleFailed.has(url)) arrived(url, data);
       return data;
     } catch (err) {
       if (globalFeed(url)) netFailAt = Date.now();
@@ -401,9 +410,7 @@ function fetchLive(url, ttl, timeoutMs) {
    copy is already on screen and is the best answer available offline. */
 function revalidate(url, ttl, timeoutMs) {
   fetchLive(url, ttl, timeoutMs).then((data) => {
-    staleServed.delete(url);
-    staleFailed.delete(url);
-    try { window.dispatchEvent(new CustomEvent('sportshub:fresh', { detail: { url, data } })); } catch (_) {}
+    if (staleServed.has(url) || !globalFeed(url)) arrived(url, data);
   }).catch(() => {
     /* ⚠️ The failure is swallowed — the saved copy is already on screen and is
        the best answer available offline — but it is RECORDED, because the note
@@ -13262,9 +13269,11 @@ function paintStaleNote() {
   // Only claim a refresh is running while one actually is — and only call it
   // offline when the network itself says so (see `netDead`).
   const dead = staleFailed.size > 0 && netDead();
+  const waiting = [...staleServed.keys()].some((u) => !staleFailed.has(u));
   host.textContent = dead
     ? `💾 Offline — showing your last saved copy (${timeAgo(at)}).`
-    : `💾 Showing your last saved copy (${timeAgo(at)}) — refreshing…`;
+    : waiting ? `💾 Showing your last saved copy (${timeAgo(at)}) — refreshing…`
+    : `💾 Part of this is still your last saved copy (${timeAgo(at)}).`;
 }
 window.addEventListener('sportshub:stalefail', () => {
   paintStaleNote();
