@@ -31,6 +31,9 @@
         const db = open.result;
         let req;
         try { const tx = db.transaction('kv', mode); req = fn(tx.objectStore('kv'));
+          // A read is done when its answer is here. On a slow phone the transaction can close two seconds
+          // after that while the app starts, and the saved picks would land in a list already on screen.
+          if (mode === 'readonly') req.onsuccess = () => resolve(req.result);
           tx.oncomplete = () => { db.close(); resolve(req?.result); };
           tx.onerror = tx.onabort = () => { db.close(); reject(tx.error); };
         } catch (e) { db.close(); reject(e); }
