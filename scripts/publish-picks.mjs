@@ -77,6 +77,9 @@ export function buildPicks(rows, { date, generatedAt = new Date().toISOString() 
       total: round(num(f.total) ?? num(tot?.projection), 1),
       line: bookLine(ml?.snapshot?.odds || sp?.snapshot?.odds, away, home),
       edge: read?.edge ? read.edge.pts : null,
+      // Lab: quality flags saved with the winner pick. Present only when there are any, so an
+      // unflagged file is unchanged; a reader should not headline `edge` when this is set.
+      ...(Desk.flags(ml).length ? { flags: Desk.flags(ml).map(f => String(f).slice(0, 60)) } : {}),
     });
   }
   picks.sort((a, b) => a.start.localeCompare(b.start) || a.lg.localeCompare(b.lg) || a.espnId.localeCompare(b.espnId));
@@ -92,7 +95,8 @@ export function checkPicks(doc) {
   if (JSON.stringify(Object.keys(doc).sort()) !== JSON.stringify(['date', 'generatedAt', 'picks', 'schema'])) fail('top-level keys');
   if (doc.schema !== 1 || !/^\d{4}-\d{2}-\d{2}$/.test(doc.date)) fail('schema or date');
   for (const p of doc.picks) {
-    if (JSON.stringify(Object.keys(p).sort()) !== JSON.stringify(PICK_KEYS.slice().sort())) fail('pick keys');
+    if (JSON.stringify(Object.keys(p).filter(k => k !== 'flags').sort()) !== JSON.stringify(PICK_KEYS.slice().sort())) fail('pick keys');
+    if ('flags' in p && !(Array.isArray(p.flags) && p.flags.length && p.flags.every(f => typeof f === 'string' && f && f.length <= 60 && !ADVICE.test(f)))) fail('flags');
     if (!Object.values(LEAGUES).includes(p.lg)) fail('league');
     if (p.winProb != null && !(p.winProb >= 0 && p.winProb <= 1)) fail('winProb');
     for (const k of ['margin', 'total', 'edge']) if (p[k] != null && !Number.isFinite(p[k])) fail(k);
@@ -104,7 +108,7 @@ export function checkPicks(doc) {
 
 async function fetchRows(date) {
   const versions = Object.keys(LEAGUES).map(Live.versionFor).join(',');
-  const fields = 'event_id,sport,market,model_version,matchup,slate_date,starts_at,captured_at,selection,selection_home,line,projection,model_probability,market_probability,price,result,snapshot';
+  const fields = 'event_id,sport,market,model_version,matchup,slate_date,starts_at,captured_at,selection,selection_home,line,projection,model_probability,market_probability,price,result,quality,snapshot';
   const all = [];
   for (let offset = 0; ; offset += 1000) {
     const url = `${SUPABASE.url}/rest/v1/ai_predictions?slate_date=eq.${date}&model_version=in.(${versions})&select=${fields}&order=starts_at.asc,id.asc&limit=1000&offset=${offset}`;

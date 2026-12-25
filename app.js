@@ -1,7 +1,7 @@
 // Sports-Hub — static browser UI. Live cards come straight from ESPN; durable
 // AI Picks history is read from the scheduled Supabase collector.
 
-const APP_VERSION = 'v404';
+const APP_VERSION = 'v405';
 // UI-only releases must not reset the model's evaluation cohort.
 const AI_MODEL_VERSION = 'v239'; // Other leagues and the archived NFL baseline.
 function modelVersionFor(sport) { return globalThis.SportsHubNFLLive.versionFor(sport); }
@@ -5426,16 +5426,16 @@ function nflNoBet(sport, market, p) {
 }
 // Compact slate reads use the same raw market calculations as the full report.
 function compactMarketsHTML({ g, sport, p, info, atsR, totR, tier }) {
-  const status = (ready) => p.researchOnly ? 'Research' : p.locked || gameState(g) !== 'scheduled' ? 'Locked'
-    : p.blockedReasons?.length ? 'Data check' : p.provisional || p.football?.candidate?.provisional ? 'Provisional' : ready ? 'Experimental' : 'Watch';
-  const cell = (label, value, badge) => `<div class="slate-market"><span>${label}</span><b>${value}</b><small>${badge}</small></div>`;
+  const status = (market, ready) => p.researchOnly ? 'Research' : p.locked || gameState(g) !== 'scheduled' ? 'Locked'
+    : p.blockedReasons?.length ? 'Data check' : p.provisional || p.football?.candidate?.provisional ? 'Provisional' : mcWord(sport, market, ready);
+  const cell = (label, value, badge) => `<div class="slate-market"><span>${label}</span><b>${value}</b>${badge ? `<small>${badge}</small>` : ''}</div>`;
   const winner = p.winner.abbr || (p.homePick ? g.home.abbr : g.away.abbr) || p.winner.name;
   const spread = ATS_SPORTS.has(sport);
   return `<div class="slate-markets${spread ? '' : ' two-markets'}" aria-label="Model leans">${ 
-    cell('Winner', `${esc(winner)} <strong>${p.conf}%</strong>`, nflNoBet(sport, 'winner', p) ? 'No-bet' : status(!!tier && tier !== 'lean'))}${
-    spread ? cell('Spread', atsR ? esc(atsR.label) : '—', atsR ? (atsR.pinned ? 'Model limit' : status(atsR.qualifies)) : info?.spread != null ? 'Unavailable' : 'No line') : ''}${
+    cell('Winner', `${esc(winner)} <strong>${p.conf}%</strong>`, nflNoBet(sport, 'winner', p) ? 'No-bet' : status('moneyline', !!tier && tier !== 'lean'))}${
+    spread ? cell('Spread', atsR ? esc(atsR.label) : '—', atsR ? (atsR.pinned ? 'Model limit' : status('spread', atsR.qualifies)) : info?.spread != null ? 'Unavailable' : 'No line') : ''}${
     projectionOnly(sport, 'total') && p.projTotal != null ? cell('Total', `Model ${p.projTotal.toFixed(1)}`, totR?.broken ? 'Data check' : totR ? `line ${esc(totR.line)}` : 'no line')
-      : cell('Total', totR ? `${totR.side === 'OVER' ? 'O' : 'U'}${esc(totR.line)}` : '—', totR ? (p.locked || gameState(g) !== 'scheduled' ? 'Locked' : p.blockedReasons?.length || totR.broken ? 'Data check' : status(totR.qualifies)) : p.locked ? 'Not saved' : info?.ou != null ? 'No lean' : 'No line')}</div>${p.provisional || p.football?.candidate?.provisional ? `<p class="ai-read-foot">${esc(p.football?.candidate?.mainUncertainty || 'Lineup or conditions uncertain')}</p>` : ''}`;
+      : cell('Total', totR ? `${totR.side === 'OVER' ? 'O' : 'U'}${esc(totR.line)}` : '—', totR ? (p.locked || gameState(g) !== 'scheduled' ? 'Locked' : p.blockedReasons?.length || totR.broken ? 'Data check' : status('total', totR.qualifies)) : p.locked ? 'Not saved' : info?.ou != null ? 'No lean' : 'No line')}</div>${p.provisional || p.football?.candidate?.provisional ? `<p class="ai-read-foot">${esc(p.football?.candidate?.mainUncertainty || 'Lineup or conditions uncertain')}</p>` : ''}`;
 }
 
 function marketRowsHTML(r) {
@@ -5450,21 +5450,21 @@ function marketRowsHTML(r) {
   const marketP = noVig == null ? null : p.homePick ? noVig : 1 - noVig;
   const value = AI_MATH.value(prob, pickedPrice(p, info));
   const gap = marketP == null ? null : (prob - marketP) * 100;
-  const status = (ready) => p.researchOnly ? 'Research' : live ? 'Locked' : blocked ? 'Data check' : ready ? 'Experimental' : 'Watch';
+  const status = (market, ready) => p.researchOnly ? 'Research' : live ? 'Locked' : blocked ? 'Data check' : mcWord(sport, market, ready);
   const marginWinner = p.projMargin >= 0 ? g.home : g.away;
   const tier = r.tier ?? pickTier(p, info, marketGap(p, info));
-  const section = (name, question, selection, badge, body) => `<section class="ai-market-read"><details class="ai-market-expand"><summary aria-label="${name}: ${esc(question)} Show analysis"><div class="market-row-main"><b class="market-row-label">${name}</b><div class="ai-market-selection">${selection}</div></div><span class="ai-status">${badge}</span><span class="market-row-chevron" aria-hidden="true">⌄</span></summary><div class="ai-market-analysis"><p class="ai-market-question">${question}</p>${body}</div></details></section>`;
-  const ml = section('Moneyline', 'Who wins the game?', `${esc(p.winner.abbr || (p.homePick ? g.home.abbr : g.away.abbr) || p.winner.name)} <strong>${p.conf}%</strong>`, nflNoBet(sport, 'winner', p) ? 'No-bet' : status(!!tier && tier !== 'lean'),
+  const section = (name, question, selection, badge, body) => `<section class="ai-market-read"><details class="ai-market-expand"><summary aria-label="${name}: ${esc(question)} Show analysis"><div class="market-row-main"><b class="market-row-label">${name}</b><div class="ai-market-selection">${selection}</div></div>${badge ? `<span class="ai-status">${badge}</span>` : ''}<span class="market-row-chevron" aria-hidden="true">⌄</span></summary><div class="ai-market-analysis"><p class="ai-market-question">${question}</p>${body}</div></details></section>`;
+  const ml = section('Moneyline', 'Who wins the game?', `${esc(p.winner.abbr || (p.homePick ? g.home.abbr : g.away.abbr) || p.winner.name)} <strong>${p.conf}%</strong>`, nflNoBet(sport, 'winner', p) ? 'No-bet' : status('moneyline', !!tier && tier !== 'lean'),
     `${nflNoBet(sport, 'winner', p) ? `<p class="ai-nobet">${esc(nflNoBet(sport, 'winner', p))}. Still tracked and graded.</p>` : ''}<p><b>${esc(p.winner.name)}</b>. ${value ? `Price <b>${fmtML(value.price)}</b> needs ${(value.breakeven * 100).toFixed(1)}% wins to break even.` : 'No usable price for this side — value is unknown.'} ${gap != null ? `Model gap: ${gap >= 0 ? '+' : ''}${gap.toFixed(1)} percentage points vs no-vig market.` : 'Both prices are needed for a no-vig market comparison.'}</p>
     ${marketP != null ? comparisonGraphic(prob * 100, marketP * 100, '%') : ''}${moneylineValuesHTML(p, g, info)}`);
   const spreadProbability = marketProbabilityFor(r, 'spread'), totalProbability = marketProbabilityFor(r, 'total');
-  const spread = section('Spread', 'Who covers the handicap?', !ATS_SPORTS.has(sport) ? 'Not modeled for this league' : ar ? `${esc(ar.label)}${spreadProbability ? ` · ${(spreadProbability.prob * 100).toFixed(0)}% experimental` : ''}` : 'Waiting for a usable spread', status(!!ar?.qualifies),
+  const spread = section('Spread', 'Who covers the handicap?', !ATS_SPORTS.has(sport) ? 'Not modeled for this league' : ar ? `${esc(ar.label)}${spreadProbability ? ` · ${(spreadProbability.prob * 100).toFixed(0)}% experimental` : ''}` : 'Waiting for a usable spread', status('spread', !!ar?.qualifies),
     ar ? `<p>Projected winner: ${esc(marginWinner.abbr || marginWinner.name)} by ${Math.abs(ar.proj).toFixed(1)}. Difference: <b>${Math.abs(ar.edge).toFixed(1)} points</b> toward ${esc(ar.abbr)} covering. ${ar.pinned ? 'Projection limit reached; no signal.' : ''}</p>
       ${comparisonGraphic(ar.proj, -ar.homeSpread, '', true, g)}<small>${ATS_EDGE_MIN[sport]}-point signal threshold. Probability estimates are experimental.</small>${marketProbabilityHTML(spreadProbability)}`
       : '<p>A winner forecast is not a spread pick.</p>');
   const total = tr?.projectionOnly ? section('Total', 'How much will both teams score?', projectionText(tr.proj, tr.line), tr.broken ? 'Data check' : 'Projection',
     `<p>${tr.broken ? '<b>Too far from the line to trust. Check the inputs.</b> ' : ''}A projection, not a pick. On football totals the betting line has been closer than the model.</p>${comparisonGraphic(tr.proj, tr.line, '')}`)
-    : section('Total', 'How much will both teams score?', tr ? `${tr.side} ${tr.line}${totalProbability ? ` · ${(totalProbability.prob * 100).toFixed(0)}% experimental` : ''}` : p.projTotal != null && info?.ou != null ? 'No difference / no signal' : 'Waiting for a total', live ? 'Locked' : blocked || tr?.broken ? 'Data check' : status(!!tr?.qualifies),
+    : section('Total', 'How much will both teams score?', tr ? `${tr.side} ${tr.line}${totalProbability ? ` · ${(totalProbability.prob * 100).toFixed(0)}% experimental` : ''}` : p.projTotal != null && info?.ou != null ? 'No difference / no signal' : 'Waiting for a total', live ? 'Locked' : blocked || tr?.broken ? 'Data check' : status('total', !!tr?.qualifies),
     tr ? `<p>${Math.abs(tr.diff).toFixed(1)} ${sport === 'mlb' ? 'runs' : 'points'} ${tr.diff > 0 ? 'above' : 'below'} the book. ${tr.broken ? '<b>Outside the sanity limit — not a signal.</b>' : ''}</p>
       ${comparisonGraphic(tr.proj, tr.line, '')}<small>${TOT_EDGE_MIN[sport] ?? 1}-${sport === 'mlb' ? 'run' : 'point'} signal threshold. Probability estimates are experimental.</small>${marketProbabilityHTML(totalProbability)}`
       : '<p>No total signal without both a projection and a line.</p>');
@@ -5493,6 +5493,16 @@ function mcBadge(sport, market) {
   return b ? { word: b.text.toUpperCase(), label: b.status === 'edge' ? '⚡ EDGE' : '👁 WATCH', cls: b.status === 'edge' ? 't2' : 't3', status: b.status } : null;
 }
 function mcShown(sport, market) { return globalThis.SportsHubMarketStatus?.shown(sport, market) !== false; }
+// The status word on a slate chip and a full market row (lab). "Watch" and
+// "Edge" are Market Check words and come only from the snapshot's league ×
+// market status. The model's own threshold says "Model gap"; anything else is a
+// plain "Forecast". A Pass unit gets no word. No snapshot promotes nothing.
+function mcWord(sport, market, ready) {
+  const b = globalThis.SportsHubMarketStatus?.badge(sport, market);
+  if (b) return b.text;
+  if (!mcShown(sport, market)) return '';
+  return ready ? 'Model gap' : 'Forecast';
+}
 
 function boardCard(r, opts = {}) {
   const { g, sport, p, tier } = r;
@@ -5633,6 +5643,9 @@ function boardNote() {
 // model a second time — no extra ESPN calls, and the three surfaces can't
 // disagree about what the model said, which is the same reason buildBoard is
 // shared by Home and AI Picks in the first place.
+// Lab: the group a game is listed under. A provisional forecast (an unconfirmed quarterback,
+// for example) keeps its pick and its own tier, but its gap leads nothing and takes no rank.
+const shownTier = (r) => (r.p?.provisional || r.p?.football?.candidate?.provisional ? null : r.tier);
 const MODEL_TODAY = { byGame: new Map(), line: '' };
 // Saved gap tiers, named as gaps. "Edge" is a Market Check word only.
 const RAIL_TIER = {
@@ -5642,7 +5655,7 @@ const RAIL_TIER = {
 function noteModelToday(rows) {
   rows.forEach((r) => {
     if (!r.g?.id || !r.p) return;
-    const t = RAIL_TIER[r.tier];
+    const t = RAIL_TIER[shownTier(r)];
     // A game with no side play still has a read worth carrying — the spread or
     // the total that put it on the board.
     const pick = t ? `${(r.p.winner.abbr || r.p.winner.name)} ${r.p.conf}%`
@@ -5662,7 +5675,7 @@ function noteModelToday(rows) {
 // that is wrong the moment the slate turns over.
 function paintBotBar(rows) {
   const live = rows.filter((r) => AI_MATH.pregame(r.g));
-  const n = (t) => live.filter((r) => r.tier === t).length;
+  const n = (t) => live.filter((r) => shownTier(r) === t).length;
   const bits = [];
   const a = n('alert'), b = n('best'), e = n('edge'), l = n('lean');
   const gaps = a + b + e;
@@ -5733,7 +5746,7 @@ async function renderHomeBoard() {
   const live = rows.filter((r) => AI_MATH.pregame(r.g));
   // 🚨 Red alerts sort ABOVE everything, whatever their gap — that's the
   // owner's rule, and it's why they sort by tier first rather than by gap.
-  const plays = live.filter((r) => r.tier === 'alert' || r.tier === 'best' || r.tier === 'edge')
+  const plays = live.filter((r) => ['alert', 'best', 'edge'].includes(shownTier(r)))
     .sort((a, b) => (b.tier === 'alert' ? 1 : 0) - (a.tier === 'alert' ? 1 : 0)
       || (b.gap ?? -1) - (a.gap ?? -1) || (b.p?.conf || 0) - (a.p?.conf || 0));
   // Football is a spread market first, so ATS calls sit on the board beside
@@ -5743,8 +5756,8 @@ async function renderHomeBoard() {
   const totals = live.filter((r) => r.tot && !r.tot.researchOnly).sort((a, b) =>
     (b.tot.tier === 'best' ? 1 : 0) - (a.tot.tier === 'best' ? 1 : 0)
     || Math.abs(b.tot.diff) - Math.abs(a.tot.diff));
-  const leans = live.filter((r) => r.tier === 'lean').length;
-  const watchOnly = live.filter((r) => r.p && !r.tier && !r.ats && (!r.tot || r.tot.researchOnly)).length;
+  const leans = live.filter((r) => shownTier(r) === 'lean').length;
+  const watchOnly = live.filter((r) => r.p && !shownTier(r) && !r.ats && (!r.tot || r.tot.researchOnly)).length;
 
   box.innerHTML = '';
   const head = el('div', 'brd-head');
@@ -6120,13 +6133,13 @@ async function paintOverviewBoard(tok) {
   if (tok !== aiViewToken) return;                       // view changed under us
   const rows = cached.flatMap((c) => c.rows);
   const live = rows.filter((r) => AI_MATH.pregame(r.g));
-  const byTier = (t) => live.filter((r) => r.tier === t)
+  const byTier = (t) => live.filter((r) => shownTier(r) === t)
     .sort((a, b) => (b.gap ?? -1) - (a.gap ?? -1) || (b.p?.conf || 0) - (a.p?.conf || 0));
   const alerts = byTier('alert'), best = byTier('best'), edges = byTier('edge'), leans = byTier('lean');
   const ats = live.filter((r) => r.ats).sort((a, b) => Math.abs(b.ats.edge) - Math.abs(a.ats.edge));
   const tots = live.filter((r) => r.tot && !r.tot.researchOnly).sort((a, b) =>
     (b.tot.tier === 'best' ? 1 : 0) - (a.tot.tier === 'best' ? 1 : 0) || Math.abs(b.tot.diff) - Math.abs(a.tot.diff));
-  const passes = live.filter((r) => r.p && r.info?.favName && !r.tier).length;
+  const passes = live.filter((r) => r.p && r.info?.favName && !shownTier(r)).length;
 
   container.innerHTML = '';
   const notes = $('#desk-model-notes') || container;
@@ -6192,7 +6205,7 @@ async function paintOverviewBoard(tok) {
   container.appendChild(el('div', 'lad-sec', `🏟️ By league <span class="n">today</span> <span class="n">${listed.length}</span>`));
   const strip = el('div', 'ai-lgstrip');
   strip.innerHTML = listed.map((c) => {
-    const plays = c.rows.filter((r) => gameState(r.g) !== 'final' && (r.tier === 'alert' || r.tier === 'best' || r.tier === 'edge')).length;
+    const plays = c.rows.filter((r) => gameState(r.g) !== 'final' && ['alert', 'best', 'edge'].includes(shownTier(r))).length;
     const mkts = c.rows.filter((r) => gameState(r.g) !== 'final' && (r.ats || (r.tot && !r.tot.researchOnly))).length;
     return `<button type="button" class="ai-lgrow" data-league="${c.sport}">
       <span class="lgn">${lgLabel(c.sport)}</span>
@@ -6325,10 +6338,10 @@ async function paintSportBoard(tok) {
   // No line ≠ no disagreement: if ESPN sent no odds, say so instead of
   // claiming the model agrees with a book that never posted.
   const why = whyNoPlays(upcoming);
-  const byTier = (t) => upcoming.filter((r) => r.tier === t)
+  const byTier = (t) => upcoming.filter((r) => shownTier(r) === t)
     .sort((a, b) => (b.gap ?? -1) - (a.gap ?? -1) || (b.p?.conf || 0) - (a.p?.conf || 0));
   const alerts = byTier('alert'), best = byTier('best'), edges = byTier('edge'), leans = byTier('lean');
-  const passes = upcoming.filter((r) => r.p && r.info?.favName && !r.tier);
+  const passes = upcoming.filter((r) => r.p && r.info?.favName && !shownTier(r));
   const gradedEdges = rows.filter((r) => r.isEdge && gameState(r.g) === 'final');
   const upTot = upcoming.filter((r) => r.tot && !r.tot.researchOnly).length;
   const upAts = upcoming.filter((r) => r.ats).length;
@@ -11754,7 +11767,11 @@ async function enrichSlate(sport, host, games) {
     const sp = splitsFor(report, g);
     if (sp) withSplits++;
     const gap = p && info ? marketGap(p, info) : null;
-    const isEdge = !!(p && !p.researchOnly && info && info.favName && p.winner.name !== info.favName && (gap == null || gap >= 5));
+    // Market Check (lab) decides the gold border: only a league whose winner
+    // market the snapshot has at Edge or Watch may mark a card, and never on a
+    // forecast saved with a data flag. A gap alone marks nothing.
+    const flagged = !!(p && (p.blockedReasons?.length || p.provisional || p.football?.candidate?.provisional));
+    const isEdge = !!(p && !p.researchOnly && !flagged && mcBadge(sport, 'moneyline') && info && info.favName && p.winner.name !== info.favName && gap != null && gap >= 5);
     if (isEdge) edges++;
 
     // gameCard only prints the line on SCHEDULED games. The old board printed
@@ -11799,7 +11816,7 @@ async function enrichSlate(sport, host, games) {
   const capNote = open.length > slate.length
     ? ` Model read shown on the first ${slate.length} of ${open.length} games with a line — tap any other card for its own report.`
     : '';
-  note.innerHTML = `<details><summary>Model leans · sources & coverage</summary>Lines are ESPN's. ${esc(moneyNote)} ${edges ? `⚡ = the model disagrees with the book by 5+ points (${edges} today).` : 'No model-vs-book edges on this slate.'}${esc(capNote)} For fun — not betting advice.</details>`;
+  note.innerHTML = `<details><summary>Model leans · sources & coverage</summary>Lines are ESPN's. ${esc(moneyNote)} ${edges ? `Gold border = a Market Check ${mcBadge(sport, 'moneyline')?.status === 'edge' ? 'Edge' : 'Watch'} league and the model is 5+ points off the book's winner (${edges} today).` : 'No card is marked: Market Check has no Edge or Watch on winners here.'}${esc(capNote)} For fun — not betting advice.</details>`;
 }
 
 // =========================== College football tab =========================

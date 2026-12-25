@@ -53,17 +53,18 @@
     if(!sport||sport==='all'){const head=C.headline(rows,prefs.market),split=!prefs.market;return `${stats(C.summary(head))}${chart(C.series(head),split?'All sports · winner + spread · cumulative profit':'All selected sports · cumulative profit')}<div class="ph-section-head"><h3>Trends by sport</h3><span>${split?'Headline excludes totals; each sport still has a Totals section':'Markets and scoring units stay separate'}</span></div>${C.SPORTS.map(s=>{const v=C.summary(head.filter(r=>r.sport===s));return `<details class="ph-detail"><summary>${names[s]} <span>${record(v)} · ${v.priced?sign(v.units)+'u':'no priced results'}</span></summary>${trends(rows.filter(r=>r.sport===s),s)}</details>`;}).join('')}`;}
     return C.MARKETS.filter(m=>!prefs.market||prefs.market===m).map(m=>{
       const rs=rows.filter(r=>r.market===m),s=C.summary(rs),periods=C.weekly(rs),cal=C.calibration(rs);
-      return `<section class="ph-market"><div class="ph-section-head"><h3>${names[m]} trends</h3><span>${s.n} settled${s.n<30?' · early sample':''}</span></div>${chart(C.series(rs),`${names[sport]} ${names[m].toLowerCase()} profit`)}${periods.length?`<details class="ph-detail"><summary>Week-by-week results <span>${periods.length} weeks with results</span></summary>${sport==='nfl'?'<p class="ph-caption">Tuesday–Monday · Eastern time · Monday night stays with its weekend.</p>':''}${table(periods.map(p=>({...p,label:sport==='nfl'?date(p.date+'T12:00:00Z')+' – '+date(p.endDate+'T12:00:00Z'):'Week of '+date(p.date+'T12:00:00Z')})),'Period')}</details>`:''}${comparisons(rs,m)}${m==='moneyline'?'':clvSection(rs)}<details class="ph-detail"><summary>Where the model wins and loses <span>Location, side &amp; predicted gap</span></summary>${splitCards(rs,'side','Side')}${m!=='total'?splitCards(rs,'favorite','Favorite / underdog'):''}${splitCards(rs,'edge','Saved model gap')}<p>Descriptive splits, not validated strategies. Gap buckets are shown within one sport and market; different bets on the same game are correlated.</p></details><details class="ph-detail"><summary>Probability accuracy <span>${cal.reduce((n,b)=>n+b.n,0)} verified forecasts</span></summary>${cal.length?`<div class="ph-table-wrap"><table><thead><tr><th>Predicted range</th><th>Average prediction</th><th>Actual win rate</th><th>Sample</th></tr></thead><tbody>${cal.map(b=>`<tr><th>${b.label}</th><td>${fmt(b.expected*100)}%</td><td>${fmt(b.actual*100)}%</td><td>${b.n}${b.n<30?' · early':''}</td></tr>`).join('')}</tbody></table></div>`:'<p>Verified saved probabilities are not available for this sample yet.</p>'}<p>Pushes excluded. Spread and total probabilities are experimental; this measures past calibration.</p></details></section>`;
+      return `<section class="ph-market"><div class="ph-section-head"><h3>${names[m]} trends</h3><span>${s.n} settled${s.n<30?' · early sample':''}</span></div>${chart(C.series(rs),`${names[sport]} ${names[m].toLowerCase()} profit`)}${periods.length?`<details class="ph-detail"><summary>Week-by-week results <span>${periods.length} weeks with results</span></summary>${sport==='nfl'?'<p class="ph-caption">Tuesday–Monday · Eastern time · Monday night stays with its weekend.</p>':''}${table(periods.map(p=>({...p,label:sport==='nfl'?date(p.date+'T12:00:00Z')+' – '+date(p.endDate+'T12:00:00Z'):'Week of '+date(p.date+'T12:00:00Z')})),'Period')}</details>`:''}${comparisons(rs,m)}${clvSection(rs)}<details class="ph-detail"><summary>Where the model wins and loses <span>Location, side &amp; predicted gap</span></summary>${splitCards(rs,'side','Side')}${m!=='total'?splitCards(rs,'favorite','Favorite / underdog'):''}${splitCards(rs,'edge','Saved model gap')}<p>Descriptive splits, not validated strategies. Gap buckets are shown within one sport and market; different bets on the same game are correlated.</p></details><details class="ph-detail"><summary>Probability accuracy <span>${cal.reduce((n,b)=>n+b.n,0)} verified forecasts</span></summary>${cal.length?`<div class="ph-table-wrap"><table><thead><tr><th>Predicted range</th><th>Average prediction</th><th>Actual win rate</th><th>Sample</th></tr></thead><tbody>${cal.map(b=>`<tr><th>${b.label}</th><td>${fmt(b.expected*100)}%</td><td>${fmt(b.actual*100)}%</td><td>${b.n}${b.n<30?' · early':''}</td></tr>`).join('')}</tbody></table></div>`:'<p>Verified saved probabilities are not available for this sample yet.</p>'}<p>Pushes excluded. Spread and total probabilities are experimental; this measures past calibration.</p></details></section>`;
     }).join('')+`<details class="ph-detail"><summary>Score projection accuracy <span>All saved forecasts</span></summary><div class="ph-table-wrap"><table><thead><tr><th>Projection</th><th>Average absolute error</th><th>Average bias</th><th>Games</th></tr></thead><tbody>${C.forecastErrors(rows).map(x=>`<tr><th>${x.metric==='margin'?'Home margin':'Combined total'}</th><td>${fmt(x.mae)} ${sport==='mlb'?'runs':'points'}</td><td>${sign(x.bias,1)}</td><td>${x.n}</td></tr>`).join('')}</tbody></table></div><p>Positive bias means the forecast ran high. Each game counts once.</p></details>`;
   }
   // v345 — closing-line value. Quotes live in localStorage so each settled
   // event is read from Supabase once (sportshub:clv:v1 → quoteKey → quotes).
   const QKEY='sportshub:clv:v1', QMISS_MS=24*3600e3, QBATCH=20;
-  let quotes=null, hydrating=false;
+  let quotes=null, hydrating=false; const hydrated=new Set();
   function loadQuotes(){ if(quotes)return quotes; try{quotes=JSON.parse(localStorage.getItem(QKEY)||'{}');}catch(_){quotes={};} if(!quotes||typeof quotes!=='object')quotes={}; return quotes; }
   function saveQuotes(){ try{localStorage.setItem(QKEY,JSON.stringify(quotes));}catch(err){console.warn('[performance] quote cache save failed',err);} }
-  const clvEligible=r=>C.CLV_MARKETS.includes(r.market)&&['nfl','cfb'].includes(r.sport)&&C.settled(r)&&r.event_id&&r.starts_at;
-  function needsQuote(r){ const q=loadQuotes()[C.quoteKey(r)]; return !q||(q.miss&&Date.now()-Date.parse(q.at||0)>QMISS_MS); }
+  const clvEligible=r=>C.CLV_ALL.includes(r.market)&&C.CLV_SPORTS.includes(r.sport)&&C.settled(r)&&r.event_id&&r.starts_at;
+  // v:2 entries carry moneyline prices; older ones are read again once.
+  function needsQuote(r){ const q=loadQuotes()[C.quoteKey(r)]; return !q||(q.v!==2&&!hydrated.has(C.quoteKey(r)))||(q.miss&&Date.now()-Date.parse(q.at||0)>QMISS_MS); }
   async function hydrate(rows,repaint){
     const api=root.SportsHubCloudAI; if(hydrating||!api?.lastPregameQuotes)return;
     const seen=new Set(), todo=[];
@@ -73,7 +74,7 @@
     try{
       await Promise.all(todo.map(async r=>{
         try{ const q=await api.lastPregameQuotes(r.sport,r.event_id,r.starts_at,r.provider); const k=C.quoteKey(r);
-          quotes[k]=q&&(q.spread||q.total)?{...q,at:new Date().toISOString()}:{miss:true,at:new Date().toISOString()}; got++; }
+          hydrated.add(k); quotes[k]=q&&(q.spread||q.total||q.moneyline)?{...q,v:2,at:new Date().toISOString()}:{miss:true,v:2,at:new Date().toISOString()}; got++; }
         catch(err){ console.warn('[performance] quote read failed',r.event_id,err); }
       }));
     } finally { hydrating=false; }
@@ -84,17 +85,20 @@
     const v=C.closingValue(r,loadQuotes()[C.quoteKey(r)]);
     if(!v)return '';
     if(v.status!=='ok')return `<div><dt>Last pregame quote</dt><dd>${needsQuote(r)&&clvEligible(r)?'Reading…':'Not saved'}</dd></div>`;
+    if(v.unit==='chance')return `<div><dt>Last pregame quote</dt><dd>${v.closePrice==null?'':sign(v.closePrice,0)+' · '}${fmt(v.closeProb*100)}% fair (was ${fmt(v.pickProb*100)}%)${v.minutesBefore!=null?` · ${v.minutesBefore} min out`:''}</dd></div><div><dt>Closing line value</dt><dd class="${tone(v.points)}">${sign(v.points,1)} chance pts${v.stale?' · early quote':''}</dd></div>`;
     return `<div><dt>Last pregame quote</dt><dd>${sign(v.closeLine,1)}${r.market==='total'?'':' (your side)'}${v.minutesBefore!=null?` · ${v.minutesBefore} min out`:''}</dd></div><div><dt>Closing line value</dt><dd class="${tone(v.points)}">${sign(v.points,1)} pts${v.stale?' · early quote':''}</dd></div>`;
   }
   function clvSection(rows,open=false){
-    const nflcfb=rows.filter(r=>['nfl','cfb'].includes(r.sport));
-    if(!nflcfb.some(clvEligible))return '';
-    const sum=C.clvSummary(nflcfb,loadQuotes());
-    const cells=C.CLV_MARKETS.filter(m=>!prefs.market||prefs.market===m).map(m=>{const v=sum[m];
-      return `<div><strong class="${v.n?tone(v.avg):''}">${v.n?sign(v.avg,2)+' pts':'—'}</strong><span>${names[m]} · avg CLV · ${v.n} picks${v.pending?` · ${v.pending} unread`:''}</span></div><div><strong>${v.n?fmt(v.beat/v.n*100,0)+'%':'—'}</strong><span>Beat the close · ${v.beat}W ${v.tied}T ${v.worse}L${v.stale?` · ${v.stale} early quotes`:''}</span></div>`;}).join('');
-    return `<details class="ph-detail"${open?' open':''}><summary>Closing line value <span>NFL + CFB spreads &amp; totals · vs last pregame quote</span></summary><div class="ph-stats">${cells}</div><p>Points from your seat: +0.5 means the pick's saved line was half a point better than the book's last pregame number. The quote is the odds collector's last DraftKings snapshot before kickoff (usually 5–10 minutes out for NFL), not a certified close; "early quote" marks a last snapshot more than ${C.CLV_LATE_MIN} minutes before kickoff. Beating the close consistently is the strongest sign a model has an edge; a win/loss record over a few dozen games is mostly luck. Moneyline picks are price-based and not measured here. Quotes exist from 30 Sep 2026; earlier picks read "Not saved".</p></details>`;
+    const clvRows=rows.filter(r=>C.CLV_SPORTS.includes(r.sport));
+    if(!clvRows.some(clvEligible))return '';
+    const sum=C.clvSummary(clvRows,loadQuotes());
+    const cells=C.CLV_ALL.filter(m=>!prefs.market||prefs.market===m).map(m=>{const v=sum[m],u=m==='moneyline'?' chance pts':' pts';
+      const label=`${names[m]} · avg CLV · ${v.n} picks${v.pending?` · ${v.pending} unread`:''}`;
+      if(!v.shown)return `<div><strong>—</strong><span>${label} · not shown yet (n=${v.n}, needs ${C.CLV_MIN_N})</span></div><div><strong>—</strong><span>Beat the close · ${v.beat}W ${v.tied}T ${v.worse}L</span></div>`;
+      return `<div><strong class="${tone(v.avg)}">${sign(v.avg,2)+u}</strong><span>${label}</span></div><div><strong>${fmt(v.beat/v.n*100,0)+'%'}</strong><span>Beat the close · ${v.beat}W ${v.tied}T ${v.worse}L${v.stale?` · ${v.stale} early quotes`:''}</span></div>`;}).join('');
+    return `<details class="ph-detail"${open?' open':''}><summary>Closing line value <span>Moneyline, spread &amp; total picks · vs last pregame quote</span></summary><div class="ph-stats">${cells}</div><p>Lab measurement, not a bet. Spreads and totals are in points from your seat: +0.5 means the pick's saved line was half a point better than the book's last pregame number. Moneyline picks are in chance points: the picked team's fair chance (both prices, book's cut removed) at the last pregame quote minus the same at the saved price, so +1.0 means the market moved one point toward the pick after it was saved. The quote is the odds collector's last DraftKings snapshot before the start (usually 5–10 minutes out for NFL), not a certified close; "early quote" marks a last snapshot more than ${C.CLV_LATE_MIN} minutes before the start. Averages under ${C.CLV_MIN_N} picks are not shown. Beating the close consistently is the strongest sign a model has an edge; a win/loss record over a few dozen games is mostly luck. Covers NFL, college football, NBA and college basketball. Quotes exist from 30 Sep 2026 (college basketball from 18 Dec 2026); earlier picks, and games where the book posted no winner price, read "Not saved".</p></details>`;
   }
-  // v398: Market Check statuses, read from the validated snapshot (market-check-status.js). Never computed here.
+  // Lab (lab/nightly): Market Check statuses, read from the validated snapshot (market-check-status.js). Never computed here.
   function marketCheckSection(sport){
     const M=root.SportsHubMarketStatus,st=M&&M.state();
     const head='<div class="ph-section-head"><h3>Market Check</h3><span>Lab measurement, not a bet</span></div>';
@@ -113,6 +117,17 @@
     const c={edge:0,watch:0,forecast:0,pass:0};units.forEach(u=>{if(c[u.status]!=null)c[u.status]++;});
     const when=new Date(st.generatedAt).toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     return `${head}<p class="ph-caption">${c.edge} Edge · ${c.watch} Watch · ${c.forecast} Forecast · ${c.pass} Pass. Only Edge and Watch put a badge on a pick; Pass markets show no pick label. Small numbers are new picks counted toward the next check.</p><div class="ph-table-wrap"><table class="ph-mc-table"><thead><tr><th>League</th>${['moneyline','spread','total'].map(m=>`<th>${names[m]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div><p class="ph-caption">Rules ${e(M.RULES)} · checked ${e(when)} ET${st.gaps.length?` · closing lines not being saved: ${e(st.gaps.map(g=>g.toUpperCase()).join(', '))}`:''} · <a href="market-check.html">Full Market Check</a></p>`;
+  }
+  // Lab (lab/nightly): moneyline model vs no-vig market, same games, fixed date split.
+  function contestSection(rows){
+    if(prefs.market&&prefs.market!=='moneyline')return '';
+    const c=C.marketContest(rows),min=c.minN,since=new Date(c.split).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+    if(!c.before.n&&!c.after.n)return '';
+    const ll=v=>v==null?'—':Number(v).toFixed(3);
+    const verdict=g=>!g.n?'No games yet':g.n<min?`Not shown yet (n=${g.n})`:g.marketLogLoss<g.modelLogLoss?'Market was closer':g.modelLogLoss<g.marketLogLoss?'Model was closer':'Level';
+    const cell=(g,label)=>`<div><strong>${g.n>=min?ll(g.modelLogLoss)+' vs '+ll(g.marketLogLoss):'—'}</strong><span>${label} · model vs market miss score · n=${g.n} · ${verdict(g)}</span></div>`;
+    const bucket=b=>!b.n?'—':`${b.w}W · ${b.l}L${b.n>=min&&b.priced>=min?` · <span class="${tone(b.roi)}">${sign(b.roi*100,1)}%</span>`:` · not shown yet`} <small>(n=${b.n})</small>`;
+    return `<details class="ph-detail" data-ph-contest><summary>Model vs market <span>Moneyline · lab measurement, not a bet</span></summary><div class="ph-stats">${cell(c.before,'Before '+since)}${cell(c.after,'Since '+since)}</div><div class="ph-table-wrap"><table><thead><tr><th>Model gap</th><th>Before ${e(since)}</th><th>Since ${e(since)}</th></tr></thead><tbody>${c.before.buckets.map((b,i)=>`<tr><th>${e(b.label)}</th><td>${bucket(b)}</td><td>${bucket(c.after.buckets[i])}</td></tr>`).join('')}</tbody></table></div><p>Miss score is log loss: lower means the stated chances sat closer to what happened. "Market" is the saved book price for the picked side with the book's cut removed. Both are scored on the same settled moneyline picks. The ${e(since)} split was fixed before any result was read, so the later column is a check on the earlier one. Rows group picks by model chance minus market chance, in points; paper ROI appears only at ${min}+ priced picks. A row that made money before the split and not after it is not an edge. Nothing here is validated; it is a record, not advice.</p></details>`;
   }
   // v401: why football totals show a projection and no pick. Frozen results of the
   // Dec 23 2026 test (branch claude/football-totals): average miss in points on games
@@ -177,7 +192,7 @@
       ?C.SPORTS.map(k=>{const rs=head.filter(r=>r.sport===k);return sysCard({title:names[k],sub:split?'Winner + spread':'All markets',v:C.summary(rs),rows:rs,attr:`data-desk-route="${route(k,'trends')}"`});}).join('')
         +(split&&(totals.n||totals.pending)?sysCard({title:'Totals · all sports',sub:'Tracked separately',v:totals,rows:rows.filter(r=>r.market==='total'),attr:'data-ph-market="total"'}):'')
       :C.MARKETS.map(k=>{const rs=rows.filter(r=>r.market===k);return sysCard({title:names[k],sub:split&&k==='total'?'Not in headline':`${names[sport]||''} model`,v:C.summary(rs),rows:rs,attr:`data-ph-market="${k}"`});}).join('');
-    return `${stats(s)}<p class="ph-caption">${split?'Winner + spread picks · totals tracked separately':'All saved model picks'} · 1 unit per priced bet · ${s.n<30?'Early sample; trends are still developing.':'Past results; multiple markets on one game are correlated.'}</p>${chart(C.series(head),split?'Winner + spread · cumulative profit':'All model picks · cumulative profit')}${marketCheckSection(sport)}${totalsTestSection(sport)}${clvSection(rows,true)}<div class="ph-section-head"><h3>${sport==='all'?'By sport':'By market'}</h3><span>${split?'Sport records exclude totals · ':''}Tap a row to inspect trends</span></div><div class="ph-sys-grid">${list}</div>${flipsSection(rows,sport)}<div class="ph-section-head"><h3>Latest settled games</h3>${link(sport,'recent','Full game history')}</div>${C.games(rows.filter(C.settled)).slice(0,5).map(gameCard).join('')||'<p class="ph-empty">No settled games in this view yet.</p>'}`;
+    return `${stats(s)}<p class="ph-caption">${split?'Winner + spread picks · totals tracked separately':'All saved model picks'} · 1 unit per priced bet · ${s.n<30?'Early sample; trends are still developing.':'Past results; multiple markets on one game are correlated.'}</p>${chart(C.series(head),split?'Winner + spread · cumulative profit':'All model picks · cumulative profit')}${marketCheckSection(sport)}${totalsTestSection(sport)}${clvSection(rows,true)}${contestSection(rows)}<div class="ph-section-head"><h3>${sport==='all'?'By sport':'By market'}</h3><span>${split?'Sport records exclude totals · ':''}Tap a row to inspect trends</span></div><div class="ph-sys-grid">${list}</div>${flipsSection(rows,sport)}<div class="ph-section-head"><h3>Latest settled games</h3>${link(sport,'recent','Full game history')}</div>${C.games(rows.filter(C.settled)).slice(0,5).map(gameCard).join('')||'<p class="ph-empty">No settled games in this view yet.</p>'}`;
   }
   function panel({sport='all',view='record',versionFor,cache,officialHTML=''}) {
     const host=document.createElement('section');host.className='ph-hub';
@@ -194,5 +209,5 @@
     if(root.SportsHubMarketStatus?.state().reason==='not loaded')root.addEventListener?.('sportshub:market-status',()=>paintAndHydrate(),{once:true});
     paintAndHydrate();return host;
   }
-  root.SportsHubPerformanceUI=Object.freeze({panel,chart,gameCard,flipsSection,flipRow,marketCheckSection,totalsTestSection});
+  root.SportsHubPerformanceUI=Object.freeze({panel,chart,gameCard,flipsSection,flipRow,contestSection,marketCheckSection,totalsTestSection});
 })(globalThis);

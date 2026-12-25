@@ -58,7 +58,7 @@ function loadApp(pred = {}) {
     script.runInContext(s);
   }
   for (const name of ['heatCls', 'countMoves', 'priceGrade', 'marketHomeProb', 'pickedPrice', 'pickTier', 'marketGap', 'atsRead', 'atsCall', 'projectionOnly', 'projectionText', 'totalRead', 'buildBoard', 'marketProbabilityFor', 'marketProbabilityHTML',
-    'pendingPickText', 'pickSnapshot', 'recordPick', 'recordAtsPick', 'recordTotalPick', 'commitRow', 'comparisonGraphic', 'moneylineValuesHTML', 'nflNoBet', 'compactMarketsHTML', 'marketRowsHTML', 'aiPickHead', 'gameReportHTML']) {
+    'pendingPickText', 'pickSnapshot', 'recordPick', 'recordAtsPick', 'recordTotalPick', 'commitRow', 'comparisonGraphic', 'moneylineValuesHTML', 'nflNoBet', 'mcBadge', 'mcShown', 'mcWord', 'compactMarketsHTML', 'marketRowsHTML', 'aiPickHead', 'gameReportHTML']) {
     const m = app.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm')); assert.ok(m, name); vm.runInContext(m[0], s);
   }
   s.pending = () => JSON.parse(store.get('sportshub:pending') || '{}');
