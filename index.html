@@ -11,22 +11,28 @@
   <link rel="icon" type="image/png" href="favicon.png?v=9" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=9" />
   <link rel="manifest" href="manifest.webmanifest" />
+  <!-- Sample mode, only with ?sample=1 in the address (see sample-mode.js). A normal visit skips it.
+       If the sample file does not load, the page stops there: it never falls through to the real app.
+       The empty policy tag makes the browser wait for this check before it looks ahead for files. -->
+  <meta http-equiv="Content-Security-Policy" content="" />
+  <script>if (/[?&]sample=1(?:&|$)/.test(location.search)) document.write('<script src="sample-mode.js"><\/script><script>if (!window.sportsSampleUnknown) { stop(); document.documentElement.textContent = "Sample mode could not load."; }<\/script><!--');</script>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@600;700;800;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=402" />
-  <link rel="stylesheet" href="betting-signals.css?v=402" />
-  <link rel="stylesheet" href="desk.css?v=402" />
-  <link rel="stylesheet" href="performance.css?v=402" />
-  <link rel="stylesheet" href="player-props.css?v=402" />
-  <link rel="stylesheet" href="ticker.css?v=402" />
-  <link rel="stylesheet" href="sports-evidence.css?v=402" />
-  <link rel="stylesheet" href="matchup-context.css?v=402" />
-  <link rel="stylesheet" href="duo.css?v=402" />
-  <link rel="stylesheet" href="duo-sections.css?v=402" />
-  <link rel="stylesheet" href="duo-hub.css?v=402" />
-  <link rel="stylesheet" href="duo-ranks.css?v=402" />
-  <link rel="stylesheet" href="duo-fantasy.css?v=402" />
-  <link rel="stylesheet" href="duo-models.css?v=402" />
+  <!-- End of the web fonts, which sample mode leaves out. -->
+  <link rel="stylesheet" href="styles.css?v=403" />
+  <link rel="stylesheet" href="betting-signals.css?v=403" />
+  <link rel="stylesheet" href="desk.css?v=403" />
+  <link rel="stylesheet" href="performance.css?v=403" />
+  <link rel="stylesheet" href="player-props.css?v=403" />
+  <link rel="stylesheet" href="ticker.css?v=403" />
+  <link rel="stylesheet" href="sports-evidence.css?v=403" />
+  <link rel="stylesheet" href="matchup-context.css?v=403" />
+  <link rel="stylesheet" href="duo.css?v=403" />
+  <link rel="stylesheet" href="duo-sections.css?v=403" />
+  <link rel="stylesheet" href="duo-hub.css?v=403" />
+  <link rel="stylesheet" href="duo-ranks.css?v=403" />
+  <link rel="stylesheet" href="duo-fantasy.css?v=403" />
+  <link rel="stylesheet" href="duo-models.css?v=403" />
 </head>
 <body class="desk-shell">
   <a class="desk-skip" href="#main-content">Skip to content</a>
@@ -378,56 +384,56 @@
 
   <button id="to-top" class="to-top" aria-label="Back to top" title="Back to top">↑</button>
 
-  <script src="duo.js?v=402" defer></script>
-  <script src="supabase-config.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/known-teams.js?v=402" defer></script>
-  <script src="cloud-ai.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/prop-model.js?v=402" defer></script>
-  <script src="player-props.js?v=402" defer></script>
-  <script src="ai-model-utils.js?v=402" defer></script>
-  <script src="performance-core.js?v=402" defer></script>
-  <script src="performance-ui.js?v=402" defer></script>
-  <script src="nfl-model.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/betting-signals-core.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/research-situations.js?v=402" defer></script>
-  <script src="cloud-signals.js?v=402" defer></script>
-  <script src="betting-signals-ui.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/market-probability-config.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/market-probability.js?v=402" defer></script>
-  <script src="mobile-chrome.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/football-research-core.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/nfl-football.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/nfl-football-config.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/nfl-validation.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/nfl-evidence.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/nfl-live.js?v=402" defer></script>
-  <script src="nfl-live-client.js?v=402" defer></script>
-  <script src="nfl-football-ui.js?v=402" defer></script>
-  <script src="football-development.js?v=402" defer></script>
-  <script src="forecast-lock.js?v=402" defer></script>
-  <script src="saved-game-report.js?v=402" defer></script>
-  <script src="sports-evidence-core.js?v=402" defer></script>
-  <script src="matchup-context.js?v=402" defer></script>
-  <script src="sports-evidence.js?v=402" defer></script>
-  <script src="football-field.js?v=402" defer></script>
-  <script src="market-check-status.js?v=402" defer></script>
-  <script src="desk-core.js?v=402" defer></script>
-  <script src="desk.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/nba-model-config.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/cbb-model.js?v=402" defer></script>
-  <script src="supabase/functions/_shared/cbb-model-config.js?v=402" defer></script>
-  <script src="cbb-page.js?v=402" defer></script>
+  <script src="duo.js?v=403" defer></script>
+  <script src="supabase-config.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/known-teams.js?v=403" defer></script>
+  <script src="cloud-ai.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/prop-model.js?v=403" defer></script>
+  <script src="player-props.js?v=403" defer></script>
+  <script src="ai-model-utils.js?v=403" defer></script>
+  <script src="performance-core.js?v=403" defer></script>
+  <script src="performance-ui.js?v=403" defer></script>
+  <script src="nfl-model.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/betting-signals-core.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/research-situations.js?v=403" defer></script>
+  <script src="cloud-signals.js?v=403" defer></script>
+  <script src="betting-signals-ui.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/market-probability-config.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/market-probability.js?v=403" defer></script>
+  <script src="mobile-chrome.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/football-research-core.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/nfl-football.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/nfl-football-config.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/nfl-validation.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/nfl-evidence.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/nfl-live.js?v=403" defer></script>
+  <script src="nfl-live-client.js?v=403" defer></script>
+  <script src="nfl-football-ui.js?v=403" defer></script>
+  <script src="football-development.js?v=403" defer></script>
+  <script src="forecast-lock.js?v=403" defer></script>
+  <script src="saved-game-report.js?v=403" defer></script>
+  <script src="sports-evidence-core.js?v=403" defer></script>
+  <script src="matchup-context.js?v=403" defer></script>
+  <script src="sports-evidence.js?v=403" defer></script>
+  <script src="football-field.js?v=403" defer></script>
+  <script src="market-check-status.js?v=403" defer></script>
+  <script src="desk-core.js?v=403" defer></script>
+  <script src="desk.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/nba-model-config.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/cbb-model.js?v=403" defer></script>
+  <script src="supabase/functions/_shared/cbb-model-config.js?v=403" defer></script>
+  <script src="cbb-page.js?v=403" defer></script>
 
-  <script src="supabase/functions/_shared/nba-model.js?v=402" defer></script>
-  <script src="nba-page.js?v=402" defer></script>
-  <script src="fantasy-sync.js?v=402" defer></script>
-  <script src="matchup-hq.js?v=402" defer></script>
-  <script src="ticker.js?v=402" defer></script>
-  <script src="duo-fantasy.js?v=402" defer></script>
-  <script src="duo-ranks.js?v=402" defer></script>
-  <script src="duo-models.js?v=402" defer></script>
-  <script src="duo-replay.js?v=402" defer></script>
-  <script src="duo-hub.js?v=402" defer></script>
-  <script src="app.js?v=402" defer></script>
+  <script src="supabase/functions/_shared/nba-model.js?v=403" defer></script>
+  <script src="nba-page.js?v=403" defer></script>
+  <script src="fantasy-sync.js?v=403" defer></script>
+  <script src="matchup-hq.js?v=403" defer></script>
+  <script src="ticker.js?v=403" defer></script>
+  <script src="duo-fantasy.js?v=403" defer></script>
+  <script src="duo-ranks.js?v=403" defer></script>
+  <script src="duo-models.js?v=403" defer></script>
+  <script src="duo-replay.js?v=403" defer></script>
+  <script src="duo-hub.js?v=403" defer></script>
+  <script src="app.js?v=403" defer></script>
 </body>
 </html>

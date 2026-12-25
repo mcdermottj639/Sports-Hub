@@ -74,7 +74,7 @@
         const [summary,saved]=await Promise.allSettled([fetchJSON(`${base}/summary?event=${encodeURIComponent(id)}`),eventRows(sport,id)]);
         let context=null;
         if(summary.status==='fulfilled')context=parseESPN(summary.value,sport,g,normalizeOdds);
-        const value={context,rows:saved.status==='fulfilled'?saved.value:rows,historyError:saved.status==='rejected',error:context?'':'ESPN could not load. Saved model picks and DraftKings stats remain available.'};
+        const value={context,rows:saved.status==='fulfilled'?saved.value:rows,historyError:saved.status==='rejected',error:context?'':'ESPN could not load. Saved model picks and team stats remain available.'};
         cache.set(k,{at:Date.now(),value});return value;
       })().finally(()=>pending.delete(k));
       pending.set(k,work);return work;
@@ -153,7 +153,7 @@
     const names=[...new Set(c.stats.map(x=>x.name))],wanted=names.filter(x=>/^(fieldGoalPct|threePointFieldGoalPct|freeThrowPct|totalRebounds|turnovers|assists|totalYards|netPassingYards|rushingYards|thirdDownEff|possessionTime)$/i.test(x));
     const stats=done&&wanted.length?`<table class="mc-stat-table"><caption>Final game stats · ESPN</caption><thead><tr><th>Stat</th><th>${esc(g.away.abbr)}</th><th>${esc(g.home.abbr)}</th></tr></thead><tbody>${wanted.slice(0,8).map(name=>{const list=c.stats.filter(x=>x.name===name);return `<tr><th>${esc(list[0].label)}</th><td>${esc(list.find(x=>x.side==='away')?.value??'—')}</td><td>${esc(list.find(x=>x.side==='home')?.value??'—')}</td></tr>`;}).join('')}</tbody></table>`:'';
     const weather=pre&&c.weather&&num(c.weather.temperature)!==null?`${c.weather.temperature}°F${num(c.weather.precipitation)===null?'':' · '+c.weather.precipitation+'% precipitation'}`:'';
-    const conflict=done&&c.completed&&num(c.home.score)!==null&&num(c.away.score)!==null&&(c.home.score!==g.home.score||c.away.score!==g.away.score)?'<p class="mc-caution">ESPN and DraftKings final scores differ. The header shows DraftKings; saved results remain unchanged.</p>':'';
+    const conflict=done&&c.completed&&num(c.home.score)!==null&&num(c.away.score)!==null&&(c.home.score!==g.home.score||c.away.score!==g.away.score)?'<p class="mc-caution">ESPN’s final score now differs from the saved one. The header shows the saved one; saved results remain unchanged.</p>':'';
     return `<div class="mc-section-title"><h3>ESPN game context</h3><small>${esc(c.statusText)}</small></div><div class="mc-records">${records}</div>${predictor}${c.venue||weather?`<p class="mc-venue">${esc(c.venue||'')}${weather?`<span>${esc(weather)}</span>`:''}</p>`:''}${injuries}${stats}${conflict}<p class="mc-note">Retrieved ${esc(when(c.at))}${done?' · current records are not pregame inputs.':'.'}</p>`;
   }
   async function mount(host,s,sport,g,rows,force=false){
@@ -169,7 +169,7 @@
     };
     paint({loading:true},rows);
     try{if(!loader)throw new Error('Not configured');const state=await loader.read(s,sport,g,rows,force);paint(state,state.rows||rows);}
-    catch(_){paint({error:'ESPN could not be matched or loaded. Saved model picks and DraftKings stats remain available.'},rows);}
+    catch(_){paint({error:'ESPN could not be matched or loaded. Saved model picks and team stats remain available.'},rows);}
   }
   const api={configure,createLoader,officialRows,eventFromSummary,parseESPN,modelHTML,contextHTML,mount};
   root.SportsHubMatchupContext=Object.freeze(api);

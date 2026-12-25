@@ -16,6 +16,7 @@ Full uses one scrolling page. On the open display, select a score to inspect its
 | Models or Today › Your board | Market map compares pregame prices and forecasts. Return matrix opens game days, tickets and benchmarks. | `duo-models.js` |
 | Fantasy › Lineup field | Starter, bench and opponent comparisons with player research when a synced roster is available | `duo-fantasy.js` |
 | Leagues, Research, More and full reports | Existing panels and routing with updated section styles | `duo-sections.css`, `desk-core.js`, `desk.js` |
+| Any address with `?sample=1` added | The same screens on a made-up season, for test copies and pictures. No network, no saved data, SAMPLE tag in the header. Never the default and never remembered. | `sample-mode.js` |
 
 The tables point to the original implementation where a new view adds a second entry point. Tools & labs opens from More at `#/tools`. League research is available at `#/nfl/research`, `#/cfb/research` and `#/nba/research`.
 

@@ -44,7 +44,7 @@
   .desk-stats { grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:7px!important; }
   .desk-stat { padding:11px 10px!important; min-width:0; }
   .desk-stat > strong { font-size:clamp(18px,5vw,24px)!important; white-space:nowrap; }
-  .desk-stat > span, .desk-stat > small { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .desk-stat > span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .desk-explore-grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:8px!important; }
   .desk-tile { min-width:0; }
   .desk-league-grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:8px!important; }
@@ -134,8 +134,8 @@
   .desk-shell #home .desk-research-hint { display:block;font-size:11px;font-weight:400;line-height:1.4;color:#c6ddd5;margin-top:3px; }
   .desk-shell #home .desk-research-promo button svg { width:20px;height:20px;color:var(--club-lime); }
 }
-/* Under 420px four stat tiles cut every label to a few letters: keep 2×2. */
-@media (max-width:419px) {
+/* Until the big inner screen (676px) four stat tiles cut every label to a few letters: keep 2×2. */
+@media (max-width:675px) {
   .desk-stats { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
 }
 
