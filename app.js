@@ -132,8 +132,8 @@ const HR = 3600e3;
 // its way. This is a DISPLAY budget, not a freshness claim: the refresh always
 // fires, so the number is "how stale may this look for one paint".
 /* The third column is the KEEP CLASS, and it is the whole point of v212 —
-   see dcFit. 3 = expensive (a 30-60s cold start behind it), 1 = cheap and
-   constantly re-fetched. */
+   see dcFit. 3 = expensive (a 30-60s cold start behind it) or on the first
+   screen, 1 = cheap and constantly re-fetched. */
 const DISK_RULES = [
   // The backend. The 30-60s cold start is the whole reason this exists.
   [(u) => u.includes('/api/fantasy/'), 7 * 24 * HR, 3],
@@ -141,6 +141,8 @@ const DISK_RULES = [
   [(u) => u.includes('/api/draft/'), 7 * 24 * HR, 3],
   [(u) => u.includes('/api/articles/'), 24 * HR, 3],
   [(u) => u.includes('/api/betting/'), 6 * HR, 3],
+  // The Top 25 decides which college games Today lists, so it stays with the scores.
+  [(u) => u.includes('/college-football/rankings'), 3 * 24 * HR, 3],
   // Reference data: changes slowly, costs a round trip, safe to look at.
   [(u) => /\/(teams|roster|depthcharts|rankings|statistics|leaders)/.test(u), 3 * 24 * HR, 2],
   [(u) => u.includes('/standings'), 24 * HR, 2],
@@ -148,8 +150,11 @@ const DISK_RULES = [
   [(u) => u.includes('/news'), 12 * HR, 1],
   // Scores. Short, because a scoreboard is stale within minutes — but long
   // enough that reopening shows the games you were just looking at instead of
-  // an empty column while ESPN answers. Cheapest to re-fetch, so first out.
-  [(u) => u.includes('/scoreboard') || u.includes('/summary?event='), 8 * HR, 1],
+  // an empty column while ESPN answers. Saved small (see dcSlim) and the first
+  // thing needed with no signal, so these are the last to go. The fourth number
+  // is for a failed request only: with no answer, last night's games beat none.
+  [(u) => u.includes('/scoreboard'), 8 * HR, 3, 36 * HR],
+  [(u) => u.includes('/summary?event='), 8 * HR, 1],
 ];
 const diskRule = (url) => {
   /* 🚨 A cache-busted URL is never cached, in either direction. The 🔄 Refresh
@@ -162,7 +167,7 @@ const diskRule = (url) => {
   for (const r of DISK_RULES) if (r[0](url)) return r;
   return null;
 };
-const diskMaxAge = (url) => { const r = diskRule(url); return r ? r[1] : 0; };
+const diskMaxAge = (url, failed) => { const r = diskRule(url); return r ? (failed && r[3]) || r[1] : 0; };
 const diskKeep = (url) => { const r = diskRule(url); return r ? r[2] : 0; };
 
 const dcIdx = () => { try { return JSON.parse(localStorage.getItem(DC_IDX)) || {}; } catch (_) { return {}; } };
@@ -177,17 +182,66 @@ function dcClear() {
     }
   } catch (_) {}
 }
-function dcRead(url) {
-  const ms = diskMaxAge(url);
+function dcRead(url, failed) {
+  const ms = diskMaxAge(url, failed);
   if (!ms) return null;
   try {
     const raw = localStorage.getItem(DC_NS + url);
     if (!raw) return null;
     const o = JSON.parse(raw);
     if (!o || typeof o.at !== 'number') return null;
-    if (Date.now() - o.at > ms) { localStorage.removeItem(DC_NS + url); return null; }
-    return o;
+    return Date.now() - o.at > ms ? null : o; // dcFit clears it away
   } catch (_) { return null; }
+}
+/* What a saved copy keeps. ESPN's score feeds are mostly betting links,
+   headshots, highlights and stories. Whole, one NFL week takes 577 KB here,
+   college football 1.6 MB and a college basketball Saturday 3.4 MB, all over
+   DC_MAX_ENTRY. They were never saved, so with no signal those leagues were gone
+   from Today, and on a weak one the list waited for the biggest of them.
+   ⚠️ This is what normEvent, the week label, the rankings, the leader note and
+   the Matchup Lab read. A new field has to be added here too, or a saved copy
+   will not have it: tests/saved-copies.test.js compares both on real feeds. */
+const DC_BULK = /^(links?|logos|headshot|uid|guid|tracking|header|footer)$/;
+const dcTrim = (v) => Array.isArray(v) ? v.map(dcTrim) : !v || typeof v !== 'object' ? v
+  : Object.fromEntries(Object.entries(v).filter(([k]) => !DC_BULK.test(k)).map(([k, x]) => [k, dcTrim(x)]));
+const dcLeader = (list) => {
+  const cat = list?.find((x) => /passing|rating|points|qb/i.test(`${x.name}${x.displayName}`)), top = cat?.leaders?.[0];
+  return top && [{ name: cat.name, displayName: cat.displayName, leaders: [{ displayValue: top.displayValue,
+    athlete: { displayName: top.athlete?.displayName || top.athlete?.shortName } }] }];
+};
+const dcSide = (c) => {
+  const t = c.team || {};
+  return { id: c.id, homeAway: c.homeAway, winner: c.winner, score: c.score, curatedRank: c.curatedRank,
+    records: [{ type: 'total', summary: overallRecord(c) }], leaders: dcLeader(c.leaders), probables: dcTrim(c.probables),
+    team: { id: t.id, displayName: t.displayName || t.name, abbreviation: t.abbreviation, color: t.color,
+      conferenceId: t.conferenceId, logo: t.logo || t.logos?.[0]?.href } };
+};
+const dcGame = (e) => {
+  const st = e.status?.type || e.competitions?.[0]?.status?.type || {};
+  return { id: e.id, date: e.date, season: e.season, seasonType: e.seasonType,
+    status: { type: { state: st.state, completed: st.completed, shortDetail: st.shortDetail || st.detail || st.description } },
+    competitions: e.competitions?.slice(0, 1).map((c) => ({ id: c.id, date: c.date, type: c.type, season: c.season,
+      tournamentId: c.tournamentId, neutralSite: c.neutralSite, notes: c.notes, broadcasts: c.broadcasts,
+      geoBroadcasts: c.geoBroadcasts?.map((b) => ({ media: { shortName: b.media?.shortName, callLetters: b.media?.callLetters } })),
+      situation: dcTrim(c.situation), odds: dcTrim(c.odds?.slice(0, 1)), competitors: c.competitors?.map(dcSide) })) };
+};
+function dcSlim(url, d) {
+  if (Array.isArray(d?.events) && /\/(football|basketball|baseball)\/[^/]+\/scoreboard/.test(url)) {
+    // College basketball sends every Division I game; the app only ever lists the ranked and tournament ones.
+    const events = url.includes('/mens-college-basketball/')
+      ? d.events.filter((e) => globalThis.SportsHubCBB.coverage(normEvent(e)).included) : d.events;
+    return { season: d.season, week: d.week, leagues: d.leagues?.slice(0, 1).map((l) => ({ season: l.season })), events: events.map(dcGame) };
+  }
+  if (Array.isArray(d?.rankings) && url.includes('/college-football/rankings')) {
+    return { season: d.season && { year: d.season.year }, rankings: d.rankings.map((p) => ({ name: p.name, shortName: p.shortName,
+      occurrence: p.occurrence && { displayValue: p.occurrence.displayValue },
+      ranks: p.ranks?.map(({ team: t, ...r }) => ({ current: r.current, previous: r.previous, points: r.points,
+        firstPlaceVotes: r.firstPlaceVotes, recordSummary: r.recordSummary, record: r.record && { summary: r.record.summary },
+        team: t && { id: t.id, displayName: t.displayName, name: t.name, location: t.location, nickname: t.nickname,
+          abbreviation: t.abbreviation, logo: t.logos?.[0]?.href || t.logo } })),
+      others: p.others?.map((o) => ({ team: { displayName: o.team?.displayName } })) })) };
+  }
+  return d;
 }
 /* 🚨 v212: eviction is by VALUE first, age second — and having it the other
    way round is what made v210's cache useless for the one thing it was built
@@ -203,6 +257,11 @@ function dcRead(url) {
    ⚠️ The general shape: a least-recently-WRITTEN policy measures how often a
    thing is re-fetched, which is the opposite of how much it is worth caching. */
 function dcFit(idx, keepUrl, shed) {
+  // Past its time a copy is never shown, so it must not hold a place.
+  for (const k of Object.keys(idx)) if (k !== keepUrl && Date.now() - idx[k].at > diskMaxAge(k, true)) {
+    delete idx[k];
+    try { localStorage.removeItem(DC_NS + k); } catch (_) {}
+  }
   let total = 0;
   for (const k in idx) total += idx[k].n || 0;
   const target = shed ? DC_BUDGET * (1 - shed) : DC_BUDGET;
@@ -230,7 +289,7 @@ function dcWrite(url, data) {
   const prev = idx[url];
   if (prev && Date.now() - prev.at < DC_MIN_REWRITE) return;
   let body;
-  try { body = JSON.stringify({ at: Date.now(), d: data }); } catch (_) { return; }
+  try { body = JSON.stringify({ at: Date.now(), d: dcSlim(url, data) }); } catch (_) { return; }
   const n = dcBytes(body);
   if (n > DC_MAX_ENTRY) return;             // too big to be worth a slot
   idx[url] = { at: Date.now(), n, k: keep };
@@ -293,9 +352,10 @@ const globalFeed = (url) => !String(url).startsWith(FANTASY_API);
    denominator shrinks while the numerator does not, and "every stale URL
    failed" degenerated into "at least one failed". Nine good refreshes plus one
    dead endpoint read as a total outage. These two timestamps answer it
-   directly: the most recent outcome wins. */
+   directly. An answer in the last 20 seconds means slow, not offline: on a weak
+   signal one feed gets through and the next one gives up. */
 let netOKAt = 0, netFailAt = 0;
-const netDead = () => netFailAt > netOKAt;
+const netDead = () => netFailAt - netOKAt > 20000;
 
 function staleSince() {
   let oldest = 0;
@@ -308,6 +368,11 @@ function staleSince() {
    the exact bug v200 had to fix by hand for the betting report. Doing it here
    fixes it for all 36 call sites at once. */
 const inFlight = new Map();
+const arrived = (url, data) => {
+  staleServed.delete(url);
+  staleFailed.delete(url);
+  try { window.dispatchEvent(new CustomEvent('sportshub:fresh', { detail: { url, data } })); } catch (_) {}
+};
 function fetchLive(url, ttl, timeoutMs) {
   if (inFlight.has(url)) return inFlight.get(url);
   const p = (async () => {
@@ -325,6 +390,9 @@ function fetchLive(url, ttl, timeoutMs) {
       if (globalFeed(url)) netOKAt = Date.now();
       cache.set(url, { data, exp: Date.now() + ttl });
       dcWrite(url, data);
+      // The refresh behind a saved copy gave up earlier. A later poll got through,
+      // so the screen and the note above it must hear about this one too.
+      if (staleFailed.has(url)) arrived(url, data);
       return data;
     } catch (err) {
       if (globalFeed(url)) netFailAt = Date.now();
@@ -342,9 +410,7 @@ function fetchLive(url, ttl, timeoutMs) {
    copy is already on screen and is the best answer available offline. */
 function revalidate(url, ttl, timeoutMs) {
   fetchLive(url, ttl, timeoutMs).then((data) => {
-    staleServed.delete(url);
-    staleFailed.delete(url);
-    try { window.dispatchEvent(new CustomEvent('sportshub:fresh', { detail: { url, data } })); } catch (_) {}
+    if (staleServed.has(url) || !globalFeed(url)) arrived(url, data);
   }).catch(() => {
     /* ⚠️ The failure is swallowed — the saved copy is already on screen and is
        the best answer available offline — but it is RECORDED, because the note
@@ -358,8 +424,11 @@ function revalidate(url, ttl, timeoutMs) {
 }
 
 async function fetchJSON(url, ttl = 60000, timeoutMs) {
-  const hit = cache.get(url);
-  if (hit && Date.now() < hit.exp) return hit.data;
+  const hit = cache.get(url), late = hit ? Date.now() - hit.exp : Infinity;
+  if (late < 0) return hit.data;
+  // Between two live-score polls the scores of this visit still stand. The copy
+  // on disk can be two minutes older, and a score must not step back.
+  if (late < 60000 && inFlight.has(url) && url.includes('/scoreboard')) return hit.data;
   // A saved copy goes back immediately and the network runs behind it.
   const disk = dcRead(url);
   if (disk) {
@@ -372,7 +441,15 @@ async function fetchJSON(url, ttl = 60000, timeoutMs) {
     revalidate(url, ttl, timeoutMs);
     return data;
   }
-  return fetchLive(url, ttl, timeoutMs);
+  return fetchLive(url, ttl, timeoutMs).catch((err) => {
+    // No answer. A copy too old to show first is still better than an empty
+    // list, and every row and the note above say it is a saved one.
+    const old = dcRead(url, true);
+    if (!old) throw err;
+    const data = markStale(old.d, old.at);
+    if (globalFeed(url)) { staleServed.set(url, old.at); staleFailed.set(url, Date.now()); }
+    return data;
+  });
 }
 const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 const ymdDash = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -532,7 +609,7 @@ function normStandings(json) {
 // that moved after it was made.
 async function getGames(sport, dateStr, opts = {}) {
   const cfg = LEAGUES[sport];
-  const raw = (await scoreboard(sport, dateStr))?.games || [];
+  const raw = (await scoreboard(sport, dateStr, {}, opts.fresh))?.games || [];
   // Filter BEFORE tracking lines: a college Saturday puts ~70 FBS games on the
   // board and only the ranked ones are ever shown, so tracking the rest would
   // just bloat the day's localStorage key for games nothing can open.
@@ -542,12 +619,17 @@ async function getGames(sport, dateStr, opts = {}) {
 }
 // Raw scoreboard read, kept separate from getGames so the tab renderers can
 // also see the payload's season/week metadata (which the game list drops).
-async function scoreboard(sport, dateStr, params = {}) {
+// `fresh` waits for the refresh behind a saved copy, and takes the copy only if that
+// fails. It is for work that is not on screen yet: grading, and the model board,
+// which also records picks.
+async function scoreboard(sport, dateStr, params = {}, fresh = false) {
   const cfg = LEAGUES[sport];
   const extra = Object.entries(params).filter(([, v]) => v != null && v !== '')
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
   const parts = [cfg.sbQuery, dateStr ? `dates=${dateStr}` : '', ...extra].filter(Boolean);
-  const json = await fetchJSON(`${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`);
+  const url = `${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`;
+  let json = await fetchJSON(url);
+  if (fresh && json.__stale && inFlight.has(url)) json = await inFlight.get(url).catch(() => json);
   const games = (json.events || []).map(normEvent);
   // Retain disk provenance for score displays without serializing it into saved games.
   if (json.__stale) for (const g of games) Object.defineProperty(g, '__stale', { value: true });
@@ -582,11 +664,11 @@ function nextWeekRequest(json, games) {
   if (![1, 2].includes(stype) || !Number.isFinite(week) || !Number.isFinite(year)) return null;
   return { week: week + 1, seasontype: stype, dates: year };
 }
-async function weekSlate(sport) {
-  let { json, games: raw } = await scoreboard(sport);
+async function weekSlate(sport, fresh = false) {
+  let { json, games: raw } = await scoreboard(sport, null, {}, fresh);
   const next = nextWeekRequest(json, raw);
   if (next) {
-    const advanced = await scoreboard(sport, null, next).catch(() => null);
+    const advanced = await scoreboard(sport, null, next, fresh).catch(() => null);
     // Only move forward when ESPN actually returned a future/open slate. At
     // the end of a phase, an empty response must not erase the finished week.
     if (advanced?.games?.some((g) => gameState(g) !== 'final')) {
@@ -687,7 +769,8 @@ function trackLines(sport, games) {
       // to show. Recording simply stops at first pitch; what was already
       // stored stays put, so the pre-game history is still there to look at
       // during and after the game.
-      if (gameState(g) !== 'scheduled') return;
+      // Nor from a saved copy: its older line would read as a move there and back.
+      if (gameState(g) !== 'scheduled' || g.__stale) return;
       const info = normOdds(g.odds, g.home.name, g.away.name, g.home.abbr, g.away.abbr);
       if (!info) return;
       // dML/fh: on MLB, ESPN's scoreboard carries NO raw moneylines — the
@@ -967,9 +1050,9 @@ function gameCard(sport, g, opts = {}) {
     ${g.tv ? `<div class="game-tv">📺 ${esc(g.tv)}</div>` : ''}${oddsLine}${tapHint}`;
   if (opts.compact !== false) {
     card.classList.add('slate-compact');
-    const team = (t) => `${logoHTML(t)}${rankHTML(t)}<b>${esc(t.abbr || t.name || 'TBD')}</b>`;
+    const team = (t) => `<span class="slate-team">${logoHTML(t)}${rankHTML(t)}<b>${esc(t.abbr || t.name || 'TBD')}</b></span>`;
     const scores = st === 'scheduled' ? '' : `<strong class="slate-scores">${g.away.score ?? '–'}–${g.home.score ?? '–'}</strong>`;
-    card.innerHTML = `<div class="slate-matchup">${team(g.away)}<span class="slate-at">at</span>${team(g.home)}${scores}<span class="slate-chevron" aria-hidden="true">›</span></div>
+    card.innerHTML = `<div class="slate-matchup"><span class="slate-teams">${team(g.away)}<span class="slate-at">at</span>${team(g.home)}</span>${scores}<span class="slate-chevron" aria-hidden="true">›</span></div>
       <div class="slate-time ${st === 'live' ? 'live' : ''}">${esc(label)}${g.tv ? ` · ${esc(g.tv)}` : ''}</div>${oddsLine}${tapHint}`;
     if (interactive && g.id) {
       card.tabIndex = 0;
@@ -1753,12 +1836,22 @@ async function refreshLiveScores() {
       // differs from the sports day, which rolls over at 4 a.m. ET.
       const queries = new Set([sportsDay, calendarDay]);
       if (WEEK_SPORTS.has(sport)) queries.add(null);
-      await Promise.allSettled([...queries].map(async date => {
-        const parts = [cfg.sbQuery, date ? `dates=${date}` : ''].filter(Boolean);
+      const poll = async (params, priority) => {
+        const parts = [cfg.sbQuery, ...params].filter(Boolean);
         const url = `${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`;
         // Wait for the network; disk stale-while-revalidate would paint the old score.
         const json = await fetchLive(url, LIVE_RAIL_MS);
-        slates.push({ sport, priority: date === sportsDay ? 2 : date ? 1 : 0, games: (json.events || []).map(normEvent) });
+        const games = (json.events || []).map(normEvent);
+        slates.push({ sport, priority, games });
+        return { json, games };
+      };
+      await Promise.allSettled([...queries].map(async date => {
+        const { json, games } = await poll(date ? [`dates=${date}`] : [], date === sportsDay ? 2 : date ? 1 : 0);
+        // Early in the week ESPN's plain board can still be last week, all final, while Today
+        // already lists the next one (weekSlate). Poll that week too, or every game on it has no
+        // fresh row and is labelled Saved.
+        const next = date ? null : nextWeekRequest(json, games);
+        if (next) await poll(Object.entries(next).map(([k, v]) => `${k}=${v}`), 0);
       }));
     }));
     if (document.hidden || navigator.onLine === false || connection !== scoreConnection) return;
@@ -3980,7 +4073,7 @@ async function gradePending() {
     // the new poll, that game disappears and the pick is silently purged at the
     // 14-day cutoff. Those are exactly the picks worth learning from (upsets
     // involving bubble teams), so grading ignores the gate entirely.
-    try { games = await getGames(sport, date, { allRanks: true }); } catch (_) { return; }
+    try { games = await getGames(sport, date, { allRanks: true, fresh: true }); } catch (_) { return; }
     const byId = {}; games.forEach((g) => (byId[g.id] = g));
     ids.forEach((id) => {
       // Strip ANY market suffix, not just totals: ATS picks are keyed `:s`
@@ -4941,7 +5034,7 @@ async function buildBoard(sport, games, opts = {}) {
       // Sample EVERY priced game: the floor below decides what becomes a PICK,
       // so measuring bias only on picks measures the floor, not the model.
       // Scheduled games only, so re-rendering a final can't skew it.
-      if (sport === 'mlb' && gameState(g) === 'scheduled') recordTotalBias(g.id, p.projTotal, info.ou, sport);
+      if (sport === 'mlb' && gameState(g) === 'scheduled' && !g.__stale) recordTotalBias(g.id, p.projTotal, info.ou, sport);
       const floor = TOT_EDGE_MIN[sport] ?? 1;
       // v204: a projection past TOT_MAX_DIFF is refused here, not promoted —
       // the tier ladder is what turned a 17.3-run total into a "best bet".
@@ -4965,7 +5058,7 @@ async function buildBoard(sport, games, opts = {}) {
     // v204: sample the model's margin against the book on EVERY priced
     // football game (scheduled only, so a repaint of a final can't skew it) —
     // the untruncated spread-side instrument. See recordMarginBias.
-    if (ATS_SPORTS.has(sport) && gameState(g) === 'scheduled' && p?.projMargin != null && info?.spread != null) {
+    if (ATS_SPORTS.has(sport) && gameState(g) === 'scheduled' && !g.__stale && p?.projMargin != null && info?.spread != null) {
       recordMarginBias(sport, g.id, p.projMargin, info.spread);
     }
     const ats = atsCall(sport, g, p, info);
@@ -5073,7 +5166,8 @@ function commitRow(r, dateStr, opts = {}) {
   }
   // Check both the state and the clock: cached "pre" data can outlive kickoff.
   // v307: a restored saved forecast is already on record where it was made.
-  if (opts.record === false || !AI_MATH.pregame(g) || p?.savedFallback) return null;
+  // A saved copy of the scores carries an old price, so nothing is recorded from it.
+  if (opts.record === false || !AI_MATH.pregame(g) || p?.savedFallback || g.__stale) return null;
   const row = r.totRec ? { ...r, tot: r.totRec } : r, tot = row.tot;
   const label = matchupLabel(sport, g);
   recordPick(g.id, sport, dateStr, p.winner.name, info?.favName, p.conf, isEdge,
@@ -5157,7 +5251,7 @@ const SLATE_LOG_MAX = 60;
 // dozens of predictGame calls on top of whatever the user is waiting for.
 let slateLogQueue = Promise.resolve();
 function recordSlate(sport, games) {
-  const todo = (games || []).filter((g) => g.id && g.seasonType !== 1
+  const todo = (games || []).filter((g) => g.id && g.seasonType !== 1 && !g.__stale
     && AI_MATH.pregame(g) && !slateLogged.has(g.id) && globalThis.SportsHubKnownTeams?.both(g) !== false);
   if (!todo.length || !LEAGUES[sport] || LEAGUES[sport].type === 'golf') return slateLogQueue;
   const batch = todo.slice(0, SLATE_LOG_MAX);
@@ -5561,9 +5655,9 @@ async function renderHomeBoard() {
     // but saved only the exact calendar day, so opening on Tuesday did nothing
     // for Sunday's NFL/CFB games. Use the weekly payload for recording and
     // filter it back to today only for Home's visual board.
-    const weekly = WEEK_SPORTS.has(s) ? await weekSlate(s).catch(() => null) : null;
+    const weekly = WEEK_SPORTS.has(s) ? await weekSlate(s, true).catch(() => null) : null;
     const games = weekly ? weekly.games.filter((g) => slateDateFor(g) === today)
-      : await getGames(s, today);
+      : await getGames(s, today, { fresh: true });
     // Home is the automatic writer: one visit saves every still-pregame game
     // in the current football week, and today's slate for daily sports. The
     // uncapped list is recorded; BOARD_SPORT_CAP trims only what is displayed.
@@ -13175,19 +13269,29 @@ window.addEventListener('sportshub:fresh', (e) => {
    is that it survives a dead network, and a slate that reads as current while
    offline is the v202/v203 lie in a new place. One line under the masthead,
    removed the moment the fresh data lands. */
+let noteFrom = 0, noteTimer = null;
 function paintStaleNote() {
   const host = $('#stale-note');
   if (!host) return;
+  clearTimeout(noteTimer);
   const at = staleSince();
-  if (!at) { host.hidden = true; host.textContent = ''; return; }
+  if (!at) { host.hidden = true; host.textContent = ''; noteFrom = 0; return; }
   sawStale = true;
-  host.hidden = false;
   // Only claim a refresh is running while one actually is — and only call it
   // offline when the network itself says so (see `netDead`).
   const dead = staleFailed.size > 0 && netDead();
+  const waiting = [...staleServed.keys()].some((u) => !staleFailed.has(u));
+  // Today marks every saved game itself. On a good signal the new scores are in
+  // before anyone has read this line, and one that comes and goes moves the page
+  // under a thumb. So there it waits a few seconds.
+  noteFrom = noteFrom || Date.now();
+  const wait = currentTab === 'home' && host.hidden && waiting && !dead ? noteFrom + 4000 - Date.now() : 0;
+  if (wait > 0) { noteTimer = setTimeout(paintStaleNote, wait); return; }
+  host.hidden = false;
   host.textContent = dead
     ? `💾 Offline — showing your last saved copy (${timeAgo(at)}).`
-    : `💾 Showing your last saved copy (${timeAgo(at)}) — refreshing…`;
+    : waiting ? `💾 Showing your last saved copy (${timeAgo(at)}) — refreshing…`
+    : `💾 Part of this is still your last saved copy (${timeAgo(at)}).`;
 }
 window.addEventListener('sportshub:stalefail', () => {
   paintStaleNote();
@@ -13356,14 +13460,15 @@ wakeBettingFeeds();
 // at the tab. Now they overlap with the app's own load. Fire-and-forget.
 warmFantasy();
 
-// Auto-update: register the network-first service worker so new versions load
-// on their own (including the home-screen app) — no manual cache-busting.
+// Auto-update: register the service worker so new releases load on their own
+// (including the home-screen app) — no manual cache-busting. See sw.js.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then((reg) => {
-      reg.update();
-      setInterval(() => reg.update(), 30 * 60 * 1000); // re-check every 30 min
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update(); });
+      const check = () => reg.update().catch(() => {}); // no signal is not an error
+      check();
+      setInterval(check, 30 * 60 * 1000); // re-check every 30 min
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
     }).catch(() => {});
   });
 }

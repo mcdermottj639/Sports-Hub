@@ -11,8 +11,14 @@
   <link rel="icon" type="image/png" href="favicon.png?v=9" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=9" />
   <link rel="manifest" href="manifest.webmanifest" />
+  <!-- Sample mode, only with ?sample=1 in the address (see sample-mode.js). A normal visit skips it.
+       If the sample file does not load, the page stops there: it never falls through to the real app.
+       The empty policy tag makes the browser wait for this check before it looks ahead for files. -->
+  <meta http-equiv="Content-Security-Policy" content="" />
+  <script>if (/[?&]sample=1(?:&|$)/.test(location.search)) document.write('<script src="sample-mode.js"><\/script><script>if (!window.sportsSampleUnknown) { stop(); document.documentElement.textContent = "Sample mode could not load."; }<\/script><!--');</script>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <!-- End of the web fonts, which sample mode leaves out. -->
   <link rel="stylesheet" href="styles.css?v=402" />
   <link rel="stylesheet" href="betting-signals.css?v=402" />
   <link rel="stylesheet" href="desk.css?v=402" />

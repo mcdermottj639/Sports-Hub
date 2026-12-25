@@ -7,6 +7,11 @@ games (schedule + final scores + a few box-score lines) and per-team season
 stats with league ranks. Ranks are computed here from ESPN box scores, not
 copied from a provider. No odds, no model inputs, no credentials.
 
+Each league stands by itself. One that has no full set of numbers yet (its new
+season has not started for every team, or ESPN's answer was broken) is left out
+of this run, and refresh-sports-evidence.js keeps its last good numbers with
+their own season and date.
+
 Usage: python scripts/espn-lab-evidence.py --output /tmp/espn-lab.json
 Then:  node scripts/refresh-sports-evidence.js /tmp/espn-lab.json --write
 """
@@ -21,6 +26,9 @@ SOURCE = 'ESPN public scoreboard API'
 SITE = 'https://site.api.espn.com/apis/site/v2/sports/{path}'
 PATHS = {'nfl': 'football/nfl', 'nba': 'basketball/nba'}
 COUNTS = {'nfl': 32, 'nba': 30}
+# The month a league turns to its new season (sports-evidence-core.js uses the same months), and the day by
+# which every team has played in it. In between, having no full set of numbers is normal, not a fault.
+NEW_SEASON = {'nfl': (3, (9, 25)), 'nba': (8, (11, 5))}
 PLACEHOLDERS = {'TBD', 'AFC', 'NFC', 'EAST', 'WEST', 'LEB', 'GIA', 'DUR'}
 
 
@@ -123,17 +131,27 @@ def status(comp):
     return {'pre': 'Upcoming', 'in': 'InProgress'}.get(t.get('state'), t.get('description') or 'Upcoming')
 
 
+def in_standings(event, comp):
+    """Only regular-season games make a team's record and averages; the NBA leaves its Cup final out too."""
+    return event.get('season', {}).get('type', 2) == 2 and comp.get('type', {}).get('abbreviation') != 'CC'
+
+
 def build_league(sport, season, today, captured):
     events = scoreboards(sport, season, today)
     teams, games, acc = {}, [], {}
     for e in sorted(events, key=lambda x: x.get('date', '')):
+        if e.get('season', {}).get('type') == 1:  # the NBA calendar starts with preseason games
+            continue
         comp = (e.get('competitions') or [{}])[0]
         sides = {c.get('homeAway'): c for c in comp.get('competitors', [])}
         if 'home' not in sides or 'away' not in sides:
             continue
-        # Postseason/all-star placeholders (TBD, AFC/NFC, East/West) are not league teams.
+        # All-Star sides and undecided playoff opponents (TBD, id -1) are not league teams. ESPN files All-Star
+        # games under the regular season, with new team names every year, so go by its own game type.
+        if comp.get('type', {}).get('abbreviation') == 'ALLSTAR':
+            continue
         if any(c.get('team', {}).get('abbreviation') in PLACEHOLDERS or not c.get('team', {}).get('id')
-               for c in sides.values()):
+               or str(c['team']['id']).startswith('-') for c in sides.values()):
             continue
         for c in sides.values():
             t = c.get('team', {})
@@ -143,6 +161,9 @@ def build_league(sport, season, today, captured):
         g = {'id': str(e['id']), 'start': e['date'], 'status': st, 'observedAt': captured,
              'away': {'abbr': sides['away']['team']['abbreviation'], 'name': sides['away']['team'].get('name'), 'score': 0},
              'home': {'abbr': sides['home']['team']['abbreviation'], 'name': sides['home']['team'].get('name'), 'score': 0}}
+        counts = in_standings(e, comp)
+        if not counts:
+            g['counts'] = False
         if g['start'].count(':') == 1:  # ESPN sends "2026-11-20T01:15Z"
             g['start'] = g['start'].replace('Z', ':00Z')
         if st == 'Final':
@@ -152,7 +173,7 @@ def build_league(sport, season, today, captured):
             h, a = g['home']['abbr'], g['away']['abbr']
             if h in b and a in b:
                 g['stats'] = [{'label': lab, 'home': b[h][k], 'away': b[a][k]} for lab, k in GAME_LINES[sport]]
-            for me, opp in ((h, a), (a, h)):
+            for me, opp in ((h, a), (a, h)) if counts else ():
                 r = acc.setdefault(me, {'n': 0, 'pf': 0, 'pa': 0, 'bn': 0, 'for': {}, 'against': {}})
                 r['n'] += 1
                 r['pf'] += g['home' if me == h else 'away']['score']
@@ -212,29 +233,44 @@ def build_league(sport, season, today, captured):
     return out_teams, games
 
 
+def missing(sport, teams):
+    """Why this league can't be ranked yet, or ''. Ranks need numbers for every team."""
+    if len(teams) != COUNTS[sport]:
+        return f'{len(teams)} of {COUNTS[sport]} teams'
+    thin = [t['abbr'] for t in teams if len(t['stats']) < 4]
+    return f'no season stats for {", ".join(thin[:4])}{" and more" if len(thin) > 4 else ""}' if thin else ''
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--output', required=True)
     args = ap.parse_args()
     now = datetime.now(timezone.utc)
     captured = iso(now)
-    leagues, queries, problems = {}, [], []
-    for sport, season in (('nfl', now.year if now.month >= 3 else now.year - 1),
-                          ('nba', now.year if now.month >= 8 else now.year - 1)):
-        teams, games = build_league(sport, season, now.replace(tzinfo=None), captured)
-        if len(teams) != COUNTS[sport]:
-            problems.append(f'{sport}: {len(teams)} teams')
-        thin = [t['abbr'] for t in teams if len(t['stats']) < 4]
-        if thin:
-            problems.append(f'{sport}: no season stats for {",".join(thin)}')
+    leagues, queries, broken = {}, [], []
+    for sport, (turns, all_played_by) in NEW_SEASON.items():
+        season = now.year if now.month >= turns else now.year - 1
+        name = f'{season}-{(season + 1) % 100:02d}' if sport == 'nba' else str(season)
+        waiting = season == now.year and (now.month, now.day) < all_played_by
+        try:
+            teams, games = build_league(sport, season, now.replace(tzinfo=None), captured)
+            why = missing(sport, teams)
+        except Exception as e:  # a broken answer from one league must not stop the other
+            why, waiting = f'{type(e).__name__}: {e}', False
+        if why:
+            if waiting:
+                print(f'{sport}: the {name} season is not under way for every team yet ({why}). Keeping the last good numbers.')
+            else:
+                broken.append(f'{sport}: {why}')
+                print(f'::warning title=Matchup Lab::{sport} {name} was not refreshed, its last good numbers stay: {why}')
+            continue
         leagues[sport] = {'teams': teams, 'games': games}
         starts = sorted(g['start'] for g in games)
-        queries.append({'league': sport, 'source': SOURCE, 'start': starts[0] if starts else captured,
-                        'end': starts[-1] if starts else captured, 'observedAt': captured,
+        queries.append({'league': sport, 'source': SOURCE, 'start': starts[0], 'end': starts[-1], 'observedAt': captured,
                         'note': 'Schedule, final scores and box scores; ranks computed from box scores.',
                         'requestId': f'espn-site-api@{captured}', 'count': len(games)})
-    if problems:
-        print('Refusing incomplete ESPN snapshot: ' + '; '.join(problems), file=sys.stderr)
+    if broken and not leagues:
+        print('Refusing incomplete ESPN snapshot: ' + '; '.join(broken), file=sys.stderr)
         return 1
     snap = {'schemaVersion': 1, 'source': SOURCE, 'kind': 'dated-snapshot', 'capturedAt': captured,
             'queries': queries, 'leagues': leagues}

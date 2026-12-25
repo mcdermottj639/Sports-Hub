@@ -91,10 +91,43 @@ the same schema 1, and publishes through `scripts/refresh-sports-evidence.js`,
 which validates it and archives the team profiles. Team stats are season
 averages from box scores; league ranks are computed by the script (1 = best;
 lower is better for points/yards allowed and turnovers; ties share a rank).
-The run fails and publishes nothing if team coverage is incomplete. Game ids
+Preseason games are left out. Playoff games and the NBA Cup final stay in the game
+list with `counts: false`: ESPN keeps them out of the standings, so team records
+and season averages skip them too.
+All-Star games are skipped by ESPN's own game type (`ALLSTAR`): ESPN files them under
+the regular season with new team names every year. Game ids
 are ESPN event ids. The file keeps its old name `data/draftkings-evidence.json`
 so the app code paths are unchanged. ⚠️ The ChatGPT connector contract below is
 SUPERSEDED for routine refreshes and kept only as history.
+
+### Each league stands by itself (Dec 24, 2026)
+
+The published file always holds one whole block per league: that season's teams,
+games and ESPN read time. A league is replaced only by a full set of numbers for
+one season (every team has played, at least four stats each). Otherwise it keeps
+its last good block, unchanged, while the other league refreshes. So one table
+never mixes two seasons, and `validate` refuses a block that does.
+
+| Why a league is left out | Run | What the app shows |
+|---|---|---|
+| New season, not every team has played (football from March 1 to mid-September, basketball from August 1 to late October) | Green, one plain line in the log | Last season, with its season and date: "2026-27 season · Jul 31 · 2027-28 starts here once every team has played" |
+| ESPN is down, or the answer is empty or missing teams | Green with a warning if the other league refreshed, red if neither did | The last good numbers; after 36 hours also "older than 36h" |
+| Fewer finished games than the last good read of the same season | Same | Same |
+
+Until this change one league without numbers stopped both: most likely from All-Star
+weekend in February, and for certain from March 1, when football turns to a season
+with no schedule yet.
+
+`scripts/espn-lab-evidence.py` decides who is ready and writes only those leagues.
+`scripts/refresh-sports-evidence.js` checks each one and carries the other forward,
+with its own `queries` row. A league that was not read is not archived in
+`data/evidence-observations/`. In the app, `SportsHubEvidenceCore.season`, `readAt`
+and `waitingFor` speak for one league; never label a league with the file's
+`capturedAt`. Today shows no season record and no "ranks 3rd" line for a new game
+while the block is still last season's (`HubRanks.lastSeason`).
+
+`tests/lab-seasons.test.js` replays the real job through a year against a made-up
+ESPN (`tests/fixtures/lab_season_replay.py`).
 
 ## Refresh contract
 
