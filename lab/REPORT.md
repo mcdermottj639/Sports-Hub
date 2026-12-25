@@ -15,6 +15,8 @@ Test path: Leagues → NFL → This Week's Slate, the three chips under a game. 
 
 No score row tonight: the model watch saved none for Dec 24 (it is paused).
 
+One slip, lab branch only: tonight's commit 1c6bdfe carries a co-author line that names the model, which the repo rules forbid. It cannot be removed without a forced push, which this lab may not do. Squash it out when this ships.
+
 Waiting on Jack: nothing new. Out of his hands: v403 goes to the real app after this run; tomorrow's lab merges it.
 
 Not in your real app yet. Say 'ship it' for the Sports Hub lab in a Claude chat to put it live.
