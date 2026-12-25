@@ -150,7 +150,8 @@
   :root[data-palette] body.desk-shell nav.tabs button { flex-direction:column!important; justify-content:center!important; align-items:center!important; gap:3px!important; min-height:52px!important; padding:5px 2px!important; text-align:center!important; font-size:11px!important; line-height:1.15; border-radius:10px; }
   :root[data-palette] body.desk-shell nav.tabs button.active { box-shadow:none!important; }
   :root[data-palette] body.desk-shell nav.tabs .ic { width:22px!important; height:22px!important; justify-content:center; }
-  :root[data-palette] body.desk-shell nav.tabs .lb { flex:none!important; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* A name that doesn't fit takes a second line. On one line both college sports read "College …". */
+  :root[data-palette] body.desk-shell nav.tabs .lb { flex:none!important; max-width:100%; white-space:normal; text-align:center; }
   :root[data-palette] body.desk-shell main { padding-left:18px!important; padding-right:18px!important; max-width:none!important; }
   :root[data-palette] body.desk-shell .desk-page-heading { margin-left:calc(var(--desk-sidebar) + 18px)!important; margin-right:18px!important; }
   :root[data-palette] body.desk-shell .topbar { padding-left:18px!important; padding-right:18px!important; }
