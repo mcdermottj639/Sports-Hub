@@ -6,6 +6,9 @@
 
 ## Releases since the move, newest first
 
+#### v404 — whole names in the side menu on the open Duo (Dec 25, 2026)
+Jack said yes by tap around midnight ET. Draft #46 at dd6c2d3. One rule in `duo.css`: a name that doesn't fit takes a second line. College football and College basketball had both read "College …". The menu keeps its 76px and the buttons their height, live dot or not. Nothing changes folded, on a phone or on a computer. Checked in `tests/duo-posture-browser.cjs`. Not verified: a physical iPhone Duo.
+
 #### v403 — works with no signal, the whole model record, live team pages, a faster Today (Dec 24, 2026)
 Jack said yes to the package at 8:25 PM ET, to the team pages shortly after 10 PM and to the wording about 10:40 PM. One release of seven checked drafts: #37, #38, #39, #40 and #42 (package #41 at 93bdfbf), #43 (at 06814c5) and #45 (at d7178b7).
 - **`sw.js` serves app files from the phone.** A file with this release's `?v=` number is never asked for again, so a changed app file reaches a device only with a new number: `APP_VERSION`, every `?v=` in `index.html` and `CACHE`, together (`tests/release.test.js`). The page itself and the data files are still asked for first. ⚠️ SUPERSEDES the "network-first" lines in `files.md` and `features.md`.
