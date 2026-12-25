@@ -427,6 +427,8 @@ tr.fav td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .opp-card img { width: 48px; height: 48px; object-fit: contain; }
 .opp-card .on { font-weight: 700; font-size: 16px; }
 .opp-card .od { color: var(--muted); font-size: 13px; margin-top: 2px; }
+.opp-score { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin-top: 6px; }
+.opp-score b { font-size: 18px; font-weight: 800; }
 .staff-card { background: var(--card); border: 1px solid rgba(255,255,255,.06); border-radius: var(--radius); padding: 14px; text-align: center; }
 .staff-card .role { font-size: 11px; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; font-weight: 700; }
 .staff-card .who { font-size: 16px; font-weight: 700; margin-top: 4px; }
@@ -2170,6 +2172,7 @@ tr.fav td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 :root[data-palette] .stat-row .rank.top { background: var(--pos); color: var(--gr); }
 :root[data-palette] .trend .pill.l,
 :root[data-palette] .stat-row .rank.bot { background: var(--neg); color: var(--gr); }
+:root[data-palette] .trend .pill.t { background: var(--l2); color: var(--ink); }
 
 /* Fantasy category cards — won/lost/tied at a glance. */
 :root[data-palette] .cat.win {
