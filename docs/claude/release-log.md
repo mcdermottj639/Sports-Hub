@@ -6,6 +6,13 @@
 
 ## Releases since the move, newest first
 
+#### v405 — flagged forecasts never lead, "Watch" means Market Check, closing-line grades for winners (Dec 25, 2026)
+Jack said yes by tap at 9:20 AM ET. The Sports Hub lab at 9a20281 (nights of Dec 17 to 24), without its own working files (`lab/`, `LAB-PLAN.md`). Display and measurement only: no pick, probability, threshold or saved row changes.
+- **A forecast saved with a data flag never leads.** It keeps its numbers on its own row, but its gap takes no rank and no headline ("Provisional forecast", for example an unconfirmed quarterback). Before, playoff games showed gaps of about +50 at the top. `flags()` in `desk-core.js`, `shownTier()` in `app.js`, and the picks file names the flags.
+- **"Edge" and "Watch" come only from Market Check** (`mcWord()`). The model's own bar says "Model gap", anything else "Forecast", and a Pass market says nothing. The gold border needs a league Market Check has at Edge or Watch.
+- **Closing line value** now also covers winner picks (in chance points), NBA and college basketball. An average under 30 picks is not shown. New Model vs market table for winner picks, split at Dec 1.
+Tests: `tests/flagged-gaps.test.js`, `tests/market-words.test.js`, `tests/market-contest.test.js`, `tests/clv.test.js`. Not verified: a live playoff slate, a physical iPhone.
+
 #### v404 — whole names in the side menu on the open Duo (Dec 25, 2026)
 Jack said yes by tap around midnight ET. Draft #46 at dd6c2d3. One rule in `duo.css`: a name that doesn't fit takes a second line. College football and College basketball had both read "College …". The menu keeps its 76px and the buttons their height, live dot or not. Nothing changes folded, on a phone or on a computer. Checked in `tests/duo-posture-browser.cjs`. Not verified: a physical iPhone Duo.
 

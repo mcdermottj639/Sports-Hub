@@ -231,7 +231,8 @@
       const ml=data.forecasts.get(key(x))?.get('moneyline');
       return {x,ml,gap:num(ml?.market_probability)!=null&&num(ml.model_probability)!=null?100*(ml.model_probability-ml.market_probability):null};
     });
-    const best=cand.filter(v=>v.gap!=null&&v.x.sport!=='cbb'&&!v.ml.snapshot?.researchOnly).sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap))[0];
+    // Lab: a forecast with a quality flag never leads this card.
+    const best=cand.filter(v=>v.gap!=null&&v.x.sport!=='cbb'&&!v.ml.snapshot?.researchOnly&&!C.flags(v.ml).length).sort((a,b)=>Math.abs(b.gap)-Math.abs(a.gap))[0];
     let first='';
     const cache=Object.values(root.SportsHubCloudSignals?.cached?.()||{});
     const paused=new Set(cache.filter(v=>v?.config?.ui_enabled===false).map(v=>v.sport));

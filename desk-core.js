@@ -127,6 +127,9 @@
   const num = v => (v == null || String(v).trim() === '' || !Number.isFinite(Number(v)) ? null : Number(v));
   const signed = v => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : `${v}`);
   const tierName = t => (t ? t[0].toUpperCase() + t.slice(1) : null);
+  // Lab: quality flags on a saved pick, for example "Provisional forecast". Such a pick keeps
+  // its numbers on its own row, but its gap never leads a card and never takes a rank.
+  const flags = r => (Array.isArray(r?.quality) ? r.quality.filter(Boolean) : []);
   function gameRead(markets, odds, g, statusOf) {
     // Market Check (lab): what each market of this league may say. statusOf(market) returns
     // edge | watch | forecast | pass | null from the validated snapshot; null (no snapshot)
@@ -147,7 +150,7 @@
     const chips = [];
     if (ml) {
       const pct = num(ml.confidence) ?? (num(ml.model_probability) != null ? num(ml.model_probability) * 100 : null);
-      chips.push({ market: 'winner', label: 'ML', value: `${ab(!!ml.selection_home)}${pct != null ? ` ${Math.round(pct)}%` : ''}`, tier: ml.tier || null, status: st('moneyline'), hot: lit('moneyline') });
+      chips.push({ market: 'winner', label: 'ML', value: `${ab(!!ml.selection_home)}${pct != null ? ` ${Math.round(pct)}%` : ''}`, tier: ml.tier || null, status: st('moneyline'), hot: lit('moneyline'), ...(flags(ml).length ? { flags: flags(ml) } : {}) });
     }
     if (sp) chips.push({ market: 'spread', label: 'Spread', value: String(sp.selection || '').replace(/ -(?=\d)/, ' −'), tier: sp.tier || null, status: st('spread'), hot: lit('spread') });
     // v401: a football total is a projection beside the line, never an over or under.
@@ -234,5 +237,5 @@
     const tokens = String(query || '').toLowerCase().trim().split(/\s+/).filter(Boolean);
     return items.filter(x => tokens.every(t => `${x.title} ${x.description || ''} ${x.keywords || ''}`.toLowerCase().includes(t))).slice(0, 30);
   }
-  return Object.freeze({ route, hashFor, group, labSelection, labPreferences, agendaPreferences, key, normalizeWatch, toggleWatch, captureStatus, savedSummary, gameForecasts, gameRead, slateSummary, agenda, search });
+  return Object.freeze({ route, hashFor, group, labSelection, labPreferences, agendaPreferences, key, normalizeWatch, toggleWatch, captureStatus, savedSummary, gameForecasts, flags, gameRead, slateSummary, agenda, search });
 });

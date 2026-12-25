@@ -257,6 +257,7 @@
   }
 
   /** Games that have not started: one row per game with its three saved picks and one projected score. */
+  const flagsOf = r => (Array.isArray(r?.quality) ? r.quality.filter(f => typeof f === 'string' && f.trim()).map(f => f.trim().slice(0, 60)) : []);
   function upcoming(picks, now, statusOf) {
     const games = new Map();
     for (const r of picks) {
@@ -267,7 +268,9 @@
       g.markets[r.market] = { pick: r.selection, status: statusOf(r.sport, r.market), tier: r.tier || null,
         side: r.selection_home === true ? 'home' : r.selection_home === false ? 'away' : null,
         line: num(r.line), price: american(r.price), model: r.market === 'moneyline' ? round(num(r.model_probability), 3) : round(num(r.projection), 1),
-        market: r.market === 'moneyline' ? round(num(r.market_probability), 3) : null, gap: round(disagreement(r), 1) };
+        market: r.market === 'moneyline' ? round(num(r.market_probability), 3) : null, gap: round(disagreement(r), 1) ,
+        // Lab: quality flags saved with the pick (for example "Provisional forecast"), so a gap is never printed without them.
+        ...(flagsOf(r).length ? { flags: flagsOf(r) } : {}) };
       games.set(k, g);
     }
     return [...games.values()].map(g => {

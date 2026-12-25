@@ -23,7 +23,7 @@ const Live = require('../supabase/functions/_shared/nfl-live.js');
 
 const SUPABASE = { url: 'https://oqrfdhoyyogjmiqmjhnp.supabase.co', key: 'sb_publishable_d5Jshv1Nakib7ROsgHVIVA_xHjp9QQV' };
 const FILES = { doc: 'market-check.json', close: 'market-check-close.json', lock: 'market-check-lock.json' };
-const FIELDS = 'event_id,sport,market,model_version,matchup,starts_at,captured_at,selection,selection_home,tier,price,line,projection,model_probability,market_probability,result,final_home_score,final_away_score,forecast:snapshot->forecast';
+const FIELDS = 'event_id,sport,market,model_version,matchup,starts_at,captured_at,selection,selection_home,tier,quality,price,line,projection,model_probability,market_probability,result,final_home_score,final_away_score,forecast:snapshot->forecast';
 const QUOTE_FIELDS = 'market,line,home_price,away_price,over_price,under_price,provider_name,observed_at';
 // The collector began saving quotes for these leagues on Dec 18 2026 (6:37 PM ET run), so
 // games that started earlier can never have one and do not count as a gap.

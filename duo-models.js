@@ -10,6 +10,7 @@
   const tone=v=>v>0?'hm-up':v<0?'hm-down':'';
   const units=v=>Number.isFinite(v)?sign(v)+'u':'—';
   const note=v=>'<p class="hm-note">'+v+'</p>';
+  const flags=r=>root.SportsHubDeskCore?.flags?.(r)||[];
   const stampFmt=new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   const et=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York'});
   const stamp=t=>Number.isFinite(Date.parse(t))?escape(stampFmt.format(new Date(t)))+' ET':'Unavailable';
@@ -58,7 +59,8 @@
       if(p==null||q==null||p<0||q<0||p>1||q>1)continue;
       points.push({r,p,q,gap:100*(p-q)});
     }
-    points.sort((a,b)=>b.gap-a.gap||time(a.r)-time(b.r));
+    // Lab: a forecast with a quality flag is listed last, never ranked by its gap.
+    points.sort((a,b)=>!!flags(a.r).length-!!flags(b.r).length||b.gap-a.gap||time(a.r)-time(b.r));
     mapped=points;
     const index=points.findIndex(x=>keyOf(x.r)===ui.match);
     if(index<0)ui.match=points[0]?keyOf(points[0].r):null;
@@ -91,9 +93,11 @@
        <div class="hm-between"><div class="hm-identity">${team(r)}<div><b>${escape(r.matchup)}</b><small>${r.sport.toUpperCase()} · ${stamp(r.starts_at)}</small></div></div><strong>${sign(gap,1)} pp</strong></div>
        <h3>${escape(r.selection)}</h3>
        ${[['Model',p],['Market',q]].map(([title,v])=>`<div class="hm-meter"><span>${title}</span><i><b style="width:${v*100}%"></b></i><b>${pct(v)}</b></div>`).join('')}
-       ${note((ui.raw?'With vig · Single-side implied price':'No vig · Saved two-sided market')+' · '+(research(r)?'Research only':'Saved pregame pick'))}</div>`;
+       ${note((ui.raw?'With vig · Single-side implied price':'No vig · Saved two-sided market')+' · '+(research(r)?'Research only':'Saved pregame pick'))}
+       ${flags(r).length?note('Not ranked · '+flags(r).map(escape).join(' · ')):''}</div>`;
     const table=`<h3>Ranked gaps</h3><div class="hm-rank"><div><span>Game</span><span>Model</span><span>Market</span><span>Gap · pp</span></div>
-      ${visible.map((x,i)=>button('point',i+base,`<b>${escape(x.r.matchup)}</b><span>${pct(x.p)}</span><span>${pct(x.q)}</span><strong class="${tone(x.gap)}">${sign(x.gap,1)}</strong>`,base+i===active)).join('')}</div>`;
+      ${visible.map((x,i)=>button('point',i+base,`<b>${escape(x.r.matchup)}</b><span>${pct(x.p)}</span><span>${pct(x.q)}</span>${flags(x.r).length?'<strong>Not ranked</strong>':`<strong class="${tone(x.gap)}">${sign(x.gap,1)}</strong>`}`,base+i===active)).join('')}</div>`
+      +(visible.some(x=>flags(x.r).length)?note('Not ranked: the forecast was saved with a data flag. Tap a game to see it.'):'');
     const related=records.filter(row=>keyOf(row)===keyOf(r)&&row.result!=='void').sort((a,b)=>P().MARKETS.indexOf(a.market)-P().MARKETS.indexOf(b.market));
     return [intro+plot+paging+detail+table+context(),
       `<h2>Game inspector</h2><div class="hm-inspector">${detail}</div>

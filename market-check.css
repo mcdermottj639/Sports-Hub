@@ -146,3 +146,6 @@ h1,h2,h3,p{margin:0}
 .mc-rule{display:flex;align-items:flex-start;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
 .mc-rule b{flex:0 0 76px;padding:3px 0;border-radius:999px;text-align:center;font-size:12px;font-weight:800;background:var(--s-bg);border:1px solid var(--s-bd);color:var(--s-strong)}
 .mc-rule span{font-size:13px;line-height:1.4}
+
+/* Lab: a saved data flag sits beside the gap it qualifies. */
+.mc-gd-row em .mc-flag{display:block;font-size:11px;font-weight:700;font-style:normal;color:var(--s-strong)}
