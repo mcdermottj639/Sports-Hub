@@ -1,0 +1,108 @@
+{
+ "about": "Word-for-word move of the root CLAUDE.md into docs/claude/ (December 23, 2026). blocks lists every original line once, in order. tests/claude-docs.test.cjs checks each block. When a release changes a moved block on purpose (a SUPERSEDED marker, a section rewritten in place), set \"edited\" on that block to the release, and its hash is no longer checked. The original: git show 69dbbd6:CLAUDE.md",
+ "sourceCommit": "69dbbd6",
+ "sourceFile": "CLAUDE.md",
+ "sourceLines": 9487,
+ "sourceSha256": "b3dc825a64a628a326d929ffb8cb1bc36d41f4ff0f8a99662d33c043e13a7fe7",
+ "blocks": [
+  {
+   "file": "docs/claude/overview.md",
+   "origLines": [
+    1,
+    300
+   ],
+   "lines": 300,
+   "sha256": "8cde23acd867419dcb9c94c8c530f373aa43505c6ca04287bddcfb183c4ab3c4"
+  },
+  {
+   "file": "docs/claude/files.md",
+   "origLines": [
+    301,
+    728
+   ],
+   "lines": 428,
+   "sha256": "da7af20abc632bdf78793a4adaabc5b363111b0ef8e31c4057bc3d6cd016f699"
+  },
+  {
+   "file": "docs/claude/release-log.md",
+   "origLines": [
+    729,
+    6713
+   ],
+   "lines": 5985,
+   "sha256": "fdf2bb8aaab227384ab33f6fc23f4d255794859939d1c47898e30c2723456262"
+  },
+  {
+   "file": "docs/claude/measurements.md",
+   "origLines": [
+    6714,
+    6829
+   ],
+   "lines": 116,
+   "sha256": "0b6da53ef779c9b05297c9f8ead24f205bc0bd26d2dce541fc852f9581d70e3d"
+  },
+  {
+   "file": "docs/claude/release-log.md",
+   "origLines": [
+    6830,
+    8496
+   ],
+   "lines": 1667,
+   "sha256": "d316c13965a0c35424f69d33a1b14974e43d3c84a25ecc1b7af80b0a2b961e02"
+  },
+  {
+   "file": "docs/claude/architecture.md",
+   "origLines": [
+    8497,
+    8657
+   ],
+   "lines": 161,
+   "sha256": "2e2884880083668f6f113feed17c18ea8b6a05d26ab389d278514666bbc6459f"
+  },
+  {
+   "file": "docs/claude/features.md",
+   "origLines": [
+    8658,
+    9204
+   ],
+   "lines": 547,
+   "sha256": "07afeca49f584c25cc1fc68fa9dcadf31a81d9d90ba3ae7a7dad66afac0d9364"
+  },
+  {
+   "file": "docs/claude/storage.md",
+   "origLines": [
+    9205,
+    9381
+   ],
+   "lines": 177,
+   "sha256": "68fd3934e438ab2176e82ffc1f0eccc1b037b7c39b5793a66103290557958af2"
+  },
+  {
+   "file": "docs/claude/gotchas.md",
+   "origLines": [
+    9382,
+    9394
+   ],
+   "lines": 13,
+   "sha256": "e787f3acff7bebbc7ad2b7d615f97df9d6b1423651641617a1e2097879eee220"
+  },
+  {
+   "file": "docs/claude/storage.md",
+   "origLines": [
+    9395,
+    9444
+   ],
+   "lines": 50,
+   "sha256": "ec15a3e61a9c06cc64773140942cf134ffa44f09618de026d4d30afc24942323"
+  },
+  {
+   "file": "docs/claude/gotchas.md",
+   "origLines": [
+    9445,
+    9487
+   ],
+   "lines": 43,
+   "sha256": "bf763ca0e0d589268d9a0347ae34eaf79b6231c4831fe49675368c0a60858d8f"
+  }
+ ]
+}
