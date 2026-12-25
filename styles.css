@@ -2172,7 +2172,7 @@ tr.fav td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 :root[data-palette] .stat-row .rank.top { background: var(--pos); color: var(--gr); }
 :root[data-palette] .trend .pill.l,
 :root[data-palette] .stat-row .rank.bot { background: var(--neg); color: var(--gr); }
-:root[data-palette] .trend .pill.t { background: var(--l2); color: var(--ink); }
+:root[data-palette] .trend .pill.t { background: var(--l2); color: var(--ink); border-radius: var(--rp); }
 
 /* Fantasy category cards — won/lost/tied at a glance. */
 :root[data-palette] .cat.win {
