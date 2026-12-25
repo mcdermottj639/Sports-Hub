@@ -5680,6 +5680,17 @@ function paintBotBar(rows) {
   if (readEl) readEl.textContent = MODEL_TODAY.line;
 }
 
+// Why a board has no plays to show, for Home and both Models boards.
+// 'over': nothing is left to price. By evening every game has started and the
+// feed has dropped its lines, so "none posted yet" would blame the books.
+// 'lines': there are lines, just no qualified signal. 'none': no line anywhere.
+// A row carries its line only when the model has a forecast, so the game is
+// asked too: a withheld forecast says nothing about the book.
+function whyNoPlays(upcoming) {
+  const line = (r) => (r.info || normOdds(r.g.odds, r.g.home.name, r.g.away.name, r.g.home.abbr, r.g.away.abbr))?.favName;
+  return !upcoming.length ? 'over' : upcoming.some(line) ? 'lines' : 'none';
+}
+
 // ===================== Home: 🎲 The Board (v164) ===========================
 // The top of the ladder, across every in-season sport — the thing worth
 // looking at before the slate. AI Picks is per-sport by design (its chips);
@@ -5740,12 +5751,11 @@ async function renderHomeBoard() {
   head.innerHTML = `<h2 class="section-title acc-open" style="margin-bottom:0">🎲 The Board <span class="season-tag">today</span></h2>`;
   box.appendChild(head);
   if (!plays.length && !spreads.length && !totals.length) {
-    const anyLines = live.some((r) => r.info?.favName);
-    box.appendChild(el('div', 'ai-note', !live.length
-      ? '📭 Nothing on the board — no games left to price today.'
-      : anyLines
-        ? 'No qualified signals today. Prices, data checks or signal thresholds may be incomplete; see every forecast on 🤖 AI Picks.'
-        : '📭 No betting lines posted yet — the board fills in once the books hang numbers.'));
+    box.appendChild(el('div', 'ai-note', {
+      over: '📭 Nothing on the board — no games left to price today.',
+      lines: 'No qualified signals today. Prices, data checks or signal thresholds may be incomplete; see every forecast on 🤖 AI Picks.',
+      none: '📭 No betting lines posted yet — the board fills in once the books hang numbers.',
+    }[whyNoPlays(live)]));
     return;
   }
   box.appendChild(el('div', 'brd-note', boardNote()));
@@ -6160,9 +6170,11 @@ async function paintOverviewBoard(tok) {
   if (alerts.length || best.length || edges.length) {
     section('alert', alerts); section('best', best); section('edge', edges);
   } else {
-    container.appendChild(el('div', 'ai-note', live.some((r) => r.info?.favName)
-      ? 'No qualified moneyline signals. Check each league for price comparisons, data cautions, spread/total reads and watch-only games.'
-      : '📭 No betting lines posted yet — edges appear once the books hang numbers.'));
+    container.appendChild(el('div', 'ai-note', {
+      over: '📭 No games left to price today. Tap a league below for its games and record.',
+      lines: 'No qualified moneyline signals. Check each league for price comparisons, data cautions, spread/total reads and watch-only games.',
+      none: '📭 No betting lines posted yet — edges appear once the books hang numbers.',
+    }[whyNoPlays(live)]));
   }
   // Only games not already drawn above — a spread play on a game that is
   // already a Red Alert is on that card, in its own SPREAD row.
@@ -6312,7 +6324,7 @@ async function paintSportBoard(tok) {
 
   // No line ≠ no disagreement: if ESPN sent no odds, say so instead of
   // claiming the model agrees with a book that never posted.
-  const anyLines = rows.some((r) => r.info?.favName);
+  const why = whyNoPlays(upcoming);
   const byTier = (t) => upcoming.filter((r) => r.tier === t)
     .sort((a, b) => (b.gap ?? -1) - (a.gap ?? -1) || (b.p?.conf || 0) - (a.p?.conf || 0));
   const alerts = byTier('alert'), best = byTier('best'), edges = byTier('edge'), leans = byTier('lean');
@@ -6325,7 +6337,8 @@ async function paintSportBoard(tok) {
   const playBits = [mlPlays ? `${mlPlays} ML` : '',
                     upAts ? `${upAts} ATS` : '', upTot ? `${upTot} O/U` : ''].filter(Boolean).join(' · ');
   container.appendChild(playsLine(playCount,
-    playCount ? `${playBits} · experimental signals, not guarantees` : anyLines ? 'no qualified signals — inspect the reads below' : 'no lines posted yet'));
+    playCount ? `${playBits} · experimental signals, not guarantees`
+      : { over: 'no games left to price', lines: 'no qualified signals — inspect the reads below', none: 'no lines posted yet' }[why]));
   if (upcoming.length) {
     const pending = getPending(), gradedNow = getTally();
     const cloudPending = globalThis.SportsHubCloudAI?.maps()?.pending || {};
@@ -6377,9 +6390,9 @@ async function paintSportBoard(tok) {
     section('alert', alerts);
     section('best', best);
     section('edge', edges);
-  } else if (anyLines) {
+  } else if (why === 'lines') {
     container.appendChild(el('div', 'ai-note', 'No qualified moneyline signals. This can mean a small gap, an unfavorable price or missing data — it does not necessarily mean the model agrees with the book.'));
-  } else {
+  } else if (why === 'none') {
     container.appendChild(el('div', 'ai-note', '📭 No betting lines posted for this slate yet — edges appear once the books hang lines. Check the trends below.'));
   }
 
@@ -12613,10 +12626,12 @@ function pkGameHTML(st, wk, g, row, isTB) {
   /* 🚨 Say which of the two it is. A completed game has no number left in the
      feed, so "no spread posted" was pointing at the wrong cause — the line was
      posted all week, it is simply gone now the game is over. The v228 lesson
-     on the modal, one card over. */
+     on the modal, one card over. And with a spread on the buttons above, only
+     the model's own read is missing. */
   let mdLine = `<span class="pk-md-none">${locked
     ? 'The line is no longer posted now this game has started, and no model read was stored for it.'
-    : 'No spread posted, so the model has no read here.'}</span>`;
+    : sp == null ? 'No spread posted, so the model has no read here.'
+    : 'The model has no spread read on this game right now.'}</span>`;
   if (shown) {
     const bar = ATS_EDGE_MIN.nfl ?? 2;
     const heat = heatCls(shown.edge, bar);
