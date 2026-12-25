@@ -33,7 +33,7 @@ function load() {
     }
     script.runInContext(s);
   }
-  for (const name of ['statVal', 'shrinkERA', 'cfbTierFromName', 'cfbRating', 'normCdf', 'invNorm', 'projMarginFor', 'predictGame', 'computePregamePrediction', 'restoreForecast', 'normOdds', 'marketHomeProb', 'pickedPrice', 'pickTier', 'marketGap', 'atsRead', 'atsCall', 'projectionOnly', 'projectionText', 'totalRead', 'recordResult', 'recordPick', 'recordAtsPick', 'recordTotalPick', 'atsResult', 'gradePending', 'tallyStats', 'marketProbabilityFor', 'marketProbabilityHTML', 'pickSnapshot', 'commitRow', 'slateDateFor', 'savedPickForGame', 'nextWeekRequest', 'comparisonGraphic', 'moneylineValuesHTML', 'nflNoBet', 'marketRowsHTML']) {
+  for (const name of ['statVal', 'shrinkERA', 'cfbTierFromName', 'cfbRating', 'normCdf', 'invNorm', 'projMarginFor', 'predictGame', 'computePregamePrediction', 'restoreForecast', 'normOdds', 'marketHomeProb', 'pickedPrice', 'pickTier', 'marketGap', 'atsRead', 'atsCall', 'projectionOnly', 'projectionText', 'mcBadge', 'mcShown', 'mcWord', 'totalRead', 'recordResult', 'recordPick', 'recordAtsPick', 'recordTotalPick', 'atsResult', 'gradePending', 'tallyStats', 'marketProbabilityFor', 'marketProbabilityHTML', 'pickSnapshot', 'commitRow', 'slateDateFor', 'savedPickForGame', 'nextWeekRequest', 'comparisonGraphic', 'moneylineValuesHTML', 'nflNoBet', 'marketRowsHTML']) {
     const match = source.match(new RegExp(`^(?:async )?function ${name}\\([^]*?^}`, 'm'));
     assert.ok(match, name); vm.runInContext(match[0], s);
   }

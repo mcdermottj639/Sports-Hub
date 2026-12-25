@@ -67,34 +67,34 @@
    ]
   },
   "nba": {
-   "n": 153,
+   "n": 157,
    "shown": true,
    "blend_w_model": 0.05,
    "shrink_k": 0.9,
    "rows": [
     {
      "entrant": "market",
-     "n": 153,
-     "logloss": 0.648,
-     "brier": 0.228
+     "n": 157,
+     "logloss": 0.6512,
+     "brier": 0.2296
     },
     {
      "entrant": "blend",
-     "n": 153,
-     "logloss": 0.6484,
-     "brier": 0.2282
+     "n": 157,
+     "logloss": 0.6516,
+     "brier": 0.2298
     },
     {
      "entrant": "shrunk_model",
-     "n": 153,
-     "logloss": 0.665,
-     "brier": 0.2352
+     "n": 157,
+     "logloss": 0.6685,
+     "brier": 0.237
     },
     {
      "entrant": "model",
-     "n": 153,
-     "logloss": 0.6734,
-     "brier": 0.2378
+     "n": 157,
+     "logloss": 0.6771,
+     "brier": 0.2398
     }
    ]
   },
