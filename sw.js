@@ -11,7 +11,7 @@
 //
 // ⚠️ So a changed app file reaches a device only with a new number: APP_VERSION,
 // the ?v= in index.html and CACHE below, together (tests/release.test.js).
-const CACHE = 'sportshub-v402';
+const CACHE = 'sportshub-v403';
 const RELEASE = CACHE.split('-v')[1];
 const isFont = (url) => url.pathname.includes('/fonts/');
 

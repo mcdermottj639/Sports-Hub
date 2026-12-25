@@ -433,3 +433,7 @@
   so no CORS limit; no secrets on the phone). See `scriptable/README.md`. Editing
   these does NOT require the versioning ritual below.
 
+## Added since the move
+
+- `sample-mode.js` — the made-up season behind `?sample=1` (v403): fake feeds, storage kept in memory, a yellow SAMPLE tag. `index.html` loads it only when the address asks for it. Test: `tests/sample-mode.test.js`.
+- `sw.js` — since v403 app files come from the phone until the release number goes up; the page and the data files are still asked for first. This replaces "network-first" above.
