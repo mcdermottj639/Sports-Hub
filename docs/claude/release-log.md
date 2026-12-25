@@ -6,13 +6,16 @@
 
 ## Releases since the move, newest first
 
-#### v403 — works with no signal, the whole model record, a faster Today (Dec 24, 2026)
-Jack said yes at 8:25 PM ET. One release of five checked drafts: #37, #38, #39, #40 and #42 (package #41 at 93bdfbf).
+#### v403 — works with no signal, the whole model record, live team pages, a faster Today (Dec 24, 2026)
+Jack said yes to the package at 8:25 PM ET and to the team pages shortly after 10 PM. One release of six checked drafts: #37, #38, #39, #40 and #42 (package #41 at 93bdfbf) and #43 (at 06814c5).
 - **`sw.js` serves app files from the phone.** A file with this release's `?v=` number is never asked for again, so a changed app file reaches a device only with a new number: `APP_VERSION`, every `?v=` in `index.html` and `CACHE`, together (`tests/release.test.js`). The page itself and the data files are still asked for first. ⚠️ SUPERSEDES the "network-first" lines in `files.md` and `features.md`.
 - **Score feeds are saved small** (`dcSlim` in `app.js`), so every league shows with no signal, each game marked Saved. A new field that `normEvent`, the week label, the rankings or the Matchup Lab reads has to be added there too; `tests/saved-copies.test.js` compares both on real feeds. A saved copy (`__stale`) is never graded, recorded as a pick or used for a line move.
 - **Today's model record counts every league.** Each has its own official version; one version for all had counted only CFB and MLB.
 - **The Matchup Lab data job refreshes each league by itself** and keeps the last good block of the other, so it no longer stops at All-Star weekend or between seasons.
 - **`sample-mode.js`**: `?sample=1` runs every screen on a made-up season with no network and no saved data. A normal visit never loads it.
+- **The Eagles and Red Sox pages follow their game**: start time and channel before it, the live score during it (the 30-second cycle, through `followLiveScore`), the final after it. An old score says Saved.
+- **Records keep their ties.** `gamesOf`, `pctOf`, `recordText` and `gameResult` in `app.js` are the only place a record is counted; never add W and L by hand. A tie is half a win, and ESPN flags no winner on one.
+- ESPN dates a game with no set time at midnight Eastern with `timeValid: false`. `eventDay` and `eventTime` read it; a plain date there shows the wrong day or 12:00 AM.
 - Ten display fixes: NBA records without preseason and the Cup final, cut-off names and labels, dark mode text.
 Not verified: Safari, a physical iPhone. The collector did not change, so no redeploy.
 
