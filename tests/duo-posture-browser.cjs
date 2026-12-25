@@ -851,6 +851,22 @@ const manualMode=process.env.DUO_MANUAL_ONLY==='1';
         const s=await page.evaluate(()=>({pose:document.documentElement.dataset.duoPose,pane:document.getElementById('duo-feature'),pt:getComputedStyle(document.body).paddingTop}));
         assert.equal(s.pose,undefined);assert.ok(!s.pane||s.pane.hidden);
       });
+      // Both college sports used to read "College ..." here. A long name now takes a second line, live dot or not.
+      if(name==='open')await check('open: every name in the side menu can be read',async()=>{
+        const read=live=>page.evaluate(live=>[...document.querySelectorAll('nav.tabs button')].filter(b=>b.offsetWidth).map(b=>{
+          if(live&&['nfl','cfb','redsox','eagles'].includes(b.dataset.tab))b.dataset.live='1'; // the ones app.js marks
+          const l=b.querySelector('.lb'),r=document.createRange();r.selectNodeContents(l);
+          return {name:l.textContent.trim(),cut:l.scrollWidth>l.clientWidth+1,lines:new Set([...r.getClientRects()].map(x=>Math.round(x.top))).size,tall:b.offsetHeight};
+        }),live);
+        const rest=await read(false),live=await read(true);
+        assert.ok(rest.length>=15,rest.length+' names');
+        for(const n of ['College football','College basketball','News & scores','About & data'])assert.equal(rest.find(x=>x.name===n)?.lines,2,n+' takes two lines');
+        assert.deepEqual([...rest,...live].filter(x=>x.cut).map(x=>x.name),[],'cut off');
+        assert.ok(rest.every(x=>x.lines<=2&&x.tall>=52));
+        assert.deepEqual(live.map(x=>x.tall),rest.map(x=>x.tall),'a live dot adds no third line');
+        assert.equal(await page.evaluate(()=>document.querySelector('nav.tabs').offsetWidth),76,'the menu keeps its width');
+        await page.evaluate(()=>document.querySelectorAll('nav.tabs button').forEach(b=>{delete b.dataset.live}));
+      });
       await check(`${name}: no sideways overflow`,()=>noOverflow(page));
       await check(`${name}: no page errors`,async()=>assert.deepEqual(errors,[]));
       await context.close();
