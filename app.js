@@ -1,7 +1,7 @@
 // Sports-Hub — static browser UI. Live cards come straight from ESPN; durable
 // AI Picks history is read from the scheduled Supabase collector.
 
-const APP_VERSION = 'v402';
+const APP_VERSION = 'v405';
 // UI-only releases must not reset the model's evaluation cohort.
 const AI_MODEL_VERSION = 'v239'; // Other leagues and the archived NFL baseline.
 function modelVersionFor(sport) { return globalThis.SportsHubNFLLive.versionFor(sport); }
@@ -132,8 +132,8 @@ const HR = 3600e3;
 // its way. This is a DISPLAY budget, not a freshness claim: the refresh always
 // fires, so the number is "how stale may this look for one paint".
 /* The third column is the KEEP CLASS, and it is the whole point of v212 —
-   see dcFit. 3 = expensive (a 30-60s cold start behind it), 1 = cheap and
-   constantly re-fetched. */
+   see dcFit. 3 = expensive (a 30-60s cold start behind it) or on the first
+   screen, 1 = cheap and constantly re-fetched. */
 const DISK_RULES = [
   // The backend. The 30-60s cold start is the whole reason this exists.
   [(u) => u.includes('/api/fantasy/'), 7 * 24 * HR, 3],
@@ -141,6 +141,8 @@ const DISK_RULES = [
   [(u) => u.includes('/api/draft/'), 7 * 24 * HR, 3],
   [(u) => u.includes('/api/articles/'), 24 * HR, 3],
   [(u) => u.includes('/api/betting/'), 6 * HR, 3],
+  // The Top 25 decides which college games Today lists, so it stays with the scores.
+  [(u) => u.includes('/college-football/rankings'), 3 * 24 * HR, 3],
   // Reference data: changes slowly, costs a round trip, safe to look at.
   [(u) => /\/(teams|roster|depthcharts|rankings|statistics|leaders)/.test(u), 3 * 24 * HR, 2],
   [(u) => u.includes('/standings'), 24 * HR, 2],
@@ -148,8 +150,11 @@ const DISK_RULES = [
   [(u) => u.includes('/news'), 12 * HR, 1],
   // Scores. Short, because a scoreboard is stale within minutes — but long
   // enough that reopening shows the games you were just looking at instead of
-  // an empty column while ESPN answers. Cheapest to re-fetch, so first out.
-  [(u) => u.includes('/scoreboard') || u.includes('/summary?event='), 8 * HR, 1],
+  // an empty column while ESPN answers. Saved small (see dcSlim) and the first
+  // thing needed with no signal, so these are the last to go. The fourth number
+  // is for a failed request only: with no answer, last night's games beat none.
+  [(u) => u.includes('/scoreboard'), 8 * HR, 3, 36 * HR],
+  [(u) => u.includes('/summary?event='), 8 * HR, 1],
 ];
 const diskRule = (url) => {
   /* 🚨 A cache-busted URL is never cached, in either direction. The 🔄 Refresh
@@ -162,7 +167,7 @@ const diskRule = (url) => {
   for (const r of DISK_RULES) if (r[0](url)) return r;
   return null;
 };
-const diskMaxAge = (url) => { const r = diskRule(url); return r ? r[1] : 0; };
+const diskMaxAge = (url, failed) => { const r = diskRule(url); return r ? (failed && r[3]) || r[1] : 0; };
 const diskKeep = (url) => { const r = diskRule(url); return r ? r[2] : 0; };
 
 const dcIdx = () => { try { return JSON.parse(localStorage.getItem(DC_IDX)) || {}; } catch (_) { return {}; } };
@@ -177,17 +182,66 @@ function dcClear() {
     }
   } catch (_) {}
 }
-function dcRead(url) {
-  const ms = diskMaxAge(url);
+function dcRead(url, failed) {
+  const ms = diskMaxAge(url, failed);
   if (!ms) return null;
   try {
     const raw = localStorage.getItem(DC_NS + url);
     if (!raw) return null;
     const o = JSON.parse(raw);
     if (!o || typeof o.at !== 'number') return null;
-    if (Date.now() - o.at > ms) { localStorage.removeItem(DC_NS + url); return null; }
-    return o;
+    return Date.now() - o.at > ms ? null : o; // dcFit clears it away
   } catch (_) { return null; }
+}
+/* What a saved copy keeps. ESPN's score feeds are mostly betting links,
+   headshots, highlights and stories. Whole, one NFL week takes 577 KB here,
+   college football 1.6 MB and a college basketball Saturday 3.4 MB, all over
+   DC_MAX_ENTRY. They were never saved, so with no signal those leagues were gone
+   from Today, and on a weak one the list waited for the biggest of them.
+   ⚠️ This is what normEvent, the week label, the rankings, the leader note and
+   the Matchup Lab read. A new field has to be added here too, or a saved copy
+   will not have it: tests/saved-copies.test.js compares both on real feeds. */
+const DC_BULK = /^(links?|logos|headshot|uid|guid|tracking|header|footer)$/;
+const dcTrim = (v) => Array.isArray(v) ? v.map(dcTrim) : !v || typeof v !== 'object' ? v
+  : Object.fromEntries(Object.entries(v).filter(([k]) => !DC_BULK.test(k)).map(([k, x]) => [k, dcTrim(x)]));
+const dcLeader = (list) => {
+  const cat = list?.find((x) => /passing|rating|points|qb/i.test(`${x.name}${x.displayName}`)), top = cat?.leaders?.[0];
+  return top && [{ name: cat.name, displayName: cat.displayName, leaders: [{ displayValue: top.displayValue,
+    athlete: { displayName: top.athlete?.displayName || top.athlete?.shortName } }] }];
+};
+const dcSide = (c) => {
+  const t = c.team || {};
+  return { id: c.id, homeAway: c.homeAway, winner: c.winner, score: c.score, curatedRank: c.curatedRank,
+    records: [{ type: 'total', summary: overallRecord(c) }], leaders: dcLeader(c.leaders), probables: dcTrim(c.probables),
+    team: { id: t.id, displayName: t.displayName || t.name, abbreviation: t.abbreviation, color: t.color,
+      conferenceId: t.conferenceId, logo: t.logo || t.logos?.[0]?.href } };
+};
+const dcGame = (e) => {
+  const st = e.status?.type || e.competitions?.[0]?.status?.type || {};
+  return { id: e.id, date: e.date, season: e.season, seasonType: e.seasonType,
+    status: { type: { state: st.state, completed: st.completed, shortDetail: st.shortDetail || st.detail || st.description } },
+    competitions: e.competitions?.slice(0, 1).map((c) => ({ id: c.id, date: c.date, type: c.type, season: c.season,
+      tournamentId: c.tournamentId, neutralSite: c.neutralSite, notes: c.notes, broadcasts: c.broadcasts,
+      geoBroadcasts: c.geoBroadcasts?.map((b) => ({ media: { shortName: b.media?.shortName, callLetters: b.media?.callLetters } })),
+      situation: dcTrim(c.situation), odds: dcTrim(c.odds?.slice(0, 1)), competitors: c.competitors?.map(dcSide) })) };
+};
+function dcSlim(url, d) {
+  if (Array.isArray(d?.events) && /\/(football|basketball|baseball)\/[^/]+\/scoreboard/.test(url)) {
+    // College basketball sends every Division I game; the app only ever lists the ranked and tournament ones.
+    const events = url.includes('/mens-college-basketball/')
+      ? d.events.filter((e) => globalThis.SportsHubCBB.coverage(normEvent(e)).included) : d.events;
+    return { season: d.season, week: d.week, leagues: d.leagues?.slice(0, 1).map((l) => ({ season: l.season })), events: events.map(dcGame) };
+  }
+  if (Array.isArray(d?.rankings) && url.includes('/college-football/rankings')) {
+    return { season: d.season && { year: d.season.year }, rankings: d.rankings.map((p) => ({ name: p.name, shortName: p.shortName,
+      occurrence: p.occurrence && { displayValue: p.occurrence.displayValue },
+      ranks: p.ranks?.map(({ team: t, ...r }) => ({ current: r.current, previous: r.previous, points: r.points,
+        firstPlaceVotes: r.firstPlaceVotes, recordSummary: r.recordSummary, record: r.record && { summary: r.record.summary },
+        team: t && { id: t.id, displayName: t.displayName, name: t.name, location: t.location, nickname: t.nickname,
+          abbreviation: t.abbreviation, logo: t.logos?.[0]?.href || t.logo } })),
+      others: p.others?.map((o) => ({ team: { displayName: o.team?.displayName } })) })) };
+  }
+  return d;
 }
 /* 🚨 v212: eviction is by VALUE first, age second — and having it the other
    way round is what made v210's cache useless for the one thing it was built
@@ -203,6 +257,11 @@ function dcRead(url) {
    ⚠️ The general shape: a least-recently-WRITTEN policy measures how often a
    thing is re-fetched, which is the opposite of how much it is worth caching. */
 function dcFit(idx, keepUrl, shed) {
+  // Past its time a copy is never shown, so it must not hold a place.
+  for (const k of Object.keys(idx)) if (k !== keepUrl && Date.now() - idx[k].at > diskMaxAge(k, true)) {
+    delete idx[k];
+    try { localStorage.removeItem(DC_NS + k); } catch (_) {}
+  }
   let total = 0;
   for (const k in idx) total += idx[k].n || 0;
   const target = shed ? DC_BUDGET * (1 - shed) : DC_BUDGET;
@@ -230,7 +289,7 @@ function dcWrite(url, data) {
   const prev = idx[url];
   if (prev && Date.now() - prev.at < DC_MIN_REWRITE) return;
   let body;
-  try { body = JSON.stringify({ at: Date.now(), d: data }); } catch (_) { return; }
+  try { body = JSON.stringify({ at: Date.now(), d: dcSlim(url, data) }); } catch (_) { return; }
   const n = dcBytes(body);
   if (n > DC_MAX_ENTRY) return;             // too big to be worth a slot
   idx[url] = { at: Date.now(), n, k: keep };
@@ -293,9 +352,10 @@ const globalFeed = (url) => !String(url).startsWith(FANTASY_API);
    denominator shrinks while the numerator does not, and "every stale URL
    failed" degenerated into "at least one failed". Nine good refreshes plus one
    dead endpoint read as a total outage. These two timestamps answer it
-   directly: the most recent outcome wins. */
+   directly. An answer in the last 20 seconds means slow, not offline: on a weak
+   signal one feed gets through and the next one gives up. */
 let netOKAt = 0, netFailAt = 0;
-const netDead = () => netFailAt > netOKAt;
+const netDead = () => netFailAt - netOKAt > 20000;
 
 function staleSince() {
   let oldest = 0;
@@ -308,6 +368,11 @@ function staleSince() {
    the exact bug v200 had to fix by hand for the betting report. Doing it here
    fixes it for all 36 call sites at once. */
 const inFlight = new Map();
+const arrived = (url, data) => {
+  staleServed.delete(url);
+  staleFailed.delete(url);
+  try { window.dispatchEvent(new CustomEvent('sportshub:fresh', { detail: { url, data } })); } catch (_) {}
+};
 function fetchLive(url, ttl, timeoutMs) {
   if (inFlight.has(url)) return inFlight.get(url);
   const p = (async () => {
@@ -325,6 +390,9 @@ function fetchLive(url, ttl, timeoutMs) {
       if (globalFeed(url)) netOKAt = Date.now();
       cache.set(url, { data, exp: Date.now() + ttl });
       dcWrite(url, data);
+      // The refresh behind a saved copy gave up earlier. A later poll got through,
+      // so the screen and the note above it must hear about this one too.
+      if (staleFailed.has(url)) arrived(url, data);
       return data;
     } catch (err) {
       if (globalFeed(url)) netFailAt = Date.now();
@@ -342,9 +410,7 @@ function fetchLive(url, ttl, timeoutMs) {
    copy is already on screen and is the best answer available offline. */
 function revalidate(url, ttl, timeoutMs) {
   fetchLive(url, ttl, timeoutMs).then((data) => {
-    staleServed.delete(url);
-    staleFailed.delete(url);
-    try { window.dispatchEvent(new CustomEvent('sportshub:fresh', { detail: { url, data } })); } catch (_) {}
+    if (staleServed.has(url) || !globalFeed(url)) arrived(url, data);
   }).catch(() => {
     /* ⚠️ The failure is swallowed — the saved copy is already on screen and is
        the best answer available offline — but it is RECORDED, because the note
@@ -358,8 +424,11 @@ function revalidate(url, ttl, timeoutMs) {
 }
 
 async function fetchJSON(url, ttl = 60000, timeoutMs) {
-  const hit = cache.get(url);
-  if (hit && Date.now() < hit.exp) return hit.data;
+  const hit = cache.get(url), late = hit ? Date.now() - hit.exp : Infinity;
+  if (late < 0) return hit.data;
+  // Between two live-score polls the scores of this visit still stand. The copy
+  // on disk can be two minutes older, and a score must not step back.
+  if (late < 60000 && inFlight.has(url) && url.includes('/scoreboard')) return hit.data;
   // A saved copy goes back immediately and the network runs behind it.
   const disk = dcRead(url);
   if (disk) {
@@ -372,7 +441,15 @@ async function fetchJSON(url, ttl = 60000, timeoutMs) {
     revalidate(url, ttl, timeoutMs);
     return data;
   }
-  return fetchLive(url, ttl, timeoutMs);
+  return fetchLive(url, ttl, timeoutMs).catch((err) => {
+    // No answer. A copy too old to show first is still better than an empty
+    // list, and every row and the note above say it is a saved one.
+    const old = dcRead(url, true);
+    if (!old) throw err;
+    const data = markStale(old.d, old.at);
+    if (globalFeed(url)) { staleServed.set(url, old.at); staleFailed.set(url, Date.now()); }
+    return data;
+  });
 }
 const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 const ymdDash = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -430,7 +507,8 @@ function teamObj(c) {
     abbr: t.abbreviation,
     logo: t.logo || t.logos?.[0]?.href || null,
     color: t.color || null,          // v330: end-zone color on the live field
-    score: c?.score != null && c.score !== '' ? Number(c.score) : null,
+    // "24" on a scoreboard, { value: 24 } on a team's own feed.
+    score: ((v) => (v != null && v !== '' ? Number(v) : null))(c?.score?.value ?? c?.score),
     winner: c?.winner === true,      // ESPN's result flag (covers shootout wins)
     probables: c?.probables || null, // MLB probable starters
     leaders: c?.leaders || null,     // NFL/NBA team leaders
@@ -450,7 +528,8 @@ function teamObj(c) {
 function tvFor(comp) {
   const names = [];
   (comp.geoBroadcasts || []).forEach((b) => { const n = b.media?.shortName || b.media?.callLetters; if (n) names.push(n); });
-  if (!names.length) (comp.broadcasts || []).forEach((b) => (b.names || []).forEach((n) => n && names.push(n)));
+  // A team's own feed names the channel under `media` here too.
+  if (!names.length) (comp.broadcasts || []).forEach((b) => (b.names || [b.media?.shortName]).forEach((n) => n && names.push(n)));
   return [...new Set(names)].join(', ');
 }
 function normEvent(ev) {
@@ -495,12 +574,15 @@ function normStandings(json) {
       logo: t.logos?.[0]?.href || t.logo || null,
       wins: Number(getStat(stats, ['wins'])) || 0,
       losses: Number(getStat(stats, ['losses'])) || 0,
+      ties: Number(getStat(stats, ['ties'])) || 0,
       points: getStat(stats, ['points']),
       gp: getStat(stats, ['gamesPlayed']),
       pf: (v => isNaN(v) ? null : v)(Number(getStat(stats, ['pointsFor']))),
       pa: (v => isNaN(v) ? null : v)(Number(getStat(stats, ['pointsAgainst']))),
       diff: (v => isNaN(v) ? null : v)(Number(getStat(stats, ['pointDifferential', 'differential']))),
       seed: (v => isNaN(v) ? null : v)(Number(getStat(stats, ['playoffSeed']))),
+      // "Clinched Division" or "Eliminated from Playoff Contention" once it is settled.
+      settled: stats.find((x) => x.name === 'clincher')?.description || null,
     };
   };
   // Only emit rows from the deepest node that holds entries — when a league
@@ -532,7 +614,7 @@ function normStandings(json) {
 // that moved after it was made.
 async function getGames(sport, dateStr, opts = {}) {
   const cfg = LEAGUES[sport];
-  const raw = (await scoreboard(sport, dateStr))?.games || [];
+  const raw = (await scoreboard(sport, dateStr, {}, opts.fresh))?.games || [];
   // Filter BEFORE tracking lines: a college Saturday puts ~70 FBS games on the
   // board and only the ranked ones are ever shown, so tracking the rest would
   // just bloat the day's localStorage key for games nothing can open.
@@ -542,12 +624,17 @@ async function getGames(sport, dateStr, opts = {}) {
 }
 // Raw scoreboard read, kept separate from getGames so the tab renderers can
 // also see the payload's season/week metadata (which the game list drops).
-async function scoreboard(sport, dateStr, params = {}) {
+// `fresh` waits for the refresh behind a saved copy, and takes the copy only if that
+// fails. It is for work that is not on screen yet: grading, and the model board,
+// which also records picks.
+async function scoreboard(sport, dateStr, params = {}, fresh = false) {
   const cfg = LEAGUES[sport];
   const extra = Object.entries(params).filter(([, v]) => v != null && v !== '')
     .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
   const parts = [cfg.sbQuery, dateStr ? `dates=${dateStr}` : '', ...extra].filter(Boolean);
-  const json = await fetchJSON(`${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`);
+  const url = `${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`;
+  let json = await fetchJSON(url);
+  if (fresh && json.__stale && inFlight.has(url)) json = await inFlight.get(url).catch(() => json);
   const games = (json.events || []).map(normEvent);
   // Retain disk provenance for score displays without serializing it into saved games.
   if (json.__stale) for (const g of games) Object.defineProperty(g, '__stale', { value: true });
@@ -582,11 +669,11 @@ function nextWeekRequest(json, games) {
   if (![1, 2].includes(stype) || !Number.isFinite(week) || !Number.isFinite(year)) return null;
   return { week: week + 1, seasontype: stype, dates: year };
 }
-async function weekSlate(sport) {
-  let { json, games: raw } = await scoreboard(sport);
+async function weekSlate(sport, fresh = false) {
+  let { json, games: raw } = await scoreboard(sport, null, {}, fresh);
   const next = nextWeekRequest(json, raw);
   if (next) {
-    const advanced = await scoreboard(sport, null, next).catch(() => null);
+    const advanced = await scoreboard(sport, null, next, fresh).catch(() => null);
     // Only move forward when ESPN actually returned a future/open slate. At
     // the end of a phase, an empty response must not erase the finished week.
     if (advanced?.games?.some((g) => gameState(g) !== 'final')) {
@@ -687,7 +774,8 @@ function trackLines(sport, games) {
       // to show. Recording simply stops at first pitch; what was already
       // stored stays put, so the pre-game history is still there to look at
       // during and after the game.
-      if (gameState(g) !== 'scheduled') return;
+      // Nor from a saved copy: its older line would read as a move there and back.
+      if (gameState(g) !== 'scheduled' || g.__stale) return;
       const info = normOdds(g.odds, g.home.name, g.away.name, g.home.abbr, g.away.abbr);
       if (!info) return;
       // dML/fh: on MLB, ESPN's scoreboard carries NO raw moneylines — the
@@ -804,7 +892,25 @@ async function getStandings(sport, season) {
 // --- team standings + playoff outlook (Eagles / Red Sox tabs) -------------
 const SEASON_GAMES = { nfl: 17, mlb: 162, nba: 82 };
 const WILD_CARDS = { nfl: 3, mlb: 3, nba: 6 };
-const pctOf = (r) => { const g = (r.wins || 0) + (r.losses || 0); return g ? r.wins / g : 0; };
+// The NFL still has ties. A record that drops one is wrong twice: 8-5-1 is .607, 8-5 would be .615.
+const gamesOf = (r) => (r.wins || 0) + (r.losses || 0) + (r.ties || 0);
+const pctOf = (r) => { const g = gamesOf(r); return g ? (r.wins + (r.ties || 0) / 2) / g : 0; };
+const recordText = (r) => `${r.wins || 0}-${r.losses || 0}${r.ties ? `-${r.ties}` : ''}`;
+// The W, L and PCT cells of a standings table. T joins them only when a listed team has one.
+const recordCells = (r, ties) => [r.wins, r.losses, ...(ties ? [r.ties || 0] : []), pctOf(r).toFixed(3).replace(/^0/, '')]
+  .map((v) => `<td class="num">${v}</td>`).join('');
+const recordHeads = (ties) => ['W', 'L', ...(ties ? ['T'] : []), 'PCT'].map((v) => `<th class="num">${v}</th>`).join('');
+// W, L or T for a team's finished game. ESPN flags no winner on a tie.
+function gameResult(me, opp) {
+  if (me?.winner === true || opp?.winner === true) return me?.winner === true ? 'W' : 'L';
+  const [a, b] = [me, opp].map((c) => Number(c?.score?.value ?? c?.score ?? NaN));
+  return a === b ? 'T' : a > b ? 'W' : 'L';
+}
+const recordOf = (results) => {
+  const n = (x) => results.filter((r) => r === x).length;
+  return { wins: n('W'), losses: n('L'), ties: n('T') };
+};
+const trendPills = (results) => results.map((r) => `<span class="pill ${r.toLowerCase()}">${r}</span>`).join('');
 // Games a team (b) trails another (a); positive when a is ahead.
 const gamesBack = (a, b) => (((a.wins - b.wins) + (b.losses - a.losses)) / 2);
 const sameTeam = (n, target) => {
@@ -826,16 +932,17 @@ function playoffOutlook(rows, teamName, sport) {
   const isLeader = divLeader === me;
   const wildPool = confRows.filter((r) => (byDiv[r.division] || [])[0] !== r).sort((a, b) => pctOf(b) - pctOf(a));
   const wc = WILD_CARDS[sport] ?? 3;
-  const total = SEASON_GAMES[sport] || (me.wins + me.losses) || 1;
-  const gp = me.wins + me.losses;
+  const gp = gamesOf(me);
+  const total = SEASON_GAMES[sport] || gp || 1;
   const projW = Math.round(me.wins + pctOf(me) * Math.max(0, total - gp));
-  const projL = Math.max(0, total - projW);
+  const projL = Math.max(0, total - projW - me.ties);
+  const pace = `${recordText({ wins: projW, losses: projL, ties: me.ties })} pace`;
   const divGB = divLeader ? gamesBack(divLeader, me) : 0;
   let madeIt, status, detail;
   if (isLeader) {
     madeIt = true;
     status = `Leads the ${me.division}`;
-    detail = `${sport === 'nfl' ? `Projected #${leaders.indexOf(me) + 1} seed` : 'On track to win the division'} · ${projW}-${projL} pace`;
+    detail = `${sport === 'nfl' ? `Projected #${leaders.indexOf(me) + 1} seed` : 'On track to win the division'} · ${pace}`;
   } else {
     const wcRank = wildPool.indexOf(me) + 1;
     madeIt = wcRank > 0 && wcRank <= wc;
@@ -843,15 +950,17 @@ function playoffOutlook(rows, teamName, sport) {
       const firstOut = wildPool[wc];
       const ga = firstOut ? gamesBack(me, firstOut) : null;
       status = `In the field — Wild Card #${wcRank}`;
-      detail = `${ga != null ? `${ga.toFixed(1)} games ahead of the cut` : 'Holding a wild-card spot'} · ${projW}-${projL} pace`;
+      detail = `${ga != null ? `${ga.toFixed(1)} games ahead of the cut` : 'Holding a wild-card spot'} · ${pace}`;
     } else {
       const cut = wildPool[wc - 1];
       const gb = cut ? gamesBack(cut, me) : null;
       status = 'Outside the playoff field';
-      detail = `${gb != null ? `${gb.toFixed(1)} back of the last wild card · ` : ''}${projW}-${projL} pace`;
+      detail = `${gb != null ? `${gb.toFixed(1)} back of the last wild card · ` : ''}${pace}`;
     }
   }
-  return { madeIt, isLeader, status, detail, projW, projL, divGB, division: me.division, wildPool, wc };
+  // No estimate beats a settled answer.
+  if (me.settled) { madeIt = !/eliminated/i.test(me.settled); status = me.settled; detail = pace; }
+  return { madeIt, settled: !!me.settled, isLeader, status, detail, projW, projL, divGB, division: me.division, wildPool, wc };
 }
 
 async function renderStandingsBlock(sport, teamName, standSel, poSel) {
@@ -867,32 +976,32 @@ async function renderStandingsBlock(sport, teamName, standSel, poSel) {
   const divRows = rows.filter((r) => r.division === div).sort((a, b) => pctOf(b) - pctOf(a));
   const leader = divRows[0];
   if (standEl) {
+    const ties = divRows.some((r) => r.ties);
     const body = divRows.map((r) => {
       const gb = gamesBack(leader, r);
-      const pct = pctOf(r).toFixed(3).replace(/^0/, '');
       const logo = r.logo ? `<img class="tlogo" src="${esc(r.logo)}" alt="" onerror="this.style.display='none'">` : '';
-      return `<tr class="${sameTeam(r.team, teamName) ? 'fav' : ''}"><td>${logo}${esc(r.team)}</td><td class="num">${r.wins}</td><td class="num">${r.losses}</td><td class="num">${pct}</td><td class="num">${gb <= 0 ? '—' : gb.toFixed(1)}</td></tr>`;
+      return `<tr class="${sameTeam(r.team, teamName) ? 'fav' : ''}"><td>${logo}${esc(r.team)}</td>${recordCells(r, ties)}<td class="num">${gb <= 0 ? '—' : gb.toFixed(1)}</td></tr>`;
     }).join('');
-    standEl.innerHTML = `<div class="standings-group">${esc(div)}</div><table><tr><th>Team</th><th class="num">W</th><th class="num">L</th><th class="num">PCT</th><th class="num">GB</th></tr>${body}</table>`;
+    standEl.innerHTML = `<div class="standings-group">${esc(div)}</div><table><tr><th>Team</th>${recordHeads(ties)}<th class="num">GB</th></tr>${body}</table>`;
   }
   if (poEl) {
     const o = playoffOutlook(rows, teamName, sport);
     if (!o) { poEl.innerHTML = '<div class="empty">Playoff outlook unavailable.</div>'; return; }
-    let html = `<div class="po-card ${o.madeIt ? 'in' : 'out'}"><div class="po-status">${o.madeIt ? '✅' : '⚠️'} ${esc(o.status)}</div><div class="po-detail">${esc(o.detail)}</div><div class="po-note">Pace-based estimate from current standings — not official playoff odds.</div></div>`;
+    let html = `<div class="po-card ${o.madeIt ? 'in' : 'out'}"><div class="po-status">${o.madeIt ? '✅' : '⚠️'} ${esc(o.status)}</div><div class="po-detail">${esc(o.detail)}</div><div class="po-note">${o.settled ? 'From ESPN’s standings. The pace is an estimate.' : 'Pace-based estimate from current standings — not official playoff odds.'}</div></div>`;
     // Wild-card race — shown when the team's path runs through the wild card
     // (i.e. they're not their division's leader). Dashed line marks the cut.
     if (!o.isLeader && (o.wildPool || []).length) {
       const cut = o.wildPool[o.wc - 1];
       const shown = o.wildPool.slice(0, Math.max(o.wc + 3, 6));
+      const ties = shown.some((r) => r.ties);
       const wcBody = shown.map((r, i) => {
-        const pct = pctOf(r).toFixed(3).replace(/^0/, '');
         const wgb = cut ? gamesBack(cut, r) : 0;
         const gbTxt = r === cut ? '—' : (wgb < 0 ? '+' + (-wgb).toFixed(1) : wgb.toFixed(1));
         const logo = r.logo ? `<img class="tlogo" src="${esc(r.logo)}" alt="" onerror="this.style.display='none'">` : '';
         const tag = i < o.wc ? ` <span class="wc-in">WC${i + 1}</span>` : '';
-        return `<tr class="${sameTeam(r.team, teamName) ? 'fav' : ''}${i === o.wc ? ' wc-cut' : ''}"><td>${logo}${esc(r.team)}${tag}</td><td class="num">${r.wins}</td><td class="num">${r.losses}</td><td class="num">${pct}</td><td class="num">${gbTxt}</td></tr>`;
+        return `<tr class="${sameTeam(r.team, teamName) ? 'fav' : ''}${i === o.wc ? ' wc-cut' : ''}"><td>${logo}${esc(r.team)}${tag}</td>${recordCells(r, ties)}<td class="num">${gbTxt}</td></tr>`;
       }).join('');
-      html += `<div class="standings-group wc">Wild Card race</div><table><tr><th>Team</th><th class="num">W</th><th class="num">L</th><th class="num">PCT</th><th class="num">WCGB</th></tr>${wcBody}</table><div class="po-note">Dashed line = the cut (top ${o.wc} make it). WCGB is vs the last wild-card spot.</div>`;
+      html += `<div class="standings-group wc">Wild Card race</div><table><tr><th>Team</th>${recordHeads(ties)}<th class="num">WCGB</th></tr>${wcBody}</table><div class="po-note">Dashed line = the cut (top ${o.wc} make it). WCGB is vs the last wild-card spot.</div>`;
     }
     poEl.innerHTML = html;
   }
@@ -967,9 +1076,9 @@ function gameCard(sport, g, opts = {}) {
     ${g.tv ? `<div class="game-tv">📺 ${esc(g.tv)}</div>` : ''}${oddsLine}${tapHint}`;
   if (opts.compact !== false) {
     card.classList.add('slate-compact');
-    const team = (t) => `${logoHTML(t)}${rankHTML(t)}<b>${esc(t.abbr || t.name || 'TBD')}</b>`;
+    const team = (t) => `<span class="slate-team">${logoHTML(t)}${rankHTML(t)}<b>${esc(t.abbr || t.name || 'TBD')}</b></span>`;
     const scores = st === 'scheduled' ? '' : `<strong class="slate-scores">${g.away.score ?? '–'}–${g.home.score ?? '–'}</strong>`;
-    card.innerHTML = `<div class="slate-matchup">${team(g.away)}<span class="slate-at">at</span>${team(g.home)}${scores}<span class="slate-chevron" aria-hidden="true">›</span></div>
+    card.innerHTML = `<div class="slate-matchup"><span class="slate-teams">${team(g.away)}<span class="slate-at">at</span>${team(g.home)}</span>${scores}<span class="slate-chevron" aria-hidden="true">›</span></div>
       <div class="slate-time ${st === 'live' ? 'live' : ''}">${esc(label)}${g.tv ? ` · ${esc(g.tv)}` : ''}</div>${oddsLine}${tapHint}`;
     if (interactive && g.id) {
       card.tabIndex = 0;
@@ -1738,6 +1847,16 @@ function resolveScoreRows(slates, sportsDay) {
   return rows;
 }
 
+// Keeps a score that is on screen current: the 30-second refresh finds `node` by its game and calls
+// `update` with the new read, or `saved` when that read came back without the game or the phone
+// went offline, so an old score never goes on looking live.
+function followLiveScore(node, sport, id, update, saved) {
+  node.dataset.liveSport = sport;
+  node.dataset.liveId = String(id);
+  node._updateLiveScore = update;
+  node._scoreSaved = saved;
+}
+const liveScoreCards = () => document.querySelectorAll('[data-live-sport][data-live-id]');
 let liveScorePending = false, scoreConnection = 0;
 async function refreshLiveScores() {
   if (document.hidden || navigator.onLine === false || liveScorePending) return;
@@ -1753,21 +1872,31 @@ async function refreshLiveScores() {
       // differs from the sports day, which rolls over at 4 a.m. ET.
       const queries = new Set([sportsDay, calendarDay]);
       if (WEEK_SPORTS.has(sport)) queries.add(null);
-      await Promise.allSettled([...queries].map(async date => {
-        const parts = [cfg.sbQuery, date ? `dates=${date}` : ''].filter(Boolean);
+      const poll = async (params, priority) => {
+        const parts = [cfg.sbQuery, ...params].filter(Boolean);
         const url = `${SITE}/${cfg.espnPath}/scoreboard${parts.length ? `?${parts.join('&')}` : ''}`;
         // Wait for the network; disk stale-while-revalidate would paint the old score.
         const json = await fetchLive(url, LIVE_RAIL_MS);
-        slates.push({ sport, priority: date === sportsDay ? 2 : date ? 1 : 0, games: (json.events || []).map(normEvent) });
+        const games = (json.events || []).map(normEvent);
+        slates.push({ sport, priority, games });
+        return { json, games };
+      };
+      await Promise.allSettled([...queries].map(async date => {
+        const { json, games } = await poll(date ? [`dates=${date}`] : [], date === sportsDay ? 2 : date ? 1 : 0);
+        // Early in the week ESPN's plain board can still be last week, all final, while Today
+        // already lists the next one (weekSlate). Poll that week too, or every game on it has no
+        // fresh row and is labelled Saved.
+        const next = date ? null : nextWeekRequest(json, games);
+        if (next) await poll(Object.entries(next).map(([k, v]) => `${k}=${v}`), 0);
       }));
     }));
     if (document.hidden || navigator.onLine === false || connection !== scoreConnection) return;
     liveScoreRows = resolveScoreRows(slates, sportsDay);
     liveScoreDay = sportsDay;
     const updates = Array.from(liveScoreRows.values());
-    document.querySelectorAll('[data-live-sport][data-live-id]').forEach(card => {
+    liveScoreCards().forEach(card => {
       const row = liveScoreRows.get(`${card.dataset.liveSport}:${card.dataset.liveId}`);
-      if (row) card._updateLiveScore?.(row.g);
+      if (row) card._updateLiveScore?.(row.g); else card._scoreSaved?.();
     });
     window.dispatchEvent(new CustomEvent('sportshub:live-scores', { detail: updates }));
     await Promise.allSettled([renderLiveRail(), refreshOpenGameDetail(updates)]);
@@ -1787,6 +1916,7 @@ function startLiveRail() {
   window.addEventListener('offline', () => {
     scoreConnection++;
     for (const row of liveScoreRows?.values() || []) row.savedScore = true;
+    liveScoreCards().forEach((card) => card._scoreSaved?.());
     liveFavSports = new Set();
     paintLivePips(new Set());
   });
@@ -1814,19 +1944,28 @@ async function renderPulse() {
   try {
     const st = await getStandings(FEATURED.sport);
     const row = st.find((r) => (r.team || '').toLowerCase() === featName);
-    if (row) html += `<div class="muted">${row.group ? row.group + ' • ' : ''}#${row.rank} • ${row.wins ?? 0}-${row.losses ?? 0}</div>`;
+    // ESPN's seed ranks the whole conference: 16th in the NFC, not in a division of four.
+    if (row) html += `<div class="muted">${[row.group, recordText(row), row.seed && `No. ${row.seed} in the ${NFL_CONF(row)}`].filter(Boolean).join(' • ')}</div>`;
   } catch (_) {}
   html += '<div class="featured-line">';
+  const gameLine = (g, saved) => {
+    const s = gameState(g), old = saved && s === 'live';
+    const lbl = s === 'live' ? (old ? 'Saved · ' : '') + (g.statusText || 'LIVE') : s === 'final' ? 'Final' : scheduledLabel(g);
+    return `<div><strong>${esc(g.away.name)}</strong> ${g.away.score ?? ''} @ <strong>${esc(g.home.name)}</strong> ${g.home.score ?? ''}</div>
+      <span class="status ${old ? '' : s === 'live' ? 'live' : s === 'final' ? 'final' : ''}">${esc(lbl)}</span>`;
+  };
   if (fg) {
-    const s = gameState(fg);
-    const lbl = s === 'live' ? (fg.statusText || 'LIVE') : s === 'final' ? 'Final' : scheduledLabel(fg);
-    html += `<div class="featured-game"><div><strong>${esc(fg.away.name)}</strong> ${fg.away.score ?? ''} @ <strong>${esc(fg.home.name)}</strong> ${fg.home.score ?? ''}</div>
-      <span class="status ${s === 'live' ? 'live' : s === 'final' ? 'final' : ''}">${lbl}</span></div>`;
+    html += `<div class="featured-game">${gameLine(fg, fg.__stale || navigator.onLine === false)}</div>`;
   } else {
     html += `<div class="muted">No game in the available feed today. Open the Eagles page for the schedule.</div>`;
   }
   html += '</div>';
   $('#featured').innerHTML = html;
+  if (fg) {
+    const box = $('#featured .featured-game');
+    let last = fg;
+    followLiveScore(box, FEATURED.sport, fg.id, (g) => { last = g; box.innerHTML = gameLine(g); }, () => { box.innerHTML = gameLine(last, true); });
+  }
   renderGolfHome();
   renderHomeHeadline();
 
@@ -3980,7 +4119,7 @@ async function gradePending() {
     // the new poll, that game disappears and the pick is silently purged at the
     // 14-day cutoff. Those are exactly the picks worth learning from (upsets
     // involving bubble teams), so grading ignores the gate entirely.
-    try { games = await getGames(sport, date, { allRanks: true }); } catch (_) { return; }
+    try { games = await getGames(sport, date, { allRanks: true, fresh: true }); } catch (_) { return; }
     const byId = {}; games.forEach((g) => (byId[g.id] = g));
     ids.forEach((id) => {
       // Strip ANY market suffix, not just totals: ATS picks are keyed `:s`
@@ -4941,7 +5080,7 @@ async function buildBoard(sport, games, opts = {}) {
       // Sample EVERY priced game: the floor below decides what becomes a PICK,
       // so measuring bias only on picks measures the floor, not the model.
       // Scheduled games only, so re-rendering a final can't skew it.
-      if (sport === 'mlb' && gameState(g) === 'scheduled') recordTotalBias(g.id, p.projTotal, info.ou, sport);
+      if (sport === 'mlb' && gameState(g) === 'scheduled' && !g.__stale) recordTotalBias(g.id, p.projTotal, info.ou, sport);
       const floor = TOT_EDGE_MIN[sport] ?? 1;
       // v204: a projection past TOT_MAX_DIFF is refused here, not promoted —
       // the tier ladder is what turned a 17.3-run total into a "best bet".
@@ -4965,7 +5104,7 @@ async function buildBoard(sport, games, opts = {}) {
     // v204: sample the model's margin against the book on EVERY priced
     // football game (scheduled only, so a repaint of a final can't skew it) —
     // the untruncated spread-side instrument. See recordMarginBias.
-    if (ATS_SPORTS.has(sport) && gameState(g) === 'scheduled' && p?.projMargin != null && info?.spread != null) {
+    if (ATS_SPORTS.has(sport) && gameState(g) === 'scheduled' && !g.__stale && p?.projMargin != null && info?.spread != null) {
       recordMarginBias(sport, g.id, p.projMargin, info.spread);
     }
     const ats = atsCall(sport, g, p, info);
@@ -5073,7 +5212,8 @@ function commitRow(r, dateStr, opts = {}) {
   }
   // Check both the state and the clock: cached "pre" data can outlive kickoff.
   // v307: a restored saved forecast is already on record where it was made.
-  if (opts.record === false || !AI_MATH.pregame(g) || p?.savedFallback) return null;
+  // A saved copy of the scores carries an old price, so nothing is recorded from it.
+  if (opts.record === false || !AI_MATH.pregame(g) || p?.savedFallback || g.__stale) return null;
   const row = r.totRec ? { ...r, tot: r.totRec } : r, tot = row.tot;
   const label = matchupLabel(sport, g);
   recordPick(g.id, sport, dateStr, p.winner.name, info?.favName, p.conf, isEdge,
@@ -5157,7 +5297,7 @@ const SLATE_LOG_MAX = 60;
 // dozens of predictGame calls on top of whatever the user is waiting for.
 let slateLogQueue = Promise.resolve();
 function recordSlate(sport, games) {
-  const todo = (games || []).filter((g) => g.id && g.seasonType !== 1
+  const todo = (games || []).filter((g) => g.id && g.seasonType !== 1 && !g.__stale
     && AI_MATH.pregame(g) && !slateLogged.has(g.id) && globalThis.SportsHubKnownTeams?.both(g) !== false);
   if (!todo.length || !LEAGUES[sport] || LEAGUES[sport].type === 'golf') return slateLogQueue;
   const batch = todo.slice(0, SLATE_LOG_MAX);
@@ -5553,6 +5693,17 @@ function paintBotBar(rows) {
   if (readEl) readEl.textContent = MODEL_TODAY.line;
 }
 
+// Why a board has no plays to show, for Home and both Models boards.
+// 'over': nothing is left to price. By evening every game has started and the
+// feed has dropped its lines, so "none posted yet" would blame the books.
+// 'lines': there are lines, just no qualified signal. 'none': no line anywhere.
+// A row carries its line only when the model has a forecast, so the game is
+// asked too: a withheld forecast says nothing about the book.
+function whyNoPlays(upcoming) {
+  const line = (r) => (r.info || normOdds(r.g.odds, r.g.home.name, r.g.away.name, r.g.home.abbr, r.g.away.abbr))?.favName;
+  return !upcoming.length ? 'over' : upcoming.some(line) ? 'lines' : 'none';
+}
+
 // ===================== Home: 🎲 The Board (v164) ===========================
 // The top of the ladder, across every in-season sport — the thing worth
 // looking at before the slate. AI Picks is per-sport by design (its chips);
@@ -5574,9 +5725,9 @@ async function renderHomeBoard() {
     // but saved only the exact calendar day, so opening on Tuesday did nothing
     // for Sunday's NFL/CFB games. Use the weekly payload for recording and
     // filter it back to today only for Home's visual board.
-    const weekly = WEEK_SPORTS.has(s) ? await weekSlate(s).catch(() => null) : null;
+    const weekly = WEEK_SPORTS.has(s) ? await weekSlate(s, true).catch(() => null) : null;
     const games = weekly ? weekly.games.filter((g) => slateDateFor(g) === today)
-      : await getGames(s, today);
+      : await getGames(s, today, { fresh: true });
     // Home is the automatic writer: one visit saves every still-pregame game
     // in the current football week, and today's slate for daily sports. The
     // uncapped list is recorded; BOARD_SPORT_CAP trims only what is displayed.
@@ -5613,12 +5764,11 @@ async function renderHomeBoard() {
   head.innerHTML = `<h2 class="section-title acc-open" style="margin-bottom:0">🎲 The Board <span class="season-tag">today</span></h2>`;
   box.appendChild(head);
   if (!plays.length && !spreads.length && !totals.length) {
-    const anyLines = live.some((r) => r.info?.favName);
-    box.appendChild(el('div', 'ai-note', !live.length
-      ? '📭 Nothing on the board — no games left to price today.'
-      : anyLines
-        ? 'No qualified signals today. Prices, data checks or signal thresholds may be incomplete; see every forecast on 🤖 AI Picks.'
-        : '📭 No betting lines posted yet — the board fills in once the books hang numbers.'));
+    box.appendChild(el('div', 'ai-note', {
+      over: '📭 Nothing on the board — no games left to price today.',
+      lines: 'No qualified signals today. Prices, data checks or signal thresholds may be incomplete; see every forecast on 🤖 AI Picks.',
+      none: '📭 No betting lines posted yet — the board fills in once the books hang numbers.',
+    }[whyNoPlays(live)]));
     return;
   }
   box.appendChild(el('div', 'brd-note', boardNote()));
@@ -6033,9 +6183,11 @@ async function paintOverviewBoard(tok) {
   if (alerts.length || best.length || edges.length) {
     section('alert', alerts); section('best', best); section('edge', edges);
   } else {
-    container.appendChild(el('div', 'ai-note', live.some((r) => r.info?.favName)
-      ? 'No qualified moneyline signals. Check each league for price comparisons, data cautions, spread/total reads and watch-only games.'
-      : '📭 No betting lines posted yet — edges appear once the books hang numbers.'));
+    container.appendChild(el('div', 'ai-note', {
+      over: '📭 No games left to price today. Tap a league below for its games and record.',
+      lines: 'No qualified moneyline signals. Check each league for price comparisons, data cautions, spread/total reads and watch-only games.',
+      none: '📭 No betting lines posted yet — edges appear once the books hang numbers.',
+    }[whyNoPlays(live)]));
   }
   // Only games not already drawn above — a spread play on a game that is
   // already a Red Alert is on that card, in its own SPREAD row.
@@ -6185,7 +6337,7 @@ async function paintSportBoard(tok) {
 
   // No line ≠ no disagreement: if ESPN sent no odds, say so instead of
   // claiming the model agrees with a book that never posted.
-  const anyLines = rows.some((r) => r.info?.favName);
+  const why = whyNoPlays(upcoming);
   const byTier = (t) => upcoming.filter((r) => shownTier(r) === t)
     .sort((a, b) => (b.gap ?? -1) - (a.gap ?? -1) || (b.p?.conf || 0) - (a.p?.conf || 0));
   const alerts = byTier('alert'), best = byTier('best'), edges = byTier('edge'), leans = byTier('lean');
@@ -6198,7 +6350,8 @@ async function paintSportBoard(tok) {
   const playBits = [mlPlays ? `${mlPlays} ML` : '',
                     upAts ? `${upAts} ATS` : '', upTot ? `${upTot} O/U` : ''].filter(Boolean).join(' · ');
   container.appendChild(playsLine(playCount,
-    playCount ? `${playBits} · experimental signals, not guarantees` : anyLines ? 'no qualified signals — inspect the reads below' : 'no lines posted yet'));
+    playCount ? `${playBits} · experimental signals, not guarantees`
+      : { over: 'no games left to price', lines: 'no qualified signals — inspect the reads below', none: 'no lines posted yet' }[why]));
   if (upcoming.length) {
     const pending = getPending(), gradedNow = getTally();
     const cloudPending = globalThis.SportsHubCloudAI?.maps()?.pending || {};
@@ -6250,9 +6403,9 @@ async function paintSportBoard(tok) {
     section('alert', alerts);
     section('best', best);
     section('edge', edges);
-  } else if (anyLines) {
+  } else if (why === 'lines') {
     container.appendChild(el('div', 'ai-note', 'No qualified moneyline signals. This can mean a small gap, an unfavorable price or missing data — it does not necessarily mean the model agrees with the book.'));
-  } else {
+  } else if (why === 'none') {
     container.appendChild(el('div', 'ai-note', '📭 No betting lines posted for this slate yet — edges appear once the books hang lines. Check the trends below.'));
   }
 
@@ -10679,7 +10832,7 @@ function heroFormChips(t, sport) {
   if (sk) {
     const dv = sk.displayValue != null ? String(sk.displayValue) : '';
     let label = null;
-    if (/^[WL]\s*\d/i.test(dv)) label = dv.replace(/\s+/g, '').toUpperCase();
+    if (/^[WLT]\s*\d/i.test(dv)) label = dv.replace(/\s+/g, '').toUpperCase();
     else {
       const n = sk.value != null ? Number(sk.value) : parseFloat(dv);
       if (!isNaN(n) && n !== 0) label = (n > 0 ? 'W' : 'L') + Math.abs(Math.round(n));
@@ -10697,7 +10850,7 @@ function heroFormChips(t, sport) {
   // Run/Point differential — prefer a clean total from pointsFor − pointsAgainst.
   // ESPN's `differential` is often a per-game AVERAGE (e.g. 0.2999…), so convert
   // it to a season total using games played and round to a whole number.
-  const gp = (() => { const m = String(totalItem?.summary || '').match(/(\d+)\D+(\d+)/); return m ? (+m[1] + +m[2]) : null; })();
+  const gp = (String(totalItem?.summary || '').match(/\d+/g) || []).reduce((n, x) => n + +x, 0) || null; // W + L + T
   const pf = numOf(['pointsfor']);
   const pa = numOf(['pointsagainst']);
   let diffN = null;
@@ -10732,9 +10885,9 @@ function orderHeroChips(wrap) {
 // hero's chip row (most recent completed game, within ~15 days so an offseason
 // team doesn't surface a months-old result), and a "Last 10  7-3" chip at the
 // END. Creates the chip row if the record chips were empty.
-async function injectHeroLastGame(sport, path, teamId, heroSel) {
+async function injectHeroLastGame(sport, path, teamId, heroSel, ttl = 3 * HR) {
   try {
-    const data = await safeJSON(`${SITE}/${path}/teams/${teamId}/schedule`, 3 * 3600000);
+    const data = await safeJSON(`${SITE}/${path}/teams/${teamId}/schedule`, ttl);
     const now = Date.now();
     // Completed games, newest first.
     const done = (data?.events || [])
@@ -10762,27 +10915,24 @@ async function injectHeroLastGame(sport, path, teamId, heroSel) {
       const me = (last.comp.competitors || []).find((c) => String(c.team?.id) === String(teamId));
       const opp = (last.comp.competitors || []).find((c) => String(c.team?.id) !== String(teamId));
       if (me) {
-        const win = me.winner === true;
+        const res = gameResult(me, opp);
         const ms = me.score?.displayValue ?? me.score?.value ?? '';
         const os = opp?.score?.displayValue ?? opp?.score?.value ?? '';
         const home = me.homeAway === 'home';
         const oppAbbr = opp?.team?.abbreviation || opp?.team?.shortDisplayName || 'OPP';
         ensureWrap().insertAdjacentHTML('beforeend',
-          `<div class="hero-chip last" data-chip="last"><span class="hc-v ${win ? 'w' : 'l'}">${win ? 'W' : 'L'} ${esc(String(ms))}-${esc(String(os))}</span><span class="hc-l">Last · ${home ? 'vs' : '@'} ${esc(oppAbbr)}</span></div>`);
+          `<div class="hero-chip last" data-chip="last"><span class="hc-v ${res.toLowerCase()}">${res} ${esc(String(ms))}-${esc(String(os))}</span><span class="hc-l">Last · ${home ? 'vs' : '@'} ${esc(oppAbbr)}</span></div>`);
       }
     }
 
-    // Last 10 — W-L over the 10 most recent completed games.
-    let w10 = 0, l10 = 0;
-    done.slice(0, 10).forEach(({ comp }) => {
+    // Last 10 — the record over the 10 most recent completed games.
+    const last10 = recordOf(done.slice(0, 10).map(({ comp }) => {
       const me = (comp.competitors || []).find((c) => String(c.team?.id) === String(teamId));
-      if (!me) return;
-      if (me.winner === true) w10++; else l10++;
-    });
-    if (w10 + l10 > 0) {
-      const n = w10 + l10;
+      return me && gameResult(me, comp.competitors.find((c) => c !== me));
+    }));
+    if (gamesOf(last10) > 0) {
       ensureWrap().insertAdjacentHTML('beforeend',
-        `<div class="hero-chip" data-chip="last10"><span class="hc-v">${w10}-${l10}</span><span class="hc-l">Last ${n < 10 ? n : 10}</span></div>`);
+        `<div class="hero-chip" data-chip="last10"><span class="hc-v">${recordText(last10)}</span><span class="hc-l">Last ${gamesOf(last10)}</span></div>`);
     }
     // Put every chip in the fixed order: Last · Streak · Last 10 · Home · Away · Diff.
     orderHeroChips(heroEl.querySelector('.hero-chips'));
@@ -10807,7 +10957,7 @@ async function renderEagles() {
   if (rec || standing) hero += `<div class="muted">${[rec ? `Record ${rec}` : '', standing].filter(Boolean).join(' • ')}</div>`;
   hero += heroFormChips(t, 'nfl');
   $('#eagles-hero').innerHTML = hero;
-  injectHeroLastGame('nfl', 'football/nfl', EAGLES.teamId, '#eagles-hero');
+  injectHeroLastGame('nfl', 'football/nfl', EAGLES.teamId, '#eagles-hero', scheduleTTL(t, 3));
 
   // coaching staff
   $('#eagles-staff').innerHTML = EAGLES.staff
@@ -10866,8 +11016,8 @@ async function renderEagles() {
   renderEaglesDepth(idMap, groups);
   renderEaglesTeamStats();
   renderEaglesLeaders(idMap);
-  renderEaglesSchedule();
-  renderEaglesNextOpp(teamR.status === 'fulfilled' ? teamR.value.team : null);
+  renderEaglesSchedule(scheduleTTL(t, 6));
+  renderEaglesNextOpp(t, isStale(teamR.value));
   renderStandingsBlock('nfl', (teamR.status === 'fulfilled' && teamR.value.team?.displayName) || 'Philadelphia Eagles', '#eagles-standings', '#eagles-playoff');
 }
 
@@ -11033,14 +11183,13 @@ async function renderEaglesLeaders(idMap) {
 }
 
 // Full schedule + results + W/L trend.
-async function renderEaglesSchedule() {
+async function renderEaglesSchedule(ttl = 6 * HR) {
   $('#eagles-sched-season').textContent = `(${SCHEDULE_LABEL})`;
   const elx = $('#eagles-schedule');
-  let data = await safeJSON(`${SITE}/football/nfl/teams/${EAGLES.teamId}/schedule?season=${SCHEDULE_SEASON}`, 6 * 3600000);
-  if (!data?.events?.length) data = await safeJSON(`${SITE}/football/nfl/teams/${EAGLES.teamId}/schedule`, 6 * 3600000);
+  let data = await safeJSON(`${SITE}/football/nfl/teams/${EAGLES.teamId}/schedule?season=${SCHEDULE_SEASON}`, ttl);
+  if (!data?.events?.length) data = await safeJSON(`${SITE}/football/nfl/teams/${EAGLES.teamId}/schedule`, ttl);
   const events = data?.events || [];
   if (!events.length) { elx.innerHTML = '<div class="empty">Schedule not available yet.</div>'; return; }
-  let wins = 0, losses = 0;
   const trend = [];
   const rowsHTML = events.map((ev) => {
     const comp = ev.competitions?.[0] || {};
@@ -11050,25 +11199,59 @@ async function renderEaglesSchedule() {
     const oppName = opp?.team?.abbreviation || opp?.team?.displayName || 'TBD';
     const home = me?.homeAway === 'home';
     const done = comp.status?.type?.completed;
-    const when = ev.date ? new Date(ev.date).toLocaleDateString([], { month: 'short', day: 'numeric' }) : '';
+    const when = eventDay(ev, { month: 'short', day: 'numeric' });
     let res = `<span class="res up">${when || '—'}</span>`;
     if (done && me) {
-      const win = me.winner === true;
-      if (win) { wins++; trend.push('w'); } else { losses++; trend.push('l'); }
+      const r = gameResult(me, opp);
+      trend.push(r);
       const ms = me.score?.displayValue ?? me.score?.value ?? '';
       const os = opp?.score?.displayValue ?? opp?.score?.value ?? '';
-      res = `<span class="res ${win ? 'w' : 'l'}">${win ? 'W' : 'L'} ${ms}-${os}</span>`;
+      res = `<span class="res ${r.toLowerCase()}">${r} ${ms}-${os}</span>`;
     }
     return `<div class="sched-row"><span class="wk">${wk}</span><span class="opp">${home ? 'vs' : '@'} ${esc(oppName)}</span>${res}</div>`;
   }).join('');
   const trendHTML = trend.length
-    ? `<div class="trend"><span class="rec">${wins}-${losses}</span>${trend.map((r) => `<span class="pill ${r}">${r.toUpperCase()}</span>`).join('')}</div>`
+    ? `<div class="trend"><span class="rec">${recordText(recordOf(trend))}</span>${trendPills(trend)}</div>`
     : '';
   elx.innerHTML = trendHTML + rowsHTML;
 }
 
+// ESPN dates a game with no set time at midnight Eastern and says timeValid: false. That
+// midnight is a placeholder, so the day is read in Eastern time and the time is not shown.
+const eventDay = (ev, opts) => (ev?.date
+  ? new Date(ev.date).toLocaleDateString([], { ...opts, ...(ev.timeValid === false ? { timeZone: 'America/New_York' } : {}) }) : '');
+const eventTime = (ev) => (ev?.timeValid === false ? 'Time TBD' : fmtTime(ev?.date));
+// How long a team's schedule may be reused. From three hours before a game until ESPN moves on
+// to the next one, a new answer can hold the result, so it is asked for again.
+const scheduleTTL = (team, hours) =>
+  (Date.parse(team?.nextEvent?.[0]?.date) - Date.now() < 3 * HR ? 5 * 60000 : hours * HR);
+
+/* The game line on the Eagles and Red Sox cards. ESPN's team feed keeps a game here from the end
+   of the last one until some time after its own final, so the card has to serve before, during and
+   after it. `g` is the newest read of that game; `saved` means it is an old one. */
+function nextGameHTML(ev, g, saved) {
+  const st = gameState(g), off = /postpon|cancel/i.test(g.statusText || '');
+  const kind = ev.seasonType?.type !== 2 && ev.seasonType?.name; // "Spring Training", "Postseason"
+  const about = [ev.name, eventDay(ev, { weekday: 'long', month: 'short', day: 'numeric' }), st === 'scheduled' && eventTime(ev), g.tv, kind];
+  const score = (t) => `${t.abbr || t.name} ${t.score ?? 0}`;
+  const status = `${saved && st === 'live' ? 'Saved · ' : ''}${g.statusText || (st === 'live' ? 'In progress' : 'Final')}`;
+  return `${st === 'scheduled' ? '' : `<div class="opp-score">${off ? '' : `<b>${esc(score(g.away))} – ${esc(score(g.home))}</b> `}
+    <span class="status ${st === 'final' ? 'final' : saved ? '' : 'live'}">${esc(status)}</span></div>`}
+    <div class="od">${esc(about.filter(Boolean).join(' · '))}</div>`;
+}
+function paintNextGame(elx, sport, ev, opp, saved) {
+  elx.innerHTML = `<div class="opp-card">${opp.logo ? `<img src="${esc(opp.logo)}" alt="">` : ''}<div>
+    <div class="on">${esc(opp.name)}</div><div class="od">${esc(opp.about)}</div><div class="opp-game"></div></div></div>`;
+  const card = elx.firstElementChild, line = card.querySelector('.opp-game');
+  const own = normEvent(ev), poll = liveScoreRows?.get(`${sport}:${ev.id}`);
+  let last = poll?.g || own;
+  const paint = (old) => { line.innerHTML = nextGameHTML(ev, { ...last, tv: last.tv || own.tv }, old); };
+  paint((poll ? poll.savedScore : saved) || navigator.onLine === false);
+  followLiveScore(card, sport, ev.id, (g) => { last = g; paint(false); }, () => paint(true));
+}
+
 // Next opponent scouting (from the team's nextEvent).
-async function renderEaglesNextOpp(team) {
+async function renderEaglesNextOpp(team, saved) {
   const elx = $('#eagles-nextopp');
   const next = team?.nextEvent?.[0];
   const comp = next?.competitions?.[0];
@@ -11080,11 +11263,8 @@ async function renderEaglesNextOpp(team) {
   const rec = ot?.record?.items?.[0]?.summary;
   const standing = ot?.standingSummary;
   const logo = ot?.logos?.[0]?.href || opp.team.logo;
-  const when = next.date ? new Date(next.date).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) : '';
-  elx.innerHTML = `<div class="opp-card">${logo ? `<img src="${esc(logo)}" alt="">` : ''}
-    <div><div class="on">${esc(ot?.displayName || opp.team.displayName)}</div>
-    <div class="od">${[rec ? `Record ${rec}` : '', standing].filter(Boolean).join(' • ') || 'Season not started'}</div>
-    <div class="od">${esc(next.name || '')}${when ? ' · ' + when : ''}</div></div></div>`;
+  paintNextGame(elx, 'nfl', next, { logo, name: ot?.displayName || opp.team.displayName,
+    about: [rec ? `Record ${rec}` : '', standing].filter(Boolean).join(' • ') || 'Season not started' }, saved);
 }
 
 // --- Red Sox tab (MLB deep-dive, mirrors the Eagles tab) ------------------
@@ -11110,7 +11290,7 @@ async function renderRedSox() {
   if (rec || standing) hero += `<div class="muted">${[rec ? `Record ${rec}` : '', standing].filter(Boolean).join(' • ')}</div>`;
   hero += heroFormChips(t, 'mlb');
   $('#redsox-hero').innerHTML = hero;
-  injectHeroLastGame('mlb', 'baseball/mlb', REDSOX.teamId, '#redsox-hero');
+  injectHeroLastGame('mlb', 'baseball/mlb', REDSOX.teamId, '#redsox-hero', scheduleTTL(t, 3));
 
   $('#redsox-staff').innerHTML = `<div class="staff-card"><div class="role">Manager</div><div class="who">${esc(REDSOX.manager)}</div></div>`;
 
@@ -11155,8 +11335,8 @@ async function renderRedSox() {
   renderRedSoxRoster(allPlayers, idMap);
   renderRedSoxTeamStats();
   renderRedSoxLeaders(idMap);
-  renderRedSoxSchedule();
-  renderRedSoxNextGame(t);
+  renderRedSoxSchedule(scheduleTTL(t, 3));
+  renderRedSoxNextGame(t, isStale(teamR.value));
   renderStandingsBlock('mlb', t?.displayName || 'Boston Red Sox', '#redsox-standings', '#redsox-playoff');
 }
 
@@ -11276,9 +11456,9 @@ async function renderRedSoxLeaders(idMap) {
   }).join('');
 }
 
-async function renderRedSoxSchedule() {
+async function renderRedSoxSchedule(ttl = 3 * HR) {
   const elx = $('#redsox-schedule');
-  const data = await safeJSON(`${MLB_TEAM}/schedule`, 3 * 3600000);
+  const data = await safeJSON(`${MLB_TEAM}/schedule`, ttl);
   const events = (data?.events || []).filter((e) => e.date);
   if (!events.length) { elx.innerHTML = '<div class="empty">Schedule not available.</div>'; return; }
   const now = Date.now();
@@ -11286,34 +11466,34 @@ async function renderRedSoxSchedule() {
   const past = sorted.filter((x) => x.t < now);
   const future = sorted.filter((x) => x.t >= now);
   const show = [...past.slice(-6), ...future.slice(0, 8)].map((x) => x.ev);
-  let wins = 0, losses = 0; const trend = [];
+  const trend = [];
   past.slice(-10).forEach(({ ev }) => {
     const comp = ev.competitions?.[0] || {};
     const me = (comp.competitors || []).find((c) => String(c.team?.id) === String(REDSOX.teamId));
-    if (comp.status?.type?.completed && me) { if (me.winner === true) { wins++; trend.push('w'); } else { losses++; trend.push('l'); } }
+    if (comp.status?.type?.completed && me) trend.push(gameResult(me, comp.competitors.find((c) => c !== me)));
   });
-  const trendHTML = trend.length ? `<div class="trend"><span class="rec">Last ${trend.length}: ${wins}-${losses}</span>${trend.map((r) => `<span class="pill ${r}">${r.toUpperCase()}</span>`).join('')}</div>` : '';
+  const trendHTML = trend.length ? `<div class="trend"><span class="rec">Last ${trend.length}: ${recordText(recordOf(trend))}</span>${trendPills(trend)}</div>` : '';
   const rows = show.map((ev) => {
     const comp = ev.competitions?.[0] || {};
     const me = (comp.competitors || []).find((c) => String(c.team?.id) === String(REDSOX.teamId));
     const opp = (comp.competitors || []).find((c) => String(c.team?.id) !== String(REDSOX.teamId));
     const home = me?.homeAway === 'home';
     const done = comp.status?.type?.completed;
-    const when = ev.date ? new Date(ev.date).toLocaleDateString([], { month: 'numeric', day: 'numeric' }) : '';
+    const when = eventDay(ev, { month: 'numeric', day: 'numeric' });
     const oppName = opp?.team?.abbreviation || opp?.team?.displayName || 'TBD';
-    let res = `<span class="res up">${ev.date ? fmtTime(ev.date) : '—'}</span>`;
+    let res = `<span class="res up">${ev.date ? eventTime(ev) : '—'}</span>`;
     if (done && me) {
-      const win = me.winner === true;
+      const r = gameResult(me, opp);
       const ms = me.score?.displayValue ?? me.score?.value ?? '';
       const os = opp?.score?.displayValue ?? opp?.score?.value ?? '';
-      res = `<span class="res ${win ? 'w' : 'l'}">${win ? 'W' : 'L'} ${ms}-${os}</span>`;
+      res = `<span class="res ${r.toLowerCase()}">${r} ${ms}-${os}</span>`;
     }
     return `<div class="sched-row"><span class="wk">${esc(when)}</span><span class="opp">${home ? 'vs' : '@'} ${esc(oppName)}</span>${res}</div>`;
   }).join('');
   elx.innerHTML = trendHTML + rows;
 }
 
-async function renderRedSoxNextGame(team) {
+async function renderRedSoxNextGame(team, saved) {
   const elx = $('#redsox-nextgame');
   const next = team?.nextEvent?.[0];
   const comp = next?.competitions?.[0];
@@ -11324,8 +11504,8 @@ async function renderRedSoxNextGame(team) {
   const rec = ot?.record?.items?.[0]?.summary;
   const standing = ot?.standingSummary;
   const oLogo = ot?.logos?.[0]?.href || opp.team.logo;
-  const when = next.date ? new Date(next.date).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }) + ' · ' + fmtTime(next.date) : '';
-  elx.innerHTML = `<div class="opp-card">${oLogo ? `<img src="${esc(oLogo)}" alt="">` : ''}<div><div class="on">${esc(ot?.displayName || opp.team.displayName)}</div><div class="od">${[rec ? `Record ${rec}` : '', standing].filter(Boolean).join(' • ') || ''}</div><div class="od">${esc(next.name || '')}${when ? ' · ' + when : ''}</div></div></div>`;
+  paintNextGame(elx, 'mlb', next, { logo: oLogo, name: ot?.displayName || opp.team.displayName,
+    about: [rec ? `Record ${rec}` : '', standing].filter(Boolean).join(' • ') }, saved);
 }
 
 // --- mode badge + tabs + boot --------------------------------------------
@@ -11827,11 +12007,11 @@ const NFL_CONF = (r) => {
 async function renderNFLPower() {
   const pb = $('#nfl-power'), po = $('#nfl-playoff');
   let rows = await getStandings('nfl').catch(() => []);
-  const played = rows.some((r) => (r.wins + r.losses) > 0);
+  const played = rows.some((r) => gamesOf(r) > 0);
   let src = 'live';
   if (!rows.length || !played) {
     const prev = await getStandings('nfl', STAT_SEASON - 1).catch(() => []);
-    if (prev.length && prev.some((r) => r.wins + r.losses > 0)) { rows = prev; src = 'prior'; }
+    if (prev.length && prev.some((r) => gamesOf(r) > 0)) { rows = prev; src = 'prior'; }
   }
   if (!rows.length) {
     pb.innerHTML = '<div class="empty">Standings feed unreachable right now.</div>';
@@ -11839,7 +12019,7 @@ async function renderNFLPower() {
     return;
   }
   const scored = rows.map((r) => {
-    const g = (r.wins || 0) + (r.losses || 0), wp = g ? r.wins / g : 0;
+    const g = gamesOf(r), wp = pctOf(r);
     const dpg = g && r.diff != null ? r.diff / g
       : g && r.pf != null && r.pa != null ? (r.pf - r.pa) / g : 0;
     return { ...r, g, wp, dpg, score: wp + dpg / 28 }; // ~14 pts/gm diff ≈ a .500 swing
@@ -11853,7 +12033,7 @@ async function renderNFLPower() {
     return `<div class="pw-row${/eagles/i.test(r.team) ? ' you' : ''}">
       <span class="pw-rank">${i + 1}</span>
       <span class="pw-team">${r.logo ? `<img src="${esc(r.logo)}" alt="" loading="lazy">` : ''}${esc(r.team)}</span>
-      <span class="pw-rec">${r.wins}-${r.losses}</span>
+      <span class="pw-rec">${recordText(r)}</span>
       <span class="pw-diff ${r.dpg > 0 ? 'up' : r.dpg < 0 ? 'dn' : ''}">${d}</span>
       <span class="pw-bar"><i style="width:${barPct}%"></i></span>
     </div>`;
@@ -11873,7 +12053,7 @@ async function renderNFLPower() {
       const row = (r, i) => `<div class="npo-row${/eagles/i.test(r.team) ? ' you' : ''}">
         <span class="npo-seed">${hasSeeds && r.seed ? r.seed : i + 1}</span>
         <span class="pw-team">${r.logo ? `<img src="${esc(r.logo)}" alt="" loading="lazy">` : ''}${esc(r.team)}</span>
-        <span class="pw-rec">${r.wins}-${r.losses}</span></div>`;
+        <span class="pw-rec">${recordText(r)}</span></div>`;
       return `<div class="npo-conf">${c}</div>${field.map(row).join('')}<div class="npo-cut"></div>` +
         (hunt.length ? `<div class="ai-why" style="margin:2px 0 4px;font-size:.78rem">In the hunt</div>${hunt.map((r, i) => row(r, i + 7)).join('')}` : '');
     }).join('');
@@ -12463,10 +12643,12 @@ function pkGameHTML(st, wk, g, row, isTB) {
   /* 🚨 Say which of the two it is. A completed game has no number left in the
      feed, so "no spread posted" was pointing at the wrong cause — the line was
      posted all week, it is simply gone now the game is over. The v228 lesson
-     on the modal, one card over. */
+     on the modal, one card over. And with a spread on the buttons above, only
+     the model's own read is missing. */
   let mdLine = `<span class="pk-md-none">${locked
     ? 'The line is no longer posted now this game has started, and no model read was stored for it.'
-    : 'No spread posted, so the model has no read here.'}</span>`;
+    : sp == null ? 'No spread posted, so the model has no read here.'
+    : 'The model has no spread read on this game right now.'}</span>`;
   if (shown) {
     const bar = ATS_EDGE_MIN.nfl ?? 2;
     const heat = heatCls(shown.edge, bar);
@@ -13192,19 +13374,29 @@ window.addEventListener('sportshub:fresh', (e) => {
    is that it survives a dead network, and a slate that reads as current while
    offline is the v202/v203 lie in a new place. One line under the masthead,
    removed the moment the fresh data lands. */
+let noteFrom = 0, noteTimer = null;
 function paintStaleNote() {
   const host = $('#stale-note');
   if (!host) return;
+  clearTimeout(noteTimer);
   const at = staleSince();
-  if (!at) { host.hidden = true; host.textContent = ''; return; }
+  if (!at) { host.hidden = true; host.textContent = ''; noteFrom = 0; return; }
   sawStale = true;
-  host.hidden = false;
   // Only claim a refresh is running while one actually is — and only call it
   // offline when the network itself says so (see `netDead`).
   const dead = staleFailed.size > 0 && netDead();
+  const waiting = [...staleServed.keys()].some((u) => !staleFailed.has(u));
+  // Today marks every saved game itself. On a good signal the new scores are in
+  // before anyone has read this line, and one that comes and goes moves the page
+  // under a thumb. So there it waits a few seconds.
+  noteFrom = noteFrom || Date.now();
+  const wait = currentTab === 'home' && host.hidden && waiting && !dead ? noteFrom + 4000 - Date.now() : 0;
+  if (wait > 0) { noteTimer = setTimeout(paintStaleNote, wait); return; }
+  host.hidden = false;
   host.textContent = dead
     ? `💾 Offline — showing your last saved copy (${timeAgo(at)}).`
-    : `💾 Showing your last saved copy (${timeAgo(at)}) — refreshing…`;
+    : waiting ? `💾 Showing your last saved copy (${timeAgo(at)}) — refreshing…`
+    : `💾 Part of this is still your last saved copy (${timeAgo(at)}).`;
 }
 window.addEventListener('sportshub:stalefail', () => {
   paintStaleNote();
@@ -13373,14 +13565,15 @@ wakeBettingFeeds();
 // at the tab. Now they overlap with the app's own load. Fire-and-forget.
 warmFantasy();
 
-// Auto-update: register the network-first service worker so new versions load
-// on their own (including the home-screen app) — no manual cache-busting.
+// Auto-update: register the service worker so new releases load on their own
+// (including the home-screen app) — no manual cache-busting. See sw.js.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('sw.js').then((reg) => {
-      reg.update();
-      setInterval(() => reg.update(), 30 * 60 * 1000); // re-check every 30 min
-      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update(); });
+      const check = () => reg.update().catch(() => {}); // no signal is not an error
+      check();
+      setInterval(check, 30 * 60 * 1000); // re-check every 30 min
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
     }).catch(() => {});
   });
 }

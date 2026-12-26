@@ -928,7 +928,8 @@ html:root[data-duo-pose="book"] body.desk-shell[data-desk-panel="home"] .desk-st
 .shx-rec { container-type: inline-size; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 10px; min-width: 0; }
 .shx-rec .shx-rec-tile { display: block; width: 100%; min-width: 0; text-align: left; font: inherit; cursor: pointer; padding: 7px 9px; }
 .shx-rec .dk-lbl { display: block; font-size: 11px; letter-spacing: .04em; }
-.shx-rec .dk-val { display: block; font-size: 16px; font-size: clamp(12px, 4.8cqi, 18px); letter-spacing: -.01em; font-variant-numeric: tabular-nums; margin-top: 1px; }
+/* A record is never cut: sized so W–L–pushes fits one line from 373px up, and it wraps below that. */
+.shx-rec .dk-val { display: block; font-size: 14px; font-size: clamp(12px, 3.9cqi, 18px); letter-spacing: -.01em; font-variant-numeric: tabular-nums; margin-top: 1px; white-space: normal; overflow: visible; }
 .shx-rec .dk-sub { display: block; font-size: 11px; line-height: 1.25; white-space: normal; overflow: visible; }
 .shx-rec .dk-sub.neg { color: var(--dk-red-sub); }
 .shx-rec .dk-sub.pos { color: var(--dk-green-sub); }

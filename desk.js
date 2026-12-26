@@ -102,7 +102,7 @@
   let todayGames = [], todayErrors = [];
   const savedRow = row => ({ ...row, savedScore:true });
   let games = [], agendaFilter = 'all', agendaEdges = false, agendaLimit = 6, agendaErrors = [], agendaLoaded = false;
-  let agendaPending = null, agendaAt = 0, boardPending = null, boardAt = 0;
+  let agendaPending = null, agendaAt = 0, agendaNews = 0, boardPending = null, boardAt = 0;
   let currentRoute = { panel: 'home' }, routing = false, searchItems = [], searchInvoker = null;
   let restoringScroll = null;
   let toastTimer, cloudFailed = false, undoItem = null, sectionPending = false;
@@ -354,8 +354,12 @@
   async function loadAgenda(force = false) {
     if (agendaPending) return agendaPending;
     if (!force && agendaLoaded && Date.now() - agendaAt < 60000) { paintAgenda(); return; }
+    const news = agendaNews;
     agendaPending = (async () => {
       const sports = ['nfl','cfb','mlb','nba','cbb'];
+      // Only ranked college games are listed, so the list waits for the rankings. Ask for them with the
+      // scores. Asked for afterwards, they came back behind about a hundred model board requests.
+      if (typeof cfbRankings === 'function') cfbRankings().catch(() => null);
       const weeklyPending = Promise.allSettled(sports.map(async sport => ({ sport, list: WEEK_SPORTS.has(sport) ? (await weekSlate(sport)).games : await getGames(sport,ymd(sportsDate())) })));
       // Keep the device-calendar day and the other leagues' daily coverage.
       // Filter before caching, even when the scoreboard itself came from disk.
@@ -371,13 +375,13 @@
       const next = [], errors = [];
       results.forEach((r,i) => { if (r.status === 'fulfilled') next.push(...r.value.list.map(g => ({ sport:r.value.sport,g }))); else errors.push(sports[i].toUpperCase()); });
       // Keep the last known schedule for an unavailable league and disclose it.
-      games = [...next,...games.filter(x=>errors.includes(x.sport.toUpperCase())).map(savedRow)]; agendaErrors = errors; agendaLoaded = true; agendaAt = Date.now();
+      games = [...next,...games.filter(x=>errors.includes(x.sport.toUpperCase())).map(savedRow)]; agendaErrors = errors; agendaLoaded = true; agendaAt = news === agendaNews ? Date.now() : 0;
       // The calendar or rankings request may settle after the live tick.
       // Apply the same resolved rows again so a late load cannot undo it.
       if (typeof liveScoreRows !== 'undefined' && liveScoreRows) updateAgendaScores(liveScoreRows);
       setMode(errors.length < sports.length);
       paintAgenda(); paintWatchlist(); paintBrief();paintClubs();
-    })().finally(() => { agendaPending = null; });
+    })().finally(() => { agendaPending = null; if (news !== agendaNews) loadAgenda().catch(() => {}); });
     return agendaPending;
   }
   // The responsive surface reads the same feeds, locks and watchlist as the agenda.
@@ -468,7 +472,8 @@
       const recordDetailsOpen = !!results.querySelector('.desk-record-details')?.open;
       const records = Object.values(root.SportsHubCloudAI?.maps?.().tally || {});
       results.innerHTML = [['Winner',r=>!r.a&&!r.t],['Spread',r=>!!r.a],['Total',r=>!!r.t]].map(([label,filter]) => {
-        const e = AI_MATH.evaluate(records.filter(filter),AI_MODEL_VERSION);
+        // Each league has its own official version. One version for all counted only CFB and MLB.
+        const e = AI_MATH.evaluate(records.filter(filter),officialVersion);
         return `<div class="desk-result"><span><b>${label}</b><small>${e.n} settled · ${e.priced} priced</small></span><span><strong>${e.n ? `${e.w}–${e.l}${e.pushes ? `–${e.pushes}P` : ''}` : 'Collecting'}</strong><small class="${e.roi!=null&&e.roi>=0?'desk-positive':''}">${e.roi==null ? 'ROI awaiting odds' : `${e.roi>=0?'+':''}${(e.roi*100).toFixed(1)}% paper ROI`}</small></span></div>`;
       }).join('') + `<p class="desk-caption desk-record-caution">Football totals are projections only.</p><details class="desk-record-details"${recordDetailsOpen ? ' open' : ''}><summary>How the paper record is counted <span aria-hidden="true">⌄</span></summary><p class="desk-caption">Official saved record · one unit risked at each saved quote. Unpriced results do not enter ROI.</p></details>`;
     }
@@ -746,6 +751,9 @@
       if (currentTab === 'home' || currentTab === 'watchlist') { paintAgenda(); paintWatchlist(); paintClubs(); }
       else if (document.documentElement.dataset.duoPose === 'seated') paintAgenda(); // v378: the fold's featured game copies a games-ahead row on every route
     });
+    // The first list can come from saved copies. When a real feed lands, the repaint that follows it
+    // reads the list again, from memory, instead of waiting out the minute.
+    window.addEventListener('sportshub:fresh', e => { if (/\/(scoreboard|rankings)\b/.test(e.detail?.url || '')) { agendaAt = 0; agendaNews++; } });
     window.addEventListener('sportshub:duo-agenda',()=>{loadAgenda().catch(()=>{});});
     $d('desk-board-fold').addEventListener('toggle',e=>{try{localStorage.setItem('sportshub:desk:board-open',String(e.target.open));}catch(_){}});
     try{$d('desk-board-fold').open=localStorage.getItem('sportshub:desk:board-open')==='true';}catch(_){}
@@ -777,7 +785,8 @@
   function readRow(row) {
     var main = row.querySelector('.desk-game-main'); if (!main) return null;
     var chip = null;
-    main.querySelectorAll('.desk-chips .desk-chip').forEach(function (c) { if (!chip && txt(c.querySelector('small')).toUpperCase() === 'ML') chip = c; });
+    // Market Check adds its word to the label ("ML · Watch"). A market it switched off has no pick to compare.
+    main.querySelectorAll('.desk-chips .desk-chip').forEach(function (c) { if (!chip && !c.classList.contains('off') && /^ML\b/i.test(txt(c.querySelector('small')))) chip = c; });
     if (!chip) return null;
     var m = /^(.+?)\s+(\d+(?:\.\d+)?)%$/.exec(txt(chip.querySelector('b')));
     if (!m) return null;

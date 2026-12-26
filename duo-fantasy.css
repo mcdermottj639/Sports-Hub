@@ -34,7 +34,7 @@
 #fantasy-football :is(.fan-btn,.mhq-btn,.mhq-tabs button){min-height:44px}
 #fantasy-football:has([data-hf-root]) > .pp-hero {
   display:flex;gap:4px 12px;flex-wrap:wrap;justify-content:space-between;align-items:center;
-  margin:4px 0 10px;padding:0;border:0;background:none;color:var(--hf-ink);box-shadow:none
+  margin:4px 0 10px;padding:12px 14px;color:var(--hf-ink);box-shadow:none
 }
 #fantasy-football:has([data-hf-root]) > .pp-hero > *{margin:0!important}
 #fantasy-football:has([data-hf-root]) > .pp-hero .pp-kicker{font-size:16px;color:var(--hf-ink);letter-spacing:-.02em;text-transform:none}
