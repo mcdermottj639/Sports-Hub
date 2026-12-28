@@ -3,34 +3,34 @@
  "split": "2026-12-01T00:00:00+00:00",
  "sports": {
   "nfl": {
-   "n": 47,
+   "n": 53,
    "shown": true,
    "blend_w_model": 0.0,
    "shrink_k": 1.1,
    "rows": [
     {
      "entrant": "market",
-     "n": 47,
-     "logloss": 0.6034,
-     "brier": 0.2083
+     "n": 53,
+     "logloss": 0.6046,
+     "brier": 0.2084
     },
     {
      "entrant": "blend",
-     "n": 47,
-     "logloss": 0.6034,
-     "brier": 0.2083
+     "n": 53,
+     "logloss": 0.6046,
+     "brier": 0.2084
     },
     {
      "entrant": "shrunk_model",
-     "n": 47,
-     "logloss": 0.6351,
-     "brier": 0.224
+     "n": 53,
+     "logloss": 0.6415,
+     "brier": 0.2269
     },
     {
      "entrant": "model",
-     "n": 47,
-     "logloss": 0.6365,
-     "brier": 0.2241
+     "n": 53,
+     "logloss": 0.6426,
+     "brier": 0.2269
     }
    ]
   },
@@ -67,34 +67,34 @@
    ]
   },
   "nba": {
-   "n": 169,
+   "n": 179,
    "shown": true,
    "blend_w_model": 0.05,
    "shrink_k": 0.9,
    "rows": [
     {
      "entrant": "market",
-     "n": 169,
-     "logloss": 0.654,
-     "brier": 0.2309
+     "n": 179,
+     "logloss": 0.6489,
+     "brier": 0.2285
     },
     {
      "entrant": "blend",
-     "n": 169,
-     "logloss": 0.6544,
-     "brier": 0.2311
+     "n": 179,
+     "logloss": 0.649,
+     "brier": 0.2286
     },
     {
      "entrant": "shrunk_model",
-     "n": 169,
-     "logloss": 0.67,
-     "brier": 0.2376
+     "n": 179,
+     "logloss": 0.6611,
+     "brier": 0.2335
     },
     {
      "entrant": "model",
-     "n": 169,
-     "logloss": 0.6784,
-     "brier": 0.2403
+     "n": 179,
+     "logloss": 0.6682,
+     "brier": 0.2358
     }
    ]
   },
