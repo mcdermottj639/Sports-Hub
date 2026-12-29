@@ -3,98 +3,98 @@
  "split": "2026-12-01T00:00:00+00:00",
  "sports": {
   "nfl": {
-   "n": 53,
+   "n": 54,
    "shown": true,
    "blend_w_model": 0.0,
    "shrink_k": 1.1,
    "rows": [
     {
      "entrant": "market",
-     "n": 53,
-     "logloss": 0.6046,
-     "brier": 0.2084
+     "n": 54,
+     "logloss": 0.6016,
+     "brier": 0.2069
     },
     {
      "entrant": "blend",
-     "n": 53,
-     "logloss": 0.6046,
-     "brier": 0.2084
+     "n": 54,
+     "logloss": 0.6016,
+     "brier": 0.2069
     },
     {
      "entrant": "shrunk_model",
-     "n": 53,
-     "logloss": 0.6415,
-     "brier": 0.2269
+     "n": 54,
+     "logloss": 0.6468,
+     "brier": 0.2294
     },
     {
      "entrant": "model",
-     "n": 53,
-     "logloss": 0.6426,
-     "brier": 0.2269
+     "n": 54,
+     "logloss": 0.6474,
+     "brier": 0.2293
     }
    ]
   },
   "cfb": {
-   "n": 10,
+   "n": 11,
    "shown": false,
    "blend_w_model": 0.0,
    "shrink_k": 0.95,
    "rows": [
     {
      "entrant": "model",
-     "n": 10,
-     "logloss": 0.4197,
-     "brier": 0.1241
+     "n": 11,
+     "logloss": 0.4275,
+     "brier": 0.1272
     },
     {
      "entrant": "shrunk_model",
-     "n": 10,
-     "logloss": 0.4311,
-     "brier": 0.1284
+     "n": 11,
+     "logloss": 0.4386,
+     "brier": 0.1314
     },
     {
      "entrant": "market",
-     "n": 10,
-     "logloss": 0.4708,
-     "brier": 0.1514
+     "n": 11,
+     "logloss": 0.4679,
+     "brier": 0.1491
     },
     {
      "entrant": "blend",
-     "n": 10,
-     "logloss": 0.4708,
-     "brier": 0.1514
+     "n": 11,
+     "logloss": 0.4679,
+     "brier": 0.1491
     }
    ]
   },
   "nba": {
-   "n": 179,
+   "n": 183,
    "shown": true,
    "blend_w_model": 0.05,
    "shrink_k": 0.9,
    "rows": [
     {
      "entrant": "market",
-     "n": 179,
-     "logloss": 0.6489,
-     "brier": 0.2285
+     "n": 183,
+     "logloss": 0.6458,
+     "brier": 0.227
     },
     {
      "entrant": "blend",
-     "n": 179,
-     "logloss": 0.649,
-     "brier": 0.2286
+     "n": 183,
+     "logloss": 0.6459,
+     "brier": 0.2271
     },
     {
      "entrant": "shrunk_model",
-     "n": 179,
-     "logloss": 0.6611,
-     "brier": 0.2335
+     "n": 183,
+     "logloss": 0.6596,
+     "brier": 0.2328
     },
     {
      "entrant": "model",
-     "n": 179,
-     "logloss": 0.6682,
-     "brier": 0.2358
+     "n": 183,
+     "logloss": 0.6664,
+     "brier": 0.2349
     }
    ]
   },
