@@ -3,34 +3,34 @@
  "split": "2026-12-01T00:00:00+00:00",
  "sports": {
   "nfl": {
-   "n": 54,
+   "n": 55,
    "shown": true,
    "blend_w_model": 0.0,
    "shrink_k": 1.1,
    "rows": [
     {
      "entrant": "market",
-     "n": 54,
-     "logloss": 0.6016,
-     "brier": 0.2069
+     "n": 55,
+     "logloss": 0.597,
+     "brier": 0.2047
     },
     {
      "entrant": "blend",
-     "n": 54,
-     "logloss": 0.6016,
-     "brier": 0.2069
+     "n": 55,
+     "logloss": 0.597,
+     "brier": 0.2047
     },
     {
      "entrant": "shrunk_model",
-     "n": 54,
-     "logloss": 0.6468,
-     "brier": 0.2294
+     "n": 55,
+     "logloss": 0.6389,
+     "brier": 0.2259
     },
     {
      "entrant": "model",
-     "n": 54,
-     "logloss": 0.6474,
-     "brier": 0.2293
+     "n": 55,
+     "logloss": 0.6401,
+     "brier": 0.226
     }
    ]
   },
@@ -67,54 +67,54 @@
    ]
   },
   "nba": {
-   "n": 183,
+   "n": 191,
    "shown": true,
    "blend_w_model": 0.05,
    "shrink_k": 0.9,
    "rows": [
     {
      "entrant": "market",
-     "n": 183,
-     "logloss": 0.6458,
-     "brier": 0.227
+     "n": 191,
+     "logloss": 0.6381,
+     "brier": 0.2236
     },
     {
      "entrant": "blend",
-     "n": 183,
-     "logloss": 0.6459,
-     "brier": 0.2271
+     "n": 191,
+     "logloss": 0.6382,
+     "brier": 0.2236
     },
     {
      "entrant": "shrunk_model",
-     "n": 183,
-     "logloss": 0.6596,
-     "brier": 0.2328
+     "n": 191,
+     "logloss": 0.6517,
+     "brier": 0.2293
     },
     {
      "entrant": "model",
-     "n": 183,
-     "logloss": 0.6664,
-     "brier": 0.2349
+     "n": 191,
+     "logloss": 0.6574,
+     "brier": 0.231
     }
    ]
   },
   "cbb": {
-   "n": 83,
+   "n": 86,
    "shown": true,
    "blend_w_model": null,
    "shrink_k": null,
    "rows": [
     {
      "entrant": "market",
-     "n": 83,
-     "logloss": 0.397,
-     "brier": 0.1307
+     "n": 86,
+     "logloss": 0.3864,
+     "brier": 0.1266
     },
     {
      "entrant": "model",
-     "n": 83,
-     "logloss": 0.4,
-     "brier": 0.1292
+     "n": 86,
+     "logloss": 0.3894,
+     "brier": 0.1252
     }
    ]
   }
