@@ -1,0 +1,308 @@
+{
+ "split": "2026-12-01T00:00:00+00:00",
+ "sports": {
+  "nfl": {
+   "fit_n": 121,
+   "heldout_n": 60,
+   "bands": [
+    {
+     "band": "50-55",
+     "n": 44,
+     "stated": 0.519,
+     "actual": 0.659
+    },
+    {
+     "band": "55-60",
+     "n": 36,
+     "stated": 0.574,
+     "actual": 0.389
+    },
+    {
+     "band": "60-65",
+     "n": 28,
+     "stated": 0.621,
+     "actual": 0.643
+    },
+    {
+     "band": "65-70",
+     "n": 29,
+     "stated": 0.675,
+     "actual": 0.793
+    },
+    {
+     "band": "70-80",
+     "n": 30,
+     "stated": 0.742,
+     "actual": 0.733
+    },
+    {
+     "band": "80-100",
+     "n": 14,
+     "stated": 0.827,
+     "actual": 0.857
+    }
+   ],
+   "gap_all": 0.02,
+   "fit_priced": 120,
+   "heldout_priced": 56,
+   "blend_w_model": 0.0,
+   "shrink_k": 1.1,
+   "heldout": {
+    "model": {
+     "n": 56,
+     "logloss": 0.6352,
+     "brier": 0.2236
+    },
+    "market": {
+     "n": 56,
+     "logloss": 0.5907,
+     "brier": 0.2019
+    },
+    "blend": {
+     "n": 56,
+     "logloss": 0.5907,
+     "brier": 0.2019
+    },
+    "shrunk_model": {
+     "n": 56,
+     "logloss": 0.6335,
+     "brier": 0.2233
+    }
+   }
+  },
+  "cfb": {
+   "fit_n": 223,
+   "heldout_n": 20,
+   "bands": [
+    {
+     "band": "50-55",
+     "n": 26,
+     "stated": 0.528,
+     "actual": 0.538
+    },
+    {
+     "band": "55-60",
+     "n": 27,
+     "stated": 0.575,
+     "actual": 0.667
+    },
+    {
+     "band": "60-65",
+     "n": 27,
+     "stated": 0.626,
+     "actual": 0.704
+    },
+    {
+     "band": "65-70",
+     "n": 27,
+     "stated": 0.678,
+     "actual": 0.815
+    },
+    {
+     "band": "70-80",
+     "n": 49,
+     "stated": 0.757,
+     "actual": 0.694
+    },
+    {
+     "band": "80-100",
+     "n": 87,
+     "stated": 0.868,
+     "actual": 0.885
+    }
+   ],
+   "gap_all": 0.028,
+   "fit_priced": 150,
+   "heldout_priced": 20,
+   "blend_w_model": 0.0,
+   "shrink_k": 0.95,
+   "heldout": {
+    "model": {
+     "n": 20,
+     "logloss": 0.4747,
+     "brier": 0.1487
+    },
+    "market": {
+     "n": 20,
+     "logloss": 0.5001,
+     "brier": 0.1635
+    },
+    "blend": {
+     "n": 20,
+     "logloss": 0.5001,
+     "brier": 0.1635
+    },
+    "shrunk_model": {
+     "n": 20,
+     "logloss": 0.4838,
+     "brier": 0.1522
+    }
+   }
+  },
+  "mlb": {
+   "fit_n": 214,
+   "heldout_n": 0,
+   "bands": [
+    {
+     "band": "50-55",
+     "n": 67,
+     "stated": 0.526,
+     "actual": 0.567
+    },
+    {
+     "band": "55-60",
+     "n": 60,
+     "stated": 0.573,
+     "actual": 0.517
+    },
+    {
+     "band": "60-65",
+     "n": 33,
+     "stated": 0.624,
+     "actual": 0.727
+    },
+    {
+     "band": "65-70",
+     "n": 20,
+     "stated": 0.678,
+     "actual": 0.6
+    },
+    {
+     "band": "70-80",
+     "n": 34,
+     "stated": 0.717,
+     "actual": 0.735
+    }
+   ],
+   "gap_all": 0.009,
+   "fit_priced": 19,
+   "heldout_priced": 0
+  },
+  "nba": {
+   "fit_n": 296,
+   "heldout_n": 214,
+   "bands": [
+    {
+     "band": "50-55",
+     "n": 55,
+     "stated": 0.525,
+     "actual": 0.6
+    },
+    {
+     "band": "55-60",
+     "n": 76,
+     "stated": 0.574,
+     "actual": 0.645
+    },
+    {
+     "band": "60-65",
+     "n": 87,
+     "stated": 0.626,
+     "actual": 0.621
+    },
+    {
+     "band": "65-70",
+     "n": 70,
+     "stated": 0.675,
+     "actual": 0.586
+    },
+    {
+     "band": "70-80",
+     "n": 128,
+     "stated": 0.747,
+     "actual": 0.695
+    },
+    {
+     "band": "80-100",
+     "n": 94,
+     "stated": 0.856,
+     "actual": 0.83
+    }
+   ],
+   "gap_all": -0.012,
+   "fit_priced": 295,
+   "heldout_priced": 214,
+   "blend_w_model": 0.05,
+   "shrink_k": 0.9,
+   "heldout": {
+    "model": {
+     "n": 214,
+     "logloss": 0.6357,
+     "brier": 0.2213
+    },
+    "market": {
+     "n": 214,
+     "logloss": 0.6182,
+     "brier": 0.2147
+    },
+    "blend": {
+     "n": 214,
+     "logloss": 0.6183,
+     "brier": 0.2147
+    },
+    "shrunk_model": {
+     "n": 214,
+     "logloss": 0.6328,
+     "brier": 0.2205
+    }
+   }
+  },
+  "cbb": {
+   "fit_n": 0,
+   "heldout_n": 137,
+   "bands": [
+    {
+     "band": "50-55",
+     "n": 8,
+     "stated": 0.528,
+     "actual": 0.375
+    },
+    {
+     "band": "55-60",
+     "n": 8,
+     "stated": 0.568,
+     "actual": 0.25
+    },
+    {
+     "band": "60-65",
+     "n": 9,
+     "stated": 0.63,
+     "actual": 0.889
+    },
+    {
+     "band": "65-70",
+     "n": 8,
+     "stated": 0.672,
+     "actual": 0.625
+    },
+    {
+     "band": "70-80",
+     "n": 20,
+     "stated": 0.744,
+     "actual": 0.85
+    },
+    {
+     "band": "80-100",
+     "n": 84,
+     "stated": 0.948,
+     "actual": 0.988
+    }
+   ],
+   "gap_all": 0.027,
+   "fit_priced": 0,
+   "heldout_priced": 92,
+   "heldout": {
+    "model": {
+     "n": 92,
+     "logloss": 0.3928,
+     "brier": 0.1269
+    },
+    "market": {
+     "n": 92,
+     "logloss": 0.3846,
+     "brier": 0.1257
+    }
+   }
+  }
+ }
+}
